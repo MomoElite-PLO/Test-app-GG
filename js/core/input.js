@@ -1,0 +1,189 @@
+// Unified desktop (WASD + Mouse) and mobile (Twin-Stick Touch) input handler
+
+import { audio } from "./audio.js";
+
+export function createInput(canvas, callbacks) {
+  const input = {
+    keys: new Set(),
+    mouseX: window.innerWidth / 2,
+    mouseY: window.innerHeight / 2,
+    mouseDown: false,
+    isTouch: false,
+    moveX: 0,
+    moveY: 0,
+    aimX: 0,
+    aimY: 0,
+    aimFiring: false,
+    justPressedCar: false,
+    stickMove: { id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
+    stickAim: { id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
+  };
+
+  const mobileControlsEl = document.getElementById("mobile-controls");
+  const moveZone = document.getElementById("stick-move");
+  const aimZone = document.getElementById("stick-aim");
+  const moveKnob = moveZone.querySelector(".stick-knob");
+  const aimKnob = aimZone.querySelector(".stick-knob");
+  const btnMobileCar = document.getElementById("btn-mobile-car");
+
+  function enableTouchUI() {
+    if (!input.isTouch) {
+      input.isTouch = true;
+      mobileControlsEl.classList.remove("hidden");
+    }
+  }
+
+  if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
+    enableTouchUI();
+  }
+
+  // Keyboard listeners
+  window.addEventListener("keydown", (e) => {
+    audio.ensureContext();
+    const k = e.key.toLowerCase();
+    input.keys.add(k);
+
+    if (k === "e") {
+      input.justPressedCar = true;
+    } else if (k === "m") {
+      callbacks.onToggleMap?.();
+    } else if (k === "escape") {
+      callbacks.onCloseModals?.();
+    } else if (k >= "1" && k <= "9") {
+      callbacks.onSelectWeapon?.(parseInt(k, 10) - 1);
+    } else if (k === "0") {
+      callbacks.onSelectWeapon?.(9);
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    input.keys.delete(e.key.toLowerCase());
+  });
+
+  // Mouse listeners
+  canvas.addEventListener("mousemove", (e) => {
+    input.mouseX = e.clientX;
+    input.mouseY = e.clientY;
+  });
+
+  canvas.addEventListener("mousedown", (e) => {
+    if (e.button === 0) {
+      audio.ensureContext();
+      input.mouseDown = true;
+    }
+  });
+
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 0) input.mouseDown = false;
+  });
+
+  canvas.addEventListener("wheel", (e) => {
+    callbacks.onCycleWeapon?.(e.deltaY > 0 ? 1 : -1);
+  }, { passive: true });
+
+  // Touch stick helper
+  function bindStick(zoneEl, knobEl, stickState, isAim) {
+    const maxRadius = 42;
+
+    zoneEl.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      audio.ensureContext();
+      enableTouchUI();
+      if (stickState.id !== null) return;
+      const t = e.changedTouches[0];
+      const rect = zoneEl.getBoundingClientRect();
+      stickState.id = t.identifier;
+      stickState.ox = rect.left + rect.width / 2;
+      stickState.oy = rect.top + rect.height / 2;
+      updateStick(t.clientX, t.clientY);
+    }, { passive: false });
+
+    zoneEl.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickState.id) {
+          updateStick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: false });
+
+    const endStick = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === stickState.id) {
+          stickState.id = null;
+          stickState.dx = 0;
+          stickState.dy = 0;
+          knobEl.style.transform = "translate(0px, 0px)";
+          if (isAim) input.aimFiring = false;
+        }
+      }
+    };
+
+    zoneEl.addEventListener("touchend", endStick);
+    zoneEl.addEventListener("touchcancel", endStick);
+
+    function updateStick(cx, cy) {
+      let dx = cx - stickState.ox;
+      let dy = cy - stickState.oy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      stickState.dx = dx / maxRadius;
+      stickState.dy = dy / maxRadius;
+      knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+      if (isAim) {
+        input.aimFiring = dist > 14;
+      }
+    }
+  }
+
+  bindStick(moveZone, moveKnob, input.stickMove, false);
+  bindStick(aimZone, aimKnob, input.stickAim, true);
+
+  btnMobileCar.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    audio.ensureContext();
+    input.justPressedCar = true;
+  }, { passive: false });
+  btnMobileCar.addEventListener("click", () => {
+    input.justPressedCar = true;
+  });
+
+  // Per-frame vector resolver
+  input.sample = () => {
+    let mx = 0;
+    let my = 0;
+    if (input.keys.has("w") || input.keys.has("arrowup")) my -= 1;
+    if (input.keys.has("s") || input.keys.has("arrowdown")) my += 1;
+    if (input.keys.has("a") || input.keys.has("arrowleft")) mx -= 1;
+    if (input.keys.has("d") || input.keys.has("arrowright")) mx += 1;
+
+    if (Math.hypot(input.stickMove.dx, input.stickMove.dy) > 0.12) {
+      mx = input.stickMove.dx;
+      my = input.stickMove.dy;
+    } else {
+      const len = Math.hypot(mx, my);
+      if (len > 1) {
+        mx /= len;
+        my /= len;
+      }
+    }
+
+    input.moveX = mx;
+    input.moveY = my;
+    input.aimX = input.stickAim.dx;
+    input.aimY = input.stickAim.dy;
+  };
+
+  input.isFiring = () => input.mouseDown || input.keys.has(" ") || input.aimFiring;
+
+  input.consumeCarPress = () => {
+    const pressed = input.justPressedCar;
+    input.justPressedCar = false;
+    return pressed;
+  };
+
+  return input;
+}
