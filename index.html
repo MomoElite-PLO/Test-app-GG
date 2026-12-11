@@ -1,0 +1,2593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>VICE GRID VI — 10x10 Sandbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-pink: #ff2a85;
+      --neon-cyan: #00f0ff;
+      --neon-orange: #ff7b29;
+      --neon-violet: #a855f7;
+      --neon-green: #10b981;
+      --bg-dark: #090d16;
+      --glass: rgba(10, 16, 28, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* ================= HUD ================= */
+    .hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Top-Left Minimap */
+    .minimap-wrap {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+      pointer-events: auto;
+    }
+
+    .minimap-box {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #0a101d;
+      border: 2px solid rgba(0, 240, 255, 0.55);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6), 0 0 14px rgba(0, 240, 255, 0.22);
+      cursor: pointer;
+    }
+
+    #minimap-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .minimap-hint {
+      position: absolute;
+      bottom: 3px;
+      right: 5px;
+      font-size: 9px;
+      font-weight: 800;
+      color: rgba(255, 255, 255, 0.65);
+      background: rgba(0, 0, 0, 0.55);
+      padding: 1px 4px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+
+    .district-tag {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 4px 9px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #e2e8f0;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      white-space: nowrap;
+    }
+
+    .district-tag span {
+      color: var(--neon-cyan);
+    }
+
+    /* Top-Right Status */
+    .status-wrap {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .top-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .cash-pill {
+      background: var(--glass);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      padding: 5px 11px;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 900;
+      color: #34d399;
+      letter-spacing: 0.02em;
+      text-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 800;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .wanted-row {
+      display: flex;
+      gap: 3px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .wanted-row.active-red {
+      border-color: rgba(239, 68, 68, 0.9);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.65);
+    }
+
+    .wanted-row.active-blue {
+      border-color: rgba(59, 130, 246, 0.9);
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.65);
+    }
+
+    .star {
+      font-size: 15px;
+      color: rgba(255, 255, 255, 0.18);
+      line-height: 1;
+      transition: transform 0.15s ease, color 0.15s ease;
+    }
+
+    .star.lit {
+      color: #fbbf24;
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.75);
+      transform: scale(1.08);
+    }
+
+    .bars-box {
+      width: 142px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      padding: 6px 8px;
+      border-radius: 10px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.12s ease;
+    }
+
+    #hp-fill {
+      background: linear-gradient(90deg, #ef4444, #22c55e);
+      width: 100%;
+    }
+
+    #armor-fill {
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      width: 50%;
+    }
+
+    /* Bottom Weapon HUD */
+    .weapon-hud {
+      position: absolute;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      z-index: 15;
+    }
+
+    .w-nav-btn {
+      width: 38px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      color: #f8fafc;
+      font-size: 18px;
+      font-weight: 900;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .w-nav-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .weapon-card {
+      min-width: 168px;
+      padding: 7px 13px;
+      border-radius: 14px;
+      background: var(--glass);
+      border: 1.5px solid rgba(255, 42, 133, 0.55);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5), 0 0 12px rgba(255, 42, 133, 0.2);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .weapon-card:active {
+      transform: scale(0.97);
+    }
+
+    .w-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .w-name {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .w-perk {
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 99px;
+      background: rgba(0, 240, 255, 0.18);
+      color: var(--neon-cyan);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .w-ammo {
+      margin-top: 2px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .w-ammo span {
+      color: #fbbf24;
+      font-weight: 900;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: absolute;
+      top: max(140px, calc(env(safe-area-inset-top) + 125px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(0, 240, 255, 0.5);
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 99px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 25;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ================= TOUCH CONTROLS ================= */
+    #touch-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
+
+    #touch-layer.visible {
+      display: block;
+    }
+
+    .stick-zone {
+      position: absolute;
+      bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.07);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    #left-stick {
+      left: max(18px, env(safe-area-inset-left));
+    }
+
+    #right-stick {
+      right: max(18px, env(safe-area-inset-right));
+      border-color: rgba(255, 42, 133, 0.35);
+    }
+
+    .stick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 50px;
+      height: 50px;
+      margin-left: -25px;
+      margin-top: -25px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.5), rgba(0, 240, 255, 0.35));
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 0 14px rgba(0, 240, 255, 0.35);
+      pointer-events: none;
+    }
+
+    #right-stick .stick-knob {
+      background: radial-gradient(circle at 35% 35%, rgba(255, 255, 255, 0.5), rgba(255, 42, 133, 0.45));
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.4);
+    }
+
+    .action-cluster {
+      position: absolute;
+      bottom: max(214px, calc(env(safe-area-inset-bottom) + 204px));
+      right: max(18px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 56px;
+      height: 44px;
+      border-radius: 13px;
+      background: var(--glass);
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+    }
+
+    .touch-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    #btn-car {
+      border-color: rgba(251, 191, 36, 0.7);
+      color: #fde047;
+      display: none;
+    }
+
+    #btn-car.show {
+      display: block;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.35);
+    }
+
+    #btn-dash {
+      border-color: rgba(0, 240, 255, 0.55);
+      color: #67e8f9;
+    }
+
+    /* ================= MODALS & OVERLAYS ================= */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 10, 18, 0.82);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+      z-index: 40;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 420px;
+      background: rgba(13, 20, 35, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 24px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(255, 42, 133, 0.18);
+    }
+
+    .logo-title {
+      font-size: clamp(36px, 10vw, 52px);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      line-height: 1;
+      background: linear-gradient(135deg, #00f0ff 0%, #ff2a85 55%, #ff9a3c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 20px rgba(255, 42, 133, 0.4));
+    }
+
+    .logo-sub {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    .controls-summary {
+      margin: 18px 0 20px;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+
+    .controls-summary b {
+      color: #00f0ff;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 15px 20px;
+      border: none;
+      border-radius: 16px;
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ff2a85 0%, #a855f7 55%, #00c2ff 100%);
+      box-shadow: 0 10px 26px rgba(255, 42, 133, 0.42);
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Weapon Wheel / Grid Modal */
+    .weapon-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 14px 0 16px;
+      max-height: 58dvh;
+      overflow-y: auto;
+      text-align: left;
+    }
+
+    .wg-item {
+      padding: 10px 11px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+
+    .wg-item.active {
+      border-color: var(--neon-pink);
+      background: rgba(255, 42, 133, 0.16);
+      box-shadow: 0 0 14px rgba(255, 42, 133, 0.25);
+    }
+
+    .wg-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    .wg-meta {
+      margin-top: 2px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--neon-cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .wg-ammo {
+      margin-top: 3px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+
+    /* Full Map Overlay */
+    #fullmap-canvas {
+      width: min(84vw, 380px);
+      height: min(84vw, 380px);
+      border-radius: 16px;
+      border: 2px solid var(--neon-cyan);
+      display: block;
+      margin: 12px auto 14px;
+      background: #09101c;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    /* Wasted Screen */
+    .wasted-title {
+      font-size: 46px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: #ef4444;
+      text-shadow: 0 0 24px rgba(239, 68, 68, 0.65);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 18px 0 22px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .stat-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- HUD Layer -->
+    <div class="hud-layer">
+      <!-- Top-Left Minimap -->
+      <div class="minimap-wrap">
+        <div class="minimap-box" id="minimap-box" title="Tap or press M for Tactical Map">
+          <canvas id="minimap-canvas" width="160" height="160"></canvas>
+          <div class="minimap-hint">MAP</div>
+        </div>
+        <div class="district-tag" id="district-tag">DOWNTOWN • <span>E5</span></div>
+      </div>
+
+      <!-- Top-Right Status -->
+      <div class="status-wrap">
+        <div class="top-btn-row">
+          <div class="cash-pill" id="cash-display">$500</div>
+          <button class="icon-btn" id="touch-toggle-btn" title="Toggle Touch Controls">🎮</button>
+          <button class="icon-btn" id="mute-btn" title="Toggle Sound">🔊</button>
+        </div>
+        <div class="wanted-row" id="wanted-row">
+          <span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span>
+        </div>
+        <div class="bars-box">
+          <div class="bar-track"><div class="bar-fill" id="hp-fill"></div></div>
+          <div class="bar-track"><div class="bar-fill" id="armor-fill"></div></div>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div id="toast">AMMU-NATION REFILL!</div>
+
+      <!-- Bottom Weapon HUD -->
+      <div class="weapon-hud">
+        <button class="w-nav-btn" id="prev-weapon">‹</button>
+        <div class="weapon-card" id="weapon-card">
+          <div class="w-top">
+            <div class="w-name" id="w-name">9MM PISTOL</div>
+            <div class="w-perk" id="w-perk">SIDEARM</div>
+          </div>
+          <div class="w-ammo" id="w-ammo"><span>15</span> / ∞</div>
+        </div>
+        <button class="w-nav-btn" id="next-weapon">›</button>
+      </div>
+    </div>
+
+    <!-- Mobile Touch Controls -->
+    <div id="touch-layer">
+      <div class="stick-zone" id="left-stick"><div class="stick-knob" id="left-knob"></div></div>
+      <div class="stick-zone" id="right-stick"><div class="stick-knob" id="right-knob"></div></div>
+      <div class="action-cluster">
+        <button class="touch-btn" id="btn-car">CAR</button>
+        <button class="touch-btn" id="btn-dash">DASH</button>
+        <button class="touch-btn" id="btn-reload">RLD</button>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div class="overlay" id="title-overlay">
+      <div class="panel">
+        <div class="logo-title">VICE GRID VI</div>
+        <div class="logo-sub">10×10 Neon Sandbox</div>
+        <div class="controls-summary">
+          <b>Mobile:</b> Left Stick moves/drives • Right Stick aims &amp; auto-fires • Tap Weapon Bar for all 10 guns • Tap Minimap for full city.<br>
+          <b>Desktop:</b> WASD move • Mouse aim &amp; shoot • 1–9/0 or Scroll guns • R reload • Space dash • E enter/exit car • M map.
+        </div>
+        <button class="primary-btn" id="play-btn">PLAY SANDBOX</button>
+      </div>
+    </div>
+
+    <!-- Weapon Grid Modal -->
+    <div class="overlay hidden" id="weapon-modal">
+      <div class="panel">
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.08em;color:#00f0ff;">ARSENAL (10 GUNS)</div>
+        <div class="weapon-grid" id="weapon-grid"></div>
+        <button class="primary-btn" id="close-weapons">RESUME</button>
+      </div>
+    </div>
+
+    <!-- Tactical Overview Map Modal -->
+    <div class="overlay hidden" id="map-modal">
+      <div class="panel">
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.08em;color:#00f0ff;">VICE GRID • 10×10 MAP</div>
+        <canvas id="fullmap-canvas" width="360" height="360"></canvas>
+        <div class="map-legend">
+          <span><i class="dot" style="background:#ffffff"></i>You</span>
+          <span><i class="dot" style="background:#ef4444"></i>Police</span>
+          <span><i class="dot" style="background:#c084fc"></i>Gangs</span>
+          <span><i class="dot" style="background:#00f0ff"></i>Ammu-Nation</span>
+          <span><i class="dot" style="background:#10b981"></i>Safe House</span>
+        </div>
+        <button class="primary-btn" id="close-map">CLOSE MAP</button>
+      </div>
+    </div>
+
+    <!-- Wasted Overlay -->
+    <div class="overlay hidden" id="wasted-overlay">
+      <div class="panel">
+        <div class="wasted-title">WASTED</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-label">Cash</div><div class="stat-val" id="stat-cash">$0</div></div>
+          <div class="stat-box"><div class="stat-label">Takedowns</div><div class="stat-val" id="stat-kills">0</div></div>
+          <div class="stat-box"><div class="stat-label">Peak Stars</div><div class="stat-val" id="stat-stars">0★</div></div>
+          <div class="stat-box"><div class="stat-label">Cars Wrecked</div><div class="stat-val" id="stat-cars">0</div></div>
+        </div>
+        <button class="primary-btn" id="respawn-btn">RESPAWN</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. WORLD CONSTANTS & 10x10 GRID CONFIGURATION
+      // ============================================================
+      const GRID = 10;
+      const ROAD_W = 140;
+      const BLOCK_W = 340;
+      const CELL = ROAD_W + BLOCK_W; // 480px per block+road
+      const WORLD_SIZE = GRID * CELL + ROAD_W; // 4940px
+
+      const COL_LABELS = ['A','B','C','D','E','F','G','H','I','J'];
+
+      // 10 Distinct Weapons (All Unlocked Immediately)
+      const WEAPONS = [
+        {
+          id: 'pistol', name: '9mm Pistol', perk: 'BALANCED',
+          mag: 15, maxReserve: Infinity, fireRate: 0.22, reloadTime: 1.05,
+          dmg: 24, speed: 920, spread: 0.04, pellets: 1, range: 640,
+          heat: 0.22, knockback: 110, moveMult: 1.0, len: 18, color: '#cbd5e1',
+          type: 'bullet', sound: 'pistol'
+        },
+        {
+          id: 'silenced', name: 'Silenced .45', perk: 'STEALTH -60%',
+          mag: 12, maxReserve: 120, fireRate: 0.24, reloadTime: 1.15,
+          dmg: 32, speed: 1050, spread: 0.015, pellets: 1, range: 720,
+          heat: 0.085, knockback: 95, moveMult: 1.0, len: 24, color: '#64748b',
+          type: 'bullet', sound: 'silenced'
+        },
+        {
+          id: 'smg', name: 'Micro SMG', perk: 'RAPID SPRAY',
+          mag: 32, maxReserve: 240, fireRate: 0.075, reloadTime: 1.25,
+          dmg: 14, speed: 860, spread: 0.14, pellets: 1, range: 520,
+          heat: 0.14, knockback: 65, moveMult: 1.06, len: 19, color: '#38bdf8',
+          type: 'bullet', sound: 'smg'
+        },
+        {
+          id: 'shotgun', name: 'Pump Shotgun', perk: '6 PELLETS',
+          mag: 8, maxReserve: 64, fireRate: 0.68, reloadTime: 1.6,
+          dmg: 16, speed: 820, spread: 0.22, pellets: 6, range: 400,
+          heat: 0.36, knockback: 220, moveMult: 0.94, len: 26, color: '#f59e0b',
+          type: 'bullet', sound: 'shotgun'
+        },
+        {
+          id: 'sawedoff', name: 'Sawed-Off DB', perk: '9-PELLET BURST',
+          mag: 2, maxReserve: 48, fireRate: 0.25, reloadTime: 0.95,
+          dmg: 17, speed: 780, spread: 0.34, pellets: 9, range: 320,
+          heat: 0.42, knockback: 280, moveMult: 1.02, len: 18, color: '#fb7185',
+          type: 'bullet', sound: 'sawedoff'
+        },
+        {
+          id: 'm4', name: 'M4 Carbine', perk: 'FULL AUTO',
+          mag: 30, maxReserve: 210, fireRate: 0.105, reloadTime: 1.45,
+          dmg: 22, speed: 1080, spread: 0.045, pellets: 1, range: 760,
+          heat: 0.20, knockback: 115, moveMult: 0.95, len: 28, color: '#94a3b8',
+          type: 'bullet', sound: 'rifle'
+        },
+        {
+          id: 'sniper', name: 'Heavy Sniper', perk: 'PIERCING + LASER',
+          mag: 5, maxReserve: 40, fireRate: 0.92, reloadTime: 1.9,
+          dmg: 120, speed: 1750, spread: 0.004, pellets: 1, range: 1150,
+          heat: 0.45, knockback: 260, moveMult: 0.88, len: 34, color: '#ef4444',
+          type: 'pierce', laser: true, sound: 'sniper'
+        },
+        {
+          id: 'minigun', name: 'Minigun', perk: 'BULLET HOSE',
+          mag: 120, maxReserve: 360, fireRate: 0.045, reloadTime: 2.3,
+          dmg: 15, speed: 980, spread: 0.13, pellets: 1, range: 680,
+          heat: 0.18, knockback: 80, moveMult: 0.72, spinUp: 0.32, len: 32, color: '#a855f7',
+          type: 'bullet', sound: 'minigun'
+        },
+        {
+          id: 'rpg', name: 'RPG-7', perk: 'EXPLOSIVE',
+          mag: 1, maxReserve: 14, fireRate: 1.25, reloadTime: 1.85,
+          dmg: 170, speed: 540, spread: 0.02, pellets: 1, range: 820,
+          heat: 0.85, knockback: 400, moveMult: 0.85, len: 32, color: '#22c55e',
+          type: 'rocket', blastRadius: 155, sound: 'rpg'
+        },
+        {
+          id: 'flamer', name: 'Flamethrower', perk: 'BURN DoT',
+          mag: 80, maxReserve: 240, fireRate: 0.045, reloadTime: 1.75,
+          dmg: 8, speed: 420, spread: 0.24, pellets: 2, range: 260,
+          heat: 0.15, knockback: 25, moveMult: 0.9, len: 28, color: '#ff7b29',
+          type: 'flame', sound: 'flame'
+        }
+      ];
+
+      // ============================================================
+      // 2. DOM REFERENCES
+      // ============================================================
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const miniCanvas = document.getElementById('minimap-canvas');
+      const miniCtx = miniCanvas.getContext('2d');
+      const fullMapCanvas = document.getElementById('fullmap-canvas');
+      const fullMapCtx = fullMapCanvas.getContext('2d');
+
+      const districtTag = document.getElementById('district-tag');
+      const cashDisplay = document.getElementById('cash-display');
+      const wantedRow = document.getElementById('wanted-row');
+      const starEls = Array.from(wantedRow.querySelectorAll('.star'));
+      const hpFill = document.getElementById('hp-fill');
+      const armorFill = document.getElementById('armor-fill');
+      const wNameEl = document.getElementById('w-name');
+      const wPerkEl = document.getElementById('w-perk');
+      const wAmmoEl = document.getElementById('w-ammo');
+      const toastEl = document.getElementById('toast');
+
+      const touchLayer = document.getElementById('touch-layer');
+      const leftStickEl = document.getElementById('left-stick');
+      const leftKnobEl = document.getElementById('left-knob');
+      const rightStickEl = document.getElementById('right-stick');
+      const rightKnobEl = document.getElementById('right-knob');
+      const btnCar = document.getElementById('btn-car');
+      const btnDash = document.getElementById('btn-dash');
+      const btnReload = document.getElementById('btn-reload');
+
+      const titleOverlay = document.getElementById('title-overlay');
+      const weaponModal = document.getElementById('weapon-modal');
+      const weaponGrid = document.getElementById('weapon-grid');
+      const mapModal = document.getElementById('map-modal');
+      const wastedOverlay = document.getElementById('wasted-overlay');
+
+      // ============================================================
+      // 3. WEB AUDIO SYNTHESIZER (NO EXTERNAL AUDIO FILES)
+      // ============================================================
+      class AudioFX {
+        constructor() {
+          this.ctx = null;
+          this.muted = false;
+          this.noiseBuf = null;
+          this.lastSiren = 0;
+        }
+        unlock() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              this.ctx = new AC();
+              const len = this.ctx.sampleRate * 0.5;
+              this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+              const d = this.noiseBuf.getChannelData(0);
+              for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        noise(dur, freq, q, vol, type = 'bandpass') {
+          if (this.muted || !this.ctx || !this.noiseBuf) return;
+          const now = this.ctx.currentTime;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.noiseBuf;
+          const flt = this.ctx.createBiquadFilter();
+          flt.type = type;
+          flt.frequency.setValueAtTime(freq, now);
+          flt.Q.setValueAtTime(q, now);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          src.connect(flt);
+          flt.connect(g);
+          g.connect(this.ctx.destination);
+          src.start(now);
+          src.stop(now + dur + 0.01);
+        }
+        tone(f1, f2, dur, vol, type = 'triangle') {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f1, now);
+          o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), now + dur);
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g);
+          g.connect(this.ctx.destination);
+          o.start(now);
+          o.stop(now + dur + 0.01);
+        }
+        playGun(kind) {
+          if (this.muted || !this.ctx) return;
+          switch (kind) {
+            case 'pistol':
+              this.noise(0.09, 1400, 1.2, 0.22);
+              this.tone(240, 65, 0.08, 0.18, 'triangle');
+              break;
+            case 'silenced':
+              this.noise(0.06, 2600, 2.5, 0.08);
+              this.tone(420, 140, 0.05, 0.07, 'sine');
+              break;
+            case 'smg':
+              this.noise(0.06, 1800, 1.1, 0.16);
+              this.tone(300, 90, 0.05, 0.12, 'sawtooth');
+              break;
+            case 'shotgun':
+              this.noise(0.22, 650, 0.7, 0.34, 'lowpass');
+              this.tone(150, 38, 0.18, 0.28, 'triangle');
+              break;
+            case 'sawedoff':
+              this.noise(0.26, 520, 0.6, 0.38, 'lowpass');
+              this.tone(130, 32, 0.22, 0.32, 'sawtooth');
+              break;
+            case 'rifle':
+              this.noise(0.11, 1300, 0.9, 0.22);
+              this.tone(210, 60, 0.09, 0.18, 'sawtooth');
+              break;
+            case 'sniper':
+              this.noise(0.26, 950, 0.8, 0.34);
+              this.tone(180, 42, 0.22, 0.3, 'sawtooth');
+              break;
+            case 'minigun':
+              this.noise(0.05, 1600, 1.4, 0.16);
+              this.tone(260, 85, 0.045, 0.13, 'square');
+              break;
+            case 'rpg':
+              this.noise(0.32, 480, 0.8, 0.28, 'lowpass');
+              this.tone(190, 55, 0.28, 0.2, 'sawtooth');
+              break;
+            case 'flame':
+              this.noise(0.12, 520, 0.9, 0.12, 'bandpass');
+              break;
+          }
+        }
+        playExplosion() {
+          this.noise(0.48, 280, 0.5, 0.45, 'lowpass');
+          this.tone(110, 24, 0.42, 0.38, 'sine');
+        }
+        playReload() {
+          this.tone(620, 920, 0.07, 0.1, 'square');
+        }
+        playCash() {
+          this.tone(880, 1320, 0.12, 0.14, 'sine');
+        }
+        playSirenPulse(now) {
+          if (this.muted || !this.ctx || now - this.lastSiren < 0.85) return;
+          this.lastSiren = now;
+          this.tone(620, 880, 0.35, 0.045, 'sine');
+        }
+      }
+      const sfx = new AudioFX();
+
+      // ============================================================
+      // 4. CITY GENERATOR (10x10 BLOCKS & 5 DISTRICTS)
+      // ============================================================
+      const buildings = [];
+      const props = []; // pools, parks, courts, palms
+      const barrels = [];
+      const pads = []; // Ammu-Nation & Safe House
+      const blockMeta = []; // 10x10 metadata for minimap & districts
+
+      function getDistrict(gx, gy) {
+        if (gx >= 8) return { name: 'OCEAN BEACH', color: '#f472b6', roof: '#fb7185' };
+        if (gx >= 3 && gx <= 6 && gy >= 3 && gy <= 6) return { name: 'DOWNTOWN PLAZA', color: '#00f0ff', roof: '#38bdf8' };
+        if (gy >= 7) return { name: 'INDUSTRIAL DOCKS', color: '#f59e0b', roof: '#d97706' };
+        if (gx <= 2 && gy >= 2) return { name: 'LITTLE HAVANA', color: '#c084fc', roof: '#a855f7' };
+        return { name: 'PALM SUBURBS', color: '#34d399', roof: '#10b981' };
+      }
+
+      function buildCity() {
+        buildings.length = 0;
+        props.length = 0;
+        barrels.length = 0;
+        pads.length = 0;
+        blockMeta.length = 0;
+
+        // Seeded pseudo-random so city layout is consistent and crisp
+        let seed = 6062026;
+        const rand = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+
+        for (let gy = 0; gy < GRID; gy++) {
+          for (let gx = 0; gx < GRID; gx++) {
+            const bx = ROAD_W + gx * CELL;
+            const by = ROAD_W + gy * CELL;
+            const dist = getDistrict(gx, gy);
+            blockMeta.push({ gx, gy, x: bx, y: by, w: BLOCK_W, h: BLOCK_W, dist });
+
+            // Column 9: Sandy Beach + Animated Ocean
+            if (gx === 9) {
+              props.push({ type: 'beach', x: bx, y: by, w: BLOCK_W, h: BLOCK_W });
+              for (let p = 0; p < 3; p++) {
+                props.push({ type: 'palm', x: bx + 32 + rand() * 75, y: by + 35 + p * 110 + rand() * 20, r: 22 });
+              }
+              continue;
+            }
+
+            // Central Plaza Park (4,4) & (5,4)
+            if ((gx === 4 || gx === 5) && gy === 4) {
+              props.push({ type: 'park', x: bx + 18, y: by + 18, w: BLOCK_W - 36, h: BLOCK_W - 36 });
+              props.push({ type: 'pool', x: bx + 100, y: by + 110, w: 140, h: 120 });
+              for (let p = 0; p < 4; p++) {
+                props.push({ type: 'palm', x: bx + 42 + (p % 2) * 255, y: by + 42 + Math.floor(p / 2) * 255, r: 20 });
+              }
+              continue;
+            }
+
+            // Ammu-Nation Block (4,5)
+            if (gx === 4 && gy === 5) {
+              buildings.push({ x: bx + 26, y: by + 26, w: 288, h: 150, color: '#1e293b', trim: '#00f0ff', label: 'AMMU-NATION' });
+              pads.push({ type: 'ammu', x: bx + 170, y: by + 250, r: 44, label: 'AMMO & ARMOR' });
+              continue;
+            }
+
+            // Safe House / Pay-n-Spray Block (5,5)
+            if (gx === 5 && gy === 5) {
+              buildings.push({ x: bx + 26, y: by + 26, w: 288, h: 150, color: '#1e293b', trim: '#10b981', label: 'SAFE HOUSE' });
+              pads.push({ type: 'safe', x: bx + 170, y: by + 250, r: 44, label: 'HEAL & CLEAR ★' });
+              continue;
+            }
+
+            // Basketball Court Park in Palm Suburbs (3,1)
+            if (gx === 3 && gy === 1) {
+              props.push({ type: 'park', x: bx + 18, y: by + 18, w: BLOCK_W - 36, h: BLOCK_W - 36 });
+              props.push({ type: 'court', x: bx + 70, y: by + 55, w: 200, h: 230 });
+              continue;
+            }
+
+            // District-specific block layouts
+            if (gx === 8) {
+              // Ocean Beach Hotels + Pool
+              const neonColors = ['#ff2a85', '#00f0ff', '#ff7b29', '#a855f7'];
+              const trim = neonColors[(gy) % neonColors.length];
+              buildings.push({ x: bx + 26, y: by + 26, w: 170, h: 288, color: '#272038', trim });
+              props.push({ type: 'pool', x: bx + 216, y: by + 65, w: 92, h: 190 });
+              props.push({ type: 'palm', x: bx + 262, y: by + 35, r: 19 });
+              props.push({ type: 'palm', x: bx + 262, y: by + 295, r: 19 });
+            } else if (dist.name === 'INDUSTRIAL DOCKS') {
+              // Warehouses, containers, explosive barrels
+              buildings.push({ x: bx + 26, y: by + 26, w: 288, h: 120, color: '#27272a', trim: '#f59e0b' });
+              buildings.push({ x: bx + 26, y: by + 210, w: 125, h: 98, color: '#3f3f46', trim: '#ef4444' });
+              buildings.push({ x: bx + 185, y: by + 210, w: 125, h: 98, color: '#334155', trim: '#38bdf8' });
+              barrels.push({ x: bx + 168, y: by + 178, r: 13, hp: 30, alive: true });
+              barrels.push({ x: bx + 290, y: by + 178, r: 13, hp: 30, alive: true });
+            } else if (dist.name === 'LITTLE HAVANA') {
+              // Colorful motels with courtyard & pool
+              buildings.push({ x: bx + 26, y: by + 26, w: 288, h: 86, color: '#2e1f3a', trim: '#ff2a85' });
+              buildings.push({ x: bx + 26, y: by + 228, w: 288, h: 86, color: '#2e1f3a', trim: '#c084fc' });
+              props.push({ type: 'pool', x: bx + 115, y: by + 135, w: 110, h: 70 });
+              barrels.push({ x: bx + 52, y: by + 170, r: 13, hp: 30, alive: true });
+            } else if (dist.name === 'DOWNTOWN PLAZA') {
+              // Tall neon towers with alleyways
+              const trims = ['#00f0ff', '#ff2a85', '#a855f7', '#ff7b29'];
+              buildings.push({ x: bx + 26, y: by + 26, w: 132, h: 132, color: '#172033', trim: trims[(gx + gy) % 4] });
+              buildings.push({ x: bx + 182, y: by + 26, w: 132, h: 132, color: '#1c2438', trim: trims[(gx + gy + 1) % 4] });
+              buildings.push({ x: bx + 26, y: by + 182, w: 288, h: 132, color: '#141d2e', trim: trims[(gx + gy + 2) % 4] });
+            } else {
+              // Palm Suburbs: Houses + backyard pools + palms
+              props.push({ type: 'park', x: bx + 18, y: by + 18, w: BLOCK_W - 36, h: BLOCK_W - 36 });
+              buildings.push({ x: bx + 34, y: by + 34, w: 120, h: 105, color: '#2a2f42', trim: '#34d399' });
+              buildings.push({ x: bx + 186, y: by + 34, w: 120, h: 105, color: '#2a2f42', trim: '#fb7185' });
+              buildings.push({ x: bx + 34, y: by + 200, w: 120, h: 105, color: '#2a2f42', trim: '#38bdf8' });
+              props.push({ type: 'pool', x: bx + 204, y: by + 216, w: 86, h: 74 });
+              props.push({ type: 'palm', x: bx + 170, y: by + 170, r: 18 });
+            }
+          }
+        }
+      }
+
+      // ============================================================
+      // 5. GAME STATE & ENTITIES
+      // ============================================================
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      let camZoom = 1;
+
+      let running = false;
+      let paused = false;
+      let simTime = 0;
+
+      const player = {
+        x: ROAD_W + 4 * CELL + BLOCK_W / 2,
+        y: ROAD_W + 5 * CELL + BLOCK_W + 45,
+        r: 15,
+        angle: -Math.PI / 2,
+        hp: 100, maxHp: 100,
+        armor: 50, maxArmor: 100,
+        cash: 500,
+        kills: 0,
+        carsWrecked: 0,
+        peakStars: 0,
+        weaponIdx: 0,
+        ammo: [],
+        fireCd: 0,
+        reloadTimer: 0,
+        spinTimer: 0,
+        recoil: 0,
+        dashCd: 0,
+        dashTimer: 0,
+        dashVx: 0,
+        dashVy: 0,
+        hitFlash: 0,
+        car: null
+      };
+
+      let wantedHeat = 0; // 0 to 500
+      let wantedStars = 0;
+      let wantedCooldown = 0;
+
+      const bullets = [];
+      const npcs = [];
+      const cars = [];
+      const pickups = [];
+      const particles = [];
+      const shells = [];
+      const decals = []; // scorch marks, skid marks
+      const popups = [];
+
+      const cam = { x: player.x, y: player.y, shake: 0 };
+
+      // Input state
+      const keys = {};
+      const mouse = { x: width / 2, y: height / 2, down: false };
+      const touchState = {
+        enabled: false,
+        leftId: null, leftX: 0, leftY: 0,
+        rightId: null, rightX: 0, rightY: 0, rightMag: 0
+      };
+
+      // ============================================================
+      // 6. COLLISION & HELPERS
+      // ============================================================
+      function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+      function distSq(x1, y1, x2, y2) { const dx = x2 - x1, dy = y2 - y1; return dx * dx + dy * dy; }
+      function angleDiff(a, b) {
+        let d = b - a;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      }
+
+      // Smooth circle vs AABB resolution (prevents corner snagging)
+      function resolveCircleAABB(ent, rect) {
+        const cx = clamp(ent.x, rect.x, rect.x + rect.w);
+        const cy = clamp(ent.y, rect.y, rect.y + rect.h);
+        const dx = ent.x - cx;
+        const dy = ent.y - cy;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < ent.r * ent.r) {
+          if (d2 > 0.0001) {
+            const d = Math.sqrt(d2);
+            const overlap = ent.r - d;
+            ent.x += (dx / d) * overlap;
+            ent.y += (dy / d) * overlap;
+          } else {
+            ent.y -= ent.r;
+          }
+          return true;
+        }
+        return false;
+      }
+
+      function pointInBuilding(x, y) {
+        for (let i = 0; i < buildings.length; i++) {
+          const b = buildings[i];
+          if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+        }
+        return null;
+      }
+
+      function resolveWorldBounds(ent) {
+        const maxX = ROAD_W + 9 * CELL + 150; // Stop at ocean shoreline
+        ent.x = clamp(ent.x, 30, maxX);
+        ent.y = clamp(ent.y, 30, WORLD_SIZE - 30);
+        for (let i = 0; i < buildings.length; i++) {
+          resolveCircleAABB(ent, buildings[i]);
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2100);
+      }
+
+      function addPopup(x, y, text, color = '#ffffff') {
+        popups.push({ x, y, text, color, life: 1.0 });
+      }
+
+      // ============================================================
+      // 7. INITIALIZATION & ENTITY SPAWNING
+      // ============================================================
+      function resetAmmo() {
+        player.ammo = WEAPONS.map(w => ({
+          mag: w.mag,
+          reserve: w.maxReserve
+        }));
+      }
+
+      function spawnCar(x, y, kind = 'sport', angle = 0) {
+        const specs = {
+          sport:  { w: 54, h: 28, color: '#ff2a85', maxSpd: 520, hp: 160 },
+          muscle: { w: 58, h: 30, color: '#ff7b29', maxSpd: 470, hp: 200 },
+          taxi:   { w: 54, h: 28, color: '#facc15', maxSpd: 430, hp: 170 },
+          cyan:   { w: 54, h: 28, color: '#00f0ff', maxSpd: 530, hp: 160 },
+          police: { w: 56, h: 28, color: '#1e293b', maxSpd: 510, hp: 220, police: true }
+        };
+        const s = specs[kind] || specs.sport;
+        cars.push({
+          x, y, angle, vx: 0, vy: 0, speed: 0,
+          w: s.w, h: s.h, r: 22,
+          color: s.color, maxSpd: s.maxSpd,
+          hp: s.hp, maxHp: s.hp,
+          police: !!s.police,
+          driver: null,
+          dead: false
+        });
+      }
+
+      function spawnNPC(x, y, role = 'civ') {
+        const cfg = {
+          civ:    { hp: 45,  spd: 95,  color: '#94a3b8', cash: 25,  weapon: null },
+          gang:   { hp: 85,  spd: 125, color: '#c084fc', cash: 85,  weapon: 'smg' },
+          cop1:   { hp: 75,  spd: 145, color: '#3b82f6', cash: 45,  weapon: 'pistol' },
+          cop2:   { hp: 100, spd: 158, color: '#2563eb', cash: 65,  weapon: 'smg' },
+          cop3:   { hp: 130, spd: 150, color: '#1d4ed8', cash: 90,  weapon: 'shotgun' },
+          swat:   { hp: 185, spd: 155, color: '#1e293b', cash: 130, weapon: 'm4' },
+          heavy:  { hp: 260, spd: 135, color: '#0f172a', cash: 200, weapon: 'minigun' }
+        }[role];
+        npcs.push({
+          x, y, r: 14, angle: Math.random() * Math.PI * 2,
+          role, hp: cfg.hp, maxHp: cfg.hp, spd: cfg.spd,
+          color: cfg.color, cash: cfg.cash, weapon: cfg.weapon,
+          fireCd: 0.4 + Math.random() * 0.6,
+          wanderTimer: Math.random() * 3,
+          fleeTimer: 0,
+          hitFlash: 0,
+          burnTimer: 0,
+          vx: 0, vy: 0
+        });
+      }
+
+      function populateWorld() {
+        npcs.length = 0;
+        cars.length = 0;
+        pickups.length = 0;
+        bullets.length = 0;
+        particles.length = 0;
+        shells.length = 0;
+        decals.length = 0;
+        popups.length = 0;
+
+        // Spawn drivable cars on roads
+        const carKinds = ['sport', 'muscle', 'taxi', 'cyan', 'police'];
+        for (let i = 0; i < 24; i++) {
+          const gx = Math.floor(Math.random() * 9);
+          const gy = Math.floor(Math.random() * 9);
+          const horiz = Math.random() < 0.5;
+          const x = horiz ? (ROAD_W + gx * CELL + 120) : (gx * CELL + ROAD_W / 2);
+          const y = horiz ? (gy * CELL + ROAD_W / 2) : (ROAD_W + gy * CELL + 120);
+          spawnCar(x, y, carKinds[i % carKinds.length], horiz ? 0 : Math.PI / 2);
+        }
+        // Guaranteed neon sports car right near player spawn
+        spawnCar(player.x + 110, player.y + 10, 'sport', 0);
+
+        // Spawn ambient civilians & rival gang pockets
+        for (let i = 0; i < 36; i++) {
+          const gx = Math.floor(Math.random() * 9);
+          const gy = Math.floor(Math.random() * 10);
+          const x = gx * CELL + ROAD_W * 0.5 + (Math.random() - 0.5) * 60;
+          const y = gy * CELL + ROAD_W * 0.5 + (Math.random() - 0.5) * 60;
+          spawnNPC(x, y, 'civ');
+        }
+        // Rival gang members in Little Havana & Docks
+        for (let i = 0; i < 18; i++) {
+          const gx = Math.floor(Math.random() * 3);
+          const gy = 2 + Math.floor(Math.random() * 7);
+          const x = gx * CELL + ROAD_W * 0.5 + (Math.random() - 0.5) * 40;
+          const y = gy * CELL + ROAD_W * 0.5 + (Math.random() - 0.5) * 40;
+          spawnNPC(x, y, 'gang');
+        }
+      }
+
+      function resetRun() {
+        buildCity();
+        player.x = ROAD_W + 4 * CELL + BLOCK_W / 2;
+        player.y = ROAD_W + 5 * CELL + BLOCK_W + 55;
+        player.hp = player.maxHp;
+        player.armor = 50;
+        player.cash = 500;
+        player.kills = 0;
+        player.carsWrecked = 0;
+        player.peakStars = 0;
+        player.weaponIdx = 0;
+        player.reloadTimer = 0;
+        player.fireCd = 0;
+        player.spinTimer = 0;
+        player.car = null;
+        wantedHeat = 0;
+        wantedStars = 0;
+        wantedCooldown = 0;
+        resetAmmo();
+        populateWorld();
+        cam.x = player.x;
+        cam.y = player.y;
+        updateWeaponHUD();
+        updateStatusHUD();
+        wastedOverlay.classList.add('hidden');
+      }
+
+      // ============================================================
+      // 8. COMBAT, WEAPONS, EXPLOSIONS & WANTED SYSTEM
+      // ============================================================
+      function addHeat(amount) {
+        wantedHeat = clamp(wantedHeat + amount * 100, 0, 500);
+        wantedCooldown = 14;
+        const newStars = Math.min(5, Math.floor(wantedHeat / 95));
+        if (newStars > wantedStars) {
+          wantedStars = newStars;
+          if (wantedStars > player.peakStars) player.peakStars = wantedStars;
+          showToast(`WANTED LEVEL ${wantedStars}★`);
+        }
+      }
+
+      function createExplosion(x, y, radius = 150, dmg = 160, fromPlayer = true) {
+        sfx.playExplosion();
+        cam.shake = Math.max(cam.shake, 18);
+        decals.push({ type: 'scorch', x, y, r: radius * 0.55, alpha: 0.72 });
+        if (decals.length > 90) decals.shift();
+
+        // Shockwave + fire/smoke particles
+        particles.push({ type: 'ring', x, y, r: 12, maxR: radius, life: 0.35, maxLife: 0.35, color: '#ff9a3c' });
+        for (let i = 0; i < 34; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = 80 + Math.random() * 340;
+          particles.push({
+            type: 'spark', x, y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            r: 4 + Math.random() * 8,
+            color: i % 3 === 0 ? '#fef08a' : (i % 2 === 0 ? '#ff6b2b' : '#475569'),
+            life: 0.4 + Math.random() * 0.45, maxLife: 0.85
+          });
+        }
+
+        // Damage NPCs
+        for (let i = npcs.length - 1; i >= 0; i--) {
+          const n = npcs[i];
+          const d = Math.hypot(n.x - x, n.y - y);
+          if (d < radius) {
+            const falloff = 1 - d / radius;
+            damageNPC(n, dmg * (0.4 + 0.6 * falloff), Math.atan2(n.y - y, n.x - x), 380 * falloff, fromPlayer);
+          }
+        }
+        // Damage Player
+        const pd = Math.hypot(player.x - x, player.y - y);
+        if (pd < radius) {
+          damagePlayer(dmg * 0.45 * (1 - pd / radius));
+        }
+        // Chain barrels
+        for (const b of barrels) {
+          if (b.alive && Math.hypot(b.x - x, b.y - y) < radius) {
+            b.alive = false;
+            setTimeout(() => createExplosion(b.x, b.y, 140, 140, fromPlayer), 60);
+          }
+        }
+        // Damage Cars
+        for (const c of cars) {
+          if (!c.dead && Math.hypot(c.x - x, c.y - y) < radius) {
+            damageCar(c, dmg * 0.85, fromPlayer);
+          }
+        }
+        if (fromPlayer) addHeat(0.65);
+      }
+
+      function damageCar(car, dmg, fromPlayer) {
+        if (car.dead) return;
+        car.hp -= dmg;
+        if (car.hp <= 0) {
+          car.dead = true;
+          if (player.car === car) {
+            player.car = null;
+            damagePlayer(35);
+          }
+          if (fromPlayer) player.carsWrecked++;
+          createExplosion(car.x, car.y, 165, 150, fromPlayer);
+        }
+      }
+
+      function damagePlayer(dmg) {
+        if (player.hp <= 0) return;
+        player.hitFlash = 0.18;
+        if (player.armor > 0) {
+          const absorb = Math.min(player.armor, dmg * 0.7);
+          player.armor -= absorb;
+          dmg -= absorb;
+        }
+        player.hp = Math.max(0, player.hp - dmg);
+        cam.shake = Math.max(cam.shake, 6);
+        if (player.hp <= 0) {
+          triggerWasted();
+        }
+      }
+
+      function damageNPC(n, dmg, angle, knockback, fromPlayer) {
+        n.hp -= dmg;
+        n.hitFlash = 0.14;
+        n.vx += Math.cos(angle) * knockback;
+        n.vy += Math.sin(angle) * knockback;
+        if (n.role === 'civ') n.fleeTimer = 6;
+
+        // Impact sparks
+        for (let i = 0; i < 4; i++) {
+          const a = angle + (Math.random() - 0.5) * 1.4;
+          const sp = 90 + Math.random() * 140;
+          particles.push({
+            type: 'spark', x: n.x, y: n.y,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            r: 2.5, color: '#fb7185', life: 0.25, maxLife: 0.25
+          });
+        }
+
+        if (n.hp <= 0) {
+          const idx = npcs.indexOf(n);
+          if (idx !== -1) npcs.splice(idx, 1);
+          if (fromPlayer) {
+            player.kills++;
+            addPopup(n.x, n.y - 14, `+$${n.cash}`, '#34d399');
+            pickups.push({ type: 'cash', x: n.x, y: n.y, val: n.cash, life: 25 });
+            if (Math.random() < 0.28) {
+              const kinds = ['hp', 'armor', 'ammo'];
+              pickups.push({ type: kinds[Math.floor(Math.random() * 3)], x: n.x + 16, y: n.y, life: 25 });
+            }
+            const w = WEAPONS[player.weaponIdx];
+            const mult = n.role.startsWith('cop') || n.role === 'swat' || n.role === 'heavy' ? 1.5 : 0.7;
+            addHeat(w.heat * mult);
+          }
+        }
+      }
+
+      function firePlayerWeapon() {
+        const w = WEAPONS[player.weaponIdx];
+        const aState = player.ammo[player.weaponIdx];
+        if (player.reloadTimer > 0 || player.fireCd > 0) return;
+        if (aState.mag <= 0) {
+          startReload();
+          return;
+        }
+        if (w.spinUp && player.spinTimer < w.spinUp) return;
+
+        aState.mag--;
+        player.fireCd = w.fireRate;
+        player.recoil = 5;
+        sfx.playGun(w.sound);
+
+        const muzzleX = player.x + Math.cos(player.angle) * (w.len + 10);
+        const muzzleY = player.y + Math.sin(player.angle) * (w.len + 10);
+
+        // Muzzle flash particle
+        if (w.type !== 'flame') {
+          particles.push({
+            type: 'flash', x: muzzleX, y: muzzleY,
+            r: w.id === 'sniper' || w.id === 'shotgun' ? 16 : 10,
+            color: w.id === 'silenced' ? '#67e8f9' : '#fef08a',
+            life: 0.055, maxLife: 0.055
+          });
+          // Eject brass shell
+          if (w.id !== 'rpg') {
+            const sa = player.angle + Math.PI / 2 + (Math.random() - 0.5) * 0.5;
+            shells.push({
+              x: player.x + Math.cos(player.angle) * 8,
+              y: player.y + Math.sin(player.angle) * 8,
+              vx: Math.cos(sa) * (70 + Math.random() * 60),
+              vy: Math.sin(sa) * (70 + Math.random() * 60),
+              life: 1.6
+            });
+            if (shells.length > 70) shells.shift();
+          }
+        }
+
+        // Spawn projectiles
+        for (let p = 0; p < w.pellets; p++) {
+          const ang = player.angle + (Math.random() - 0.5) * w.spread;
+          bullets.push({
+            x: muzzleX, y: muzzleY,
+            vx: Math.cos(ang) * w.speed,
+            vy: Math.sin(ang) * w.speed,
+            dmg: w.dmg,
+            range: w.range,
+            traveled: 0,
+            knockback: w.knockback,
+            type: w.type,
+            blastRadius: w.blastRadius || 0,
+            fromPlayer: true,
+            hitIds: new Set(),
+            color: w.type === 'flame' ? '#ff7b29' : (w.type === 'pierce' ? '#ff2a85' : '#fef08a')
+          });
+        }
+
+        // Alert nearby civilians
+        for (const n of npcs) {
+          if (n.role === 'civ' && distSq(n.x, n.y, player.x, player.y) < 380 * 380) {
+            n.fleeTimer = 5;
+          }
+        }
+        if (w.id !== 'silenced') addHeat(w.heat * 0.14);
+        if (aState.mag === 0) startReload();
+        updateWeaponHUD();
+      }
+
+      function startReload() {
+        const w = WEAPONS[player.weaponIdx];
+        const aState = player.ammo[player.weaponIdx];
+        if (player.reloadTimer > 0 || aState.mag >= w.mag || aState.reserve <= 0) return;
+        player.reloadTimer = w.reloadTime;
+        sfx.playReload();
+        updateWeaponHUD();
+      }
+
+      function selectWeapon(idx) {
+        player.weaponIdx = (idx + WEAPONS.length) % WEAPONS.length;
+        player.reloadTimer = 0;
+        player.spinTimer = 0;
+        updateWeaponHUD();
+      }
+
+      // ============================================================
+      // 9. VEHICLE INTERACTION
+      // ============================================================
+      function findNearestCar(maxDist = 75) {
+        let best = null, bestD = maxDist * maxDist;
+        for (const c of cars) {
+          if (c.dead) continue;
+          const d2 = distSq(player.x, player.y, c.x, c.y);
+          if (d2 < bestD) { bestD = d2; best = c; }
+        }
+        return best;
+      }
+
+      function toggleCar() {
+        if (player.car) {
+          const c = player.car;
+          player.car = null;
+          player.x = c.x + Math.cos(c.angle + Math.PI / 2) * 34;
+          player.y = c.y + Math.sin(c.angle + Math.PI / 2) * 34;
+          resolveWorldBounds(player);
+          showToast('EXITED VEHICLE');
+        } else {
+          const c = findNearestCar(82);
+          if (c) {
+            player.car = c;
+            showToast(c.police ? 'STOLE POLICE CRUISER!' : 'DRIVING VEHICLE');
+            if (c.police) addHeat(0.8);
+          }
+        }
+      }
+
+      // ============================================================
+      // 10. POLICE SPAWNER (ESCALATING 1★ TO 5★)
+      // ============================================================
+      let policeSpawnTimer = 2;
+      function updatePoliceSpawner(dt) {
+        if (wantedStars <= 0) return;
+        sfx.playSirenPulse(simTime);
+
+        const activeCops = npcs.filter(n => n.role.startsWith('cop') || n.role === 'swat' || n.role === 'heavy').length;
+        const cap = 3 + wantedStars * 3;
+        policeSpawnTimer -= dt;
+
+        if (policeSpawnTimer <= 0 && activeCops < cap) {
+          policeSpawnTimer = Math.max(1.2, 4.0 - wantedStars * 0.55);
+          const ang = Math.random() * Math.PI * 2;
+          const dist = 560 + Math.random() * 240;
+          const sx = clamp(player.x + Math.cos(ang) * dist, 80, ROAD_W + 8 * CELL);
+          const sy = clamp(player.y + Math.sin(ang) * dist, 80, WORLD_SIZE - 80);
+          if (!pointInBuilding(sx, sy)) {
+            const pool = wantedStars === 1 ? ['cop1']
+              : wantedStars === 2 ? ['cop1', 'cop2']
+              : wantedStars === 3 ? ['cop2', 'cop3']
+              : wantedStars === 4 ? ['cop3', 'swat']
+              : ['swat', 'heavy'];
+            spawnNPC(sx, sy, pool[Math.floor(Math.random() * pool.length)]);
+          }
+        }
+      }
+
+      // ============================================================
+      // 11. MAIN UPDATE LOOP
+      // ============================================================
+      function update(dt) {
+        if (!running || paused) return;
+        simTime += dt;
+
+        // Movement input (WASD + Left Touch Stick)
+        let mx = 0, my = 0;
+        if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (Math.hypot(touchState.leftX, touchState.leftY) > 0.1) {
+          mx = touchState.leftX;
+          my = touchState.leftY;
+        }
+        const mLen = Math.hypot(mx, my);
+        if (mLen > 1) { mx /= mLen; my /= mLen; }
+
+        // Aiming & Firing input
+        let firing = false;
+        if (touchState.rightId !== null && touchState.rightMag > 0.15) {
+          player.angle = Math.atan2(touchState.rightY, touchState.rightX);
+          if (touchState.rightMag > 0.35) firing = true;
+        } else if (!touchState.enabled || mouse.down) {
+          const worldMouseX = cam.x + (mouse.x - width / 2) / camZoom;
+          const worldMouseY = cam.y + (mouse.y - height / 2) / camZoom;
+          if (!touchState.enabled) {
+            player.angle = Math.atan2(worldMouseY - player.y, worldMouseX - player.x);
+          }
+          if (mouse.down) firing = true;
+        } else if (mLen > 0.2) {
+          player.angle = Math.atan2(my, mx);
+        }
+
+        // Update Player (On Foot vs In Car)
+        if (player.car) {
+          const c = player.car;
+          const steerInput = mx;
+          const throttle = -my; // Up = forward, or directional arcade drive
+          if (mLen > 0.15) {
+            const targetAngle = Math.atan2(my, mx);
+            const diff = angleDiff(c.angle, targetAngle);
+            c.angle += clamp(diff, -dt * 4.4, dt * 4.4);
+            c.speed = Math.min(c.maxSpd, c.speed + 560 * dt * mLen);
+          } else {
+            c.speed *= Math.pow(0.08, dt);
+          }
+          c.vx = Math.cos(c.angle) * c.speed;
+          c.vy = Math.sin(c.angle) * c.speed;
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+
+          const prevX = c.x, prevY = c.y;
+          resolveWorldBounds(c);
+          if (Math.hypot(c.x - prevX, c.y - prevY) > 1.5 && c.speed > 180) {
+            c.speed *= 0.35;
+            cam.shake = Math.max(cam.shake, 5);
+          }
+
+          // Skid marks when turning fast
+          if (c.speed > 260 && Math.random() < 0.35) {
+            decals.push({ type: 'skid', x: c.x, y: c.y, r: 4, alpha: 0.35 });
+            if (decals.length > 90) decals.shift();
+          }
+
+          // Run over NPCs / barrels
+          for (let i = npcs.length - 1; i >= 0; i--) {
+            const n = npcs[i];
+            if (c.speed > 140 && distSq(c.x, c.y, n.x, n.y) < (c.r + n.r) * (c.r + n.r)) {
+              damageNPC(n, c.speed * 0.45, c.angle, c.speed * 0.9, true);
+            }
+          }
+          for (const b of barrels) {
+            if (b.alive && c.speed > 120 && distSq(c.x, c.y, b.x, b.y) < (c.r + b.r) * (c.r + b.r)) {
+              b.alive = false;
+              createExplosion(b.x, b.y, 145, 145, true);
+            }
+          }
+
+          player.x = c.x;
+          player.y = c.y;
+        } else {
+          const w = WEAPONS[player.weaponIdx];
+          if (player.dashCd > 0) player.dashCd -= dt;
+          if (player.dashTimer > 0) {
+            player.dashTimer -= dt;
+            player.x += player.dashVx * dt;
+            player.y += player.dashVy * dt;
+          } else {
+            const spd = 235 * (firing ? w.moveMult : 1.0);
+            player.x += mx * spd * dt;
+            player.y += my * spd * dt;
+          }
+          resolveWorldBounds(player);
+
+          // Weapon cooldowns & reload
+          if (player.fireCd > 0) player.fireCd -= dt;
+          if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 28);
+          if (player.reloadTimer > 0) {
+            player.reloadTimer -= dt;
+            if (player.reloadTimer <= 0) {
+              const aState = player.ammo[player.weaponIdx];
+              const need = w.mag - aState.mag;
+              const take = aState.reserve === Infinity ? need : Math.min(need, aState.reserve);
+              aState.mag += take;
+              if (aState.reserve !== Infinity) aState.reserve -= take;
+              updateWeaponHUD();
+            }
+          }
+          if (firing) {
+            if (w.spinUp) player.spinTimer = Math.min(w.spinUp, player.spinTimer + dt);
+            firePlayerWeapon();
+          } else {
+            player.spinTimer = Math.max(0, player.spinTimer - dt * 2);
+          }
+        }
+
+        if (player.hitFlash > 0) player.hitFlash -= dt;
+
+        // Check Special Pads (Ammu-Nation & Safe House)
+        for (const pad of pads) {
+          if (distSq(player.x, player.y, pad.x, pad.y) < pad.r * pad.r) {
+            if (pad.type === 'ammu') {
+              let refilled = false;
+              WEAPONS.forEach((w, i) => {
+                if (player.ammo[i].reserve < w.maxReserve || player.ammo[i].mag < w.mag) {
+                  player.ammo[i].mag = w.mag;
+                  player.ammo[i].reserve = w.maxReserve;
+                  refilled = true;
+                }
+              });
+              if (player.armor < player.maxArmor) { player.armor = player.maxArmor; refilled = true; }
+              if (refilled) { sfx.playCash(); showToast('AMMU-NATION: FULL AMMO & ARMOR!'); updateWeaponHUD(); }
+            } else if (pad.type === 'safe') {
+              if (player.hp < player.maxHp || wantedStars > 0) {
+                player.hp = player.maxHp;
+                wantedHeat = 0;
+                wantedStars = 0;
+                sfx.playCash();
+                showToast('SAFE HOUSE: HEALED & WANTED CLEARED!');
+              }
+            }
+          }
+        }
+
+        // Update Bullets
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          const stepX = b.vx * dt;
+          const stepY = b.vy * dt;
+          b.x += stepX;
+          b.y += stepY;
+          b.traveled += Math.hypot(stepX, stepY);
+
+          if (b.type === 'rocket' && Math.random() < 0.7) {
+            particles.push({ type: 'spark', x: b.x, y: b.y, vx: 0, vy: 0, r: 4, color: '#cbd5e1', life: 0.25, maxLife: 0.25 });
+          }
+
+          let remove = b.traveled >= b.range;
+          if (!remove && pointInBuilding(b.x, b.y)) {
+            if (b.type === 'rocket') createExplosion(b.x, b.y, b.blastRadius, b.dmg, b.fromPlayer);
+            remove = true;
+          }
+
+          // Hit Barrels
+          if (!remove) {
+            for (const bar of barrels) {
+              if (bar.alive && distSq(b.x, b.y, bar.x, bar.y) < (bar.r + 5) * (bar.r + 5)) {
+                bar.hp -= b.dmg;
+                if (bar.hp <= 0) {
+                  bar.alive = false;
+                  createExplosion(bar.x, bar.y, 145, 145, b.fromPlayer);
+                }
+                if (b.type !== 'pierce') remove = true;
+                break;
+              }
+            }
+          }
+
+          // Hit Cars
+          if (!remove) {
+            for (const c of cars) {
+              if (!c.dead && c !== player.car && distSq(b.x, b.y, c.x, c.y) < c.r * c.r) {
+                if (b.type === 'rocket') createExplosion(b.x, b.y, b.blastRadius, b.dmg, b.fromPlayer);
+                else damageCar(c, b.dmg, b.fromPlayer);
+                if (b.type !== 'pierce') remove = true;
+                break;
+              }
+            }
+          }
+
+          // Hit NPCs or Player
+          if (!remove && b.fromPlayer) {
+            for (let j = npcs.length - 1; j >= 0; j--) {
+              const n = npcs[j];
+              if (!b.hitIds.has(n) && distSq(b.x, b.y, n.x, n.y) < (n.r + 6) * (n.r + 6)) {
+                b.hitIds.add(n);
+                if (b.type === 'rocket') {
+                  createExplosion(b.x, b.y, b.blastRadius, b.dmg, true);
+                  remove = true;
+                  break;
+                }
+                if (b.type === 'flame') n.burnTimer = 3.0;
+                damageNPC(n, b.dmg, Math.atan2(b.vy, b.vx), b.knockback, true);
+                if (b.type !== 'pierce') { remove = true; break; }
+              }
+            }
+          } else if (!remove && !b.fromPlayer) {
+            if (distSq(b.x, b.y, player.x, player.y) < (player.r + 5) * (player.r + 5)) {
+              damagePlayer(b.dmg);
+              remove = true;
+            }
+          }
+
+          if (remove) bullets.splice(i, 1);
+        }
+
+        // Update NPCs
+        let seenByCop = false;
+        for (let i = npcs.length - 1; i >= 0; i--) {
+          const n = npcs[i];
+          if (n.hitFlash > 0) n.hitFlash -= dt;
+          if (n.burnTimer > 0) {
+            n.burnTimer -= dt;
+            if (Math.random() < 0.35) {
+              particles.push({ type: 'spark', x: n.x, y: n.y, vx: (Math.random()-0.5)*30, vy: -40, r: 4, color: '#ff7b29', life: 0.25, maxLife: 0.25 });
+            }
+            n.hp -= 16 * dt;
+            if (n.hp <= 0) { damageNPC(n, 1, 0, 0, true); continue; }
+          }
+
+          // Apply knockback decay
+          n.x += n.vx * dt;
+          n.y += n.vy * dt;
+          n.vx *= Math.pow(0.02, dt);
+          n.vy *= Math.pow(0.02, dt);
+
+          const dx = player.x - n.x;
+          const dy = player.y - n.y;
+          const d = Math.hypot(dx, dy);
+          const isCop = n.role.startsWith('cop') || n.role === 'swat' || n.role === 'heavy';
+          const isHostile = (isCop && wantedStars > 0) || (n.role === 'gang' && d < 360);
+
+          if (isCop && d < 520) seenByCop = true;
+
+          if (isHostile && d < 780) {
+            n.angle = Math.atan2(dy, dx);
+            if (d > 190) {
+              n.x += Math.cos(n.angle) * n.spd * dt;
+              n.y += Math.sin(n.angle) * n.spd * dt;
+            }
+            n.fireCd -= dt;
+            if (n.fireCd <= 0 && d < 460) {
+              n.fireCd = n.role === 'heavy' ? 0.18 : (n.role === 'swat' ? 0.35 : 0.75);
+              const spread = (Math.random() - 0.5) * 0.18;
+              const ang = n.angle + spread;
+              bullets.push({
+                x: n.x + Math.cos(ang) * 18,
+                y: n.y + Math.sin(ang) * 18,
+                vx: Math.cos(ang) * 640,
+                vy: Math.sin(ang) * 640,
+                dmg: n.role === 'heavy' ? 9 : (n.role === 'cop3' ? 14 : 8),
+                range: 520, traveled: 0, knockback: 40,
+                type: 'bullet', fromPlayer: false, hitIds: new Set(), color: '#fb7185'
+              });
+            }
+          } else if (n.fleeTimer > 0) {
+            n.fleeTimer -= dt;
+            n.angle = Math.atan2(-dy, -dx);
+            n.x += Math.cos(n.angle) * n.spd * 1.6 * dt;
+            n.y += Math.sin(n.angle) * n.spd * 1.6 * dt;
+          } else {
+            n.wanderTimer -= dt;
+            if (n.wanderTimer <= 0) {
+              n.wanderTimer = 1.5 + Math.random() * 2.5;
+              n.angle += (Math.random() - 0.5) * 2.2;
+            }
+            n.x += Math.cos(n.angle) * n.spd * 0.45 * dt;
+            n.y += Math.sin(n.angle) * n.spd * 0.45 * dt;
+          }
+          resolveWorldBounds(n);
+        }
+
+        // Wanted Cooldown
+        if (wantedStars > 0) {
+          if (seenByCop) {
+            wantedCooldown = 12;
+          } else {
+            wantedCooldown -= dt;
+            if (wantedCooldown <= 0) {
+              wantedStars = Math.max(0, wantedStars - 1);
+              wantedHeat = wantedStars * 95;
+              wantedCooldown = 10;
+              showToast(wantedStars === 0 ? 'ESCAPED THE POLICE!' : `WANTED COOLED TO ${wantedStars}★`);
+            }
+          }
+        }
+        updatePoliceSpawner(dt);
+
+        // Pickups
+        for (let i = pickups.length - 1; i >= 0; i--) {
+          const p = pickups[i];
+          p.life -= dt;
+          if (p.life <= 0) { pickups.splice(i, 1); continue; }
+          if (distSq(player.x, player.y, p.x, p.y) < 34 * 34) {
+            if (p.type === 'cash') { player.cash += p.val; sfx.playCash(); }
+            else if (p.type === 'hp') { player.hp = Math.min(player.maxHp, player.hp + 30); addPopup(p.x, p.y, '+30 HP', '#22c55e'); }
+            else if (p.type === 'armor') { player.armor = Math.min(player.maxArmor, player.armor + 35); addPopup(p.x, p.y, '+35 ARMOR', '#38bdf8'); }
+            else if (p.type === 'ammo') {
+              const w = WEAPONS[player.weaponIdx];
+              if (player.ammo[player.weaponIdx].reserve !== Infinity) {
+                player.ammo[player.weaponIdx].reserve = Math.min(w.maxReserve, player.ammo[player.weaponIdx].reserve + w.mag * 2);
+              }
+              addPopup(p.x, p.y, '+AMMO', '#fbbf24');
+              updateWeaponHUD();
+            }
+            pickups.splice(i, 1);
+          }
+        }
+
+        // Particles, Shells, Popups
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.life -= dt;
+          if (p.life <= 0) { particles.splice(i, 1); continue; }
+          if (p.type === 'spark') { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.94; p.vy *= 0.94; }
+          else if (p.type === 'ring') { p.r = p.maxR * (1 - p.life / p.maxLife); }
+        }
+        for (let i = shells.length - 1; i >= 0; i--) {
+          const s = shells[i];
+          s.life -= dt;
+          s.x += s.vx * dt; s.y += s.vy * dt;
+          s.vx *= 0.9; s.vy *= 0.9;
+          if (s.life <= 0) shells.splice(i, 1);
+        }
+        for (let i = popups.length - 1; i >= 0; i--) {
+          const pop = popups[i];
+          pop.y -= 34 * dt;
+          pop.life -= dt;
+          if (pop.life <= 0) popups.splice(i, 1);
+        }
+
+        // Smooth Camera Follow + Aim Look-Ahead + Shake
+        const lookAhead = player.car ? 75 : 52;
+        const targetX = player.x + Math.cos(player.angle) * lookAhead;
+        const targetY = player.y + Math.sin(player.angle) * lookAhead;
+        cam.x += (targetX - cam.x) * Math.min(1, dt * 6.5);
+        cam.y += (targetY - cam.y) * Math.min(1, dt * 6.5);
+        cam.shake = Math.max(0, cam.shake - dt * 36);
+
+        // Update HUDs
+        updateStatusHUD();
+        btnCar.classList.toggle('show', !!player.car || !!findNearestCar(82));
+      }
+
+      // ============================================================
+      // 12. RENDERING (WORLD + MINIMAP)
+      // ============================================================
+      function renderWorld() {
+        ctx.fillStyle = '#141d26';
+        ctx.fillRect(0, 0, width, height);
+
+        const sx = (Math.random() - 0.5) * cam.shake;
+        const sy = (Math.random() - 0.5) * cam.shake;
+
+        ctx.save();
+        ctx.translate(width / 2 + sx, height / 2 + sy);
+        ctx.scale(camZoom, camZoom);
+        ctx.translate(-cam.x, -cam.y);
+
+        // Visible world bounds for culling
+        const halfW = (width / 2) / camZoom + 120;
+        const halfH = (height / 2) / camZoom + 120;
+        const minX = cam.x - halfW, maxX = cam.x + halfW;
+        const minY = cam.y - halfH, maxY = cam.y + halfH;
+
+        // 1. Road Markings (Yellow double centerlines + crosswalks)
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.42)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([22, 18]);
+        for (let i = 0; i <= GRID; i++) {
+          const pos = i * CELL + ROAD_W / 2;
+          if (pos >= minX && pos <= maxX) {
+            ctx.beginPath(); ctx.moveTo(pos, Math.max(0, minY)); ctx.lineTo(pos, Math.min(WORLD_SIZE, maxY)); ctx.stroke();
+          }
+          if (pos >= minY && pos <= maxY) {
+            ctx.beginPath(); ctx.moveTo(Math.max(0, minX), pos); ctx.lineTo(Math.min(WORLD_SIZE, maxX), pos); ctx.stroke();
+          }
+        }
+        ctx.setLineDash([]);
+
+        // 2. City Block Sidewalks
+        for (const bm of blockMeta) {
+          if (bm.x + bm.w < minX || bm.x > maxX || bm.y + bm.h < minY || bm.y > maxY) continue;
+          ctx.fillStyle = bm.gx === 9 ? '#d6b47c' : '#263142';
+          ctx.fillRect(bm.x, bm.y, bm.w, bm.h);
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(bm.x, bm.y, bm.w, bm.h);
+        }
+
+        // 3. Props (Beach/Ocean, Parks, Pools, Courts)
+        for (const p of props) {
+          if (p.type === 'palm') continue;
+          if (p.x + p.w < minX || p.x > maxX || p.y + p.h < minY || p.y > maxY) continue;
+          if (p.type === 'beach') {
+            // Animated turquoise ocean on eastern half
+            const ox = p.x + 135;
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(ox, p.y, p.w - 135 + ROAD_W, p.h + ROAD_W);
+            ctx.fillStyle = '#38bdf8';
+            const wave = Math.sin(simTime * 2.2 + p.y * 0.01) * 10;
+            ctx.fillRect(ox + wave, p.y, 18, p.h + ROAD_W);
+          } else if (p.type === 'park') {
+            ctx.fillStyle = '#14382c';
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+          } else if (p.type === 'pool') {
+            ctx.fillStyle = '#06b6d4';
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = '#cffafe';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(p.x, p.y, p.w, p.h);
+          } else if (p.type === 'court') {
+            ctx.fillStyle = '#9a3412';
+            ctx.fillRect(p.x, p.y, p.w, p.h);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(p.x + 8, p.y + 8, p.w - 16, p.h - 16);
+            ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 26, 0, Math.PI * 2); ctx.stroke();
+          }
+        }
+
+        // 4. Special Pads (Ammu-Nation & Safe House)
+        for (const pad of pads) {
+          const pulse = 0.65 + 0.35 * Math.sin(simTime * 4);
+          const col = pad.type === 'ammu' ? `rgba(0, 240, 255, ${0.28 * pulse})` : `rgba(16, 185, 129, ${0.28 * pulse})`;
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(pad.x, pad.y, pad.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = pad.type === 'ammu' ? '#00f0ff' : '#10b981';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '800 11px Outfit, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(pad.label, pad.x, pad.y + 4);
+        }
+
+        // 5. Decals & Shells
+        for (const d of decals) {
+          ctx.fillStyle = `rgba(0, 0, 0, ${d.alpha})`;
+          ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#facc15';
+        for (const s of shells) {
+          ctx.fillRect(s.x, s.y, 3, 2);
+        }
+
+        // 6. Pickups
+        for (const p of pickups) {
+          const bob = Math.sin(simTime * 5 + p.x) * 3;
+          const col = p.type === 'cash' ? '#22c55e' : (p.type === 'hp' ? '#ef4444' : (p.type === 'armor' ? '#38bdf8' : '#facc15'));
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.arc(p.x, p.y + bob, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // 7. Explosive Red Barrels
+        for (const b of barrels) {
+          if (!b.alive) continue;
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fca5a5';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+
+        // 8. Vehicles
+        for (const c of cars) {
+          if (c.x < minX - 60 || c.x > maxX + 60 || c.y < minY - 60 || c.y > maxY + 60) continue;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.angle);
+          // Shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.38)';
+          ctx.fillRect(-c.w / 2 + 4, -c.h / 2 + 5, c.w, c.h);
+          // Body
+          ctx.fillStyle = c.dead ? '#1f2937' : c.color;
+          ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h);
+          // Windshield
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(-6, -c.h / 2 + 4, 18, c.h - 8);
+          // Police lightbar
+          if (c.police && !c.dead) {
+            const flash = Math.floor(simTime * 8) % 2 === 0;
+            ctx.fillStyle = flash ? '#ef4444' : '#3b82f6';
+            ctx.fillRect(-4, -8, 6, 8);
+            ctx.fillStyle = flash ? '#3b82f6' : '#ef4444';
+            ctx.fillRect(-4, 0, 6, 8);
+          }
+          // Headlights
+          if (!c.dead) {
+            ctx.fillStyle = 'rgba(254, 249, 195, 0.35)';
+            ctx.beginPath();
+            ctx.moveTo(c.w / 2, -8); ctx.lineTo(c.w / 2 + 65, -26); ctx.lineTo(c.w / 2 + 65, 26); ctx.lineTo(c.w / 2, 8);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 9. NPCs (Top-Down Circle Blobs)
+        for (const n of npcs) {
+          if (n.x < minX || n.x > maxX || n.y < minY || n.y > maxY) continue;
+          drawBlob(n.x, n.y, n.r, n.angle, n.hitFlash > 0 ? '#ffffff' : n.color, n.weapon ? 16 : 0, '#94a3b8');
+        }
+
+        // 10. Player (when on foot)
+        if (!player.car && player.hp > 0) {
+          const w = WEAPONS[player.weaponIdx];
+          // Sniper red laser sight
+          if (w.laser) {
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.55)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(player.x, player.y);
+            ctx.lineTo(player.x + Math.cos(player.angle) * 520, player.y + Math.sin(player.angle) * 520);
+            ctx.stroke();
+          }
+          drawBlob(
+            player.x - Math.cos(player.angle) * player.recoil,
+            player.y - Math.sin(player.angle) * player.recoil,
+            player.r, player.angle,
+            player.hitFlash > 0 ? '#ef4444' : '#00f0ff',
+            w.len, w.color
+          );
+        }
+
+        // 11. Bullets & Tracers
+        for (const b of bullets) {
+          ctx.strokeStyle = b.color;
+          ctx.lineWidth = b.type === 'pierce' ? 3.5 : (b.type === 'flame' ? 7 : 2.5);
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(b.x - b.vx * 0.025, b.y - b.vy * 0.025);
+          ctx.stroke();
+        }
+
+        // 12. Buildings (Neon-trimmed rooftops)
+        for (const b of buildings) {
+          if (b.x + b.w < minX || b.x > maxX || b.y + b.h < minY || b.y > maxY) continue;
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+          ctx.fillRect(b.x + 8, b.y + 10, b.w, b.h);
+          ctx.fillStyle = b.color;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = b.trim;
+          ctx.lineWidth = 3;
+          ctx.strokeRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4);
+          if (b.label) {
+            ctx.fillStyle = b.trim;
+            ctx.font = '900 16px Outfit, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 6);
+          }
+        }
+
+        // 13. Palm Trees (canopy above ground)
+        for (const p of props) {
+          if (p.type !== 'palm') continue;
+          if (p.x < minX - 40 || p.x > maxX + 40 || p.y < minY - 40 || p.y > maxY + 40) continue;
+          ctx.fillStyle = 'rgba(0,0,0,0.3)';
+          ctx.beginPath(); ctx.arc(p.x + 5, p.y + 6, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#15803d';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#22c55e';
+          ctx.beginPath(); ctx.arc(p.x - 3, p.y - 3, p.r * 0.65, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // 14. Particles & Floating Popups
+        for (const p of particles) {
+          const alpha = clamp(p.life / p.maxLife, 0, 1);
+          ctx.globalAlpha = alpha;
+          if (p.type === 'ring') {
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+          } else {
+            ctx.fillStyle = p.color;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        for (const pop of popups) {
+          ctx.globalAlpha = clamp(pop.life, 0, 1);
+          ctx.fillStyle = pop.color;
+          ctx.font = '800 14px Outfit, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(pop.text, pop.x, pop.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+
+      function drawBlob(x, y, r, angle, color, gunLen, gunColor) {
+        ctx.save();
+        ctx.translate(x, y);
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.arc(3, 4, r, 0, Math.PI * 2); ctx.fill();
+        ctx.rotate(angle);
+        // Weapon sprite
+        if (gunLen > 0) {
+          ctx.fillStyle = gunColor;
+          ctx.fillRect(r * 0.4, 3, gunLen, 5);
+        }
+        // Body circle blob
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#090d16';
+        ctx.stroke();
+        // Hands / facing dot
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath(); ctx.arc(r * 0.55, 5, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function renderMinimap(targetCtx, size) {
+        const scale = size / WORLD_SIZE;
+        targetCtx.fillStyle = '#0b1220';
+        targetCtx.fillRect(0, 0, size, size);
+
+        // 10x10 District Blocks
+        for (const bm of blockMeta) {
+          targetCtx.fillStyle = bm.gx === 9 ? '#0284c7' : bm.dist.color + '44';
+          targetCtx.fillRect(bm.x * scale, bm.y * scale, bm.w * scale, bm.h * scale);
+        }
+
+        // Special Pads
+        for (const pad of pads) {
+          targetCtx.fillStyle = pad.type === 'ammu' ? '#00f0ff' : '#10b981';
+          targetCtx.beginPath(); targetCtx.arc(pad.x * scale, pad.y * scale, 4, 0, Math.PI * 2); targetCtx.fill();
+        }
+
+        // Cars
+        targetCtx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (const c of cars) {
+          if (!c.dead) targetCtx.fillRect(c.x * scale - 1, c.y * scale - 1, 2.5, 2.5);
+        }
+
+        // Police & Gang blips
+        const flashRed = Math.floor(simTime * 8) % 2 === 0;
+        for (const n of npcs) {
+          if (n.role === 'gang') {
+            targetCtx.fillStyle = '#c084fc';
+            targetCtx.fillRect(n.x * scale - 1.5, n.y * scale - 1.5, 3, 3);
+          } else if (n.role !== 'civ') {
+            targetCtx.fillStyle = flashRed ? '#ef4444' : '#3b82f6';
+            targetCtx.beginPath(); targetCtx.arc(n.x * scale, n.y * scale, 2.8, 0, Math.PI * 2); targetCtx.fill();
+          }
+        }
+
+        // Current Zoomed Camera Quadrant Box
+        const vw = (width / camZoom) * scale;
+        const vh = (height / camZoom) * scale;
+        targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+        targetCtx.lineWidth = 1;
+        targetCtx.strokeRect(cam.x * scale - vw / 2, cam.y * scale - vh / 2, vw, vh);
+
+        // Player dot + facing cone
+        const px = player.x * scale, py = player.y * scale;
+        targetCtx.fillStyle = 'rgba(0, 240, 255, 0.32)';
+        targetCtx.beginPath();
+        targetCtx.moveTo(px, py);
+        targetCtx.arc(px, py, 14, player.angle - 0.45, player.angle + 0.45);
+        targetCtx.closePath();
+        targetCtx.fill();
+
+        targetCtx.fillStyle = '#ffffff';
+        targetCtx.beginPath(); targetCtx.arc(px, py, 3.2, 0, Math.PI * 2); targetCtx.fill();
+      }
+
+      // ============================================================
+      // 13. HUD UPDATES & MODALS
+      // ============================================================
+      function updateWeaponHUD() {
+        const w = WEAPONS[player.weaponIdx];
+        const a = player.ammo[player.weaponIdx];
+        wNameEl.textContent = w.name;
+        wPerkEl.textContent = player.reloadTimer > 0 ? 'RELOADING...' : w.perk;
+        const resTxt = a.reserve === Infinity ? '∞' : a.reserve;
+        wAmmoEl.innerHTML = `<span>${a.mag}</span> / ${resTxt}`;
+      }
+
+      function updateStatusHUD() {
+        cashDisplay.textContent = `$${player.cash}`;
+        hpFill.style.width = `${(player.hp / player.maxHp) * 100}%`;
+        armorFill.style.width = `${(player.armor / player.maxArmor) * 100}%`;
+
+        starEls.forEach((el, i) => el.classList.toggle('lit', i < wantedStars));
+        if (wantedStars > 0) {
+          const red = Math.floor(simTime * 6) % 2 === 0;
+          wantedRow.classList.toggle('active-red', red);
+          wantedRow.classList.toggle('active-blue', !red);
+        } else {
+          wantedRow.classList.remove('active-red', 'active-blue');
+        }
+
+        const gx = clamp(Math.floor((player.x - ROAD_W * 0.5) / CELL), 0, 9);
+        const gy = clamp(Math.floor((player.y - ROAD_W * 0.5) / CELL), 0, 9);
+        const d = getDistrict(gx, gy);
+        districtTag.innerHTML = `${d.name} • <span>${COL_LABELS[gx]}${gy + 1}</span>`;
+      }
+
+      function openWeaponModal() {
+        paused = true;
+        weaponGrid.innerHTML = '';
+        WEAPONS.forEach((w, i) => {
+          const a = player.ammo[i];
+          const div = document.createElement('div');
+          div.className = 'wg-item' + (i === player.weaponIdx ? ' active' : '');
+          div.innerHTML = `
+            <div class="wg-title">${i === 9 ? '0' : i + 1}. ${w.name}</div>
+            <div class="wg-meta">${w.perk}</div>
+            <div class="wg-ammo">${a.mag} / ${a.reserve === Infinity ? '∞' : a.reserve}</div>
+          `;
+          div.addEventListener('click', () => {
+            selectWeapon(i);
+            weaponModal.classList.add('hidden');
+            paused = false;
+          });
+          weaponGrid.appendChild(div);
+        });
+        weaponModal.classList.remove('hidden');
+      }
+
+      function triggerWasted() {
+        running = false;
+        document.getElementById('stat-cash').textContent = `$${player.cash}`;
+        document.getElementById('stat-kills').textContent = player.kills;
+        document.getElementById('stat-stars').textContent = `${player.peakStars}★`;
+        document.getElementById('stat-cars').textContent = player.carsWrecked;
+        wastedOverlay.classList.remove('hidden');
+      }
+
+      // ============================================================
+      // 14. INPUT LISTENERS (MOBILE TWIN-STICK + DESKTOP)
+      // ============================================================
+      function handleStick(el, knob, touch, isLeft) {
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const maxR = rect.width * 0.42;
+        let dx = touch.clientX - cx;
+        let dy = touch.clientY - cy;
+        const d = Math.hypot(dx, dy);
+        const clamped = Math.min(d, maxR);
+        const nx = d > 0 ? dx / d : 0;
+        const ny = d > 0 ? dy / d : 0;
+
+        knob.style.transform = `translate(${nx * clamped}px, ${ny * clamped}px)`;
+        if (isLeft) {
+          touchState.leftX = nx * (clamped / maxR);
+          touchState.leftY = ny * (clamped / maxR);
+        } else {
+          touchState.rightX = nx;
+          touchState.rightY = ny;
+          touchState.rightMag = clamped / maxR;
+        }
+      }
+
+      function bindStick(el, knob, isLeft) {
+        el.addEventListener('touchstart', e => {
+          e.preventDefault();
+          sfx.unlock();
+          const t = e.changedTouches[0];
+          if (isLeft) touchState.leftId = t.identifier;
+          else touchState.rightId = t.identifier;
+          handleStick(el, knob, t, isLeft);
+        }, { passive: false });
+
+        el.addEventListener('touchmove', e => {
+          e.preventDefault();
+          for (const t of e.changedTouches) {
+            if ((isLeft && t.identifier === touchState.leftId) || (!isLeft && t.identifier === touchState.rightId)) {
+              handleStick(el, knob, t, isLeft);
+            }
+          }
+        }, { passive: false });
+
+        const endStick = e => {
+          for (const t of e.changedTouches) {
+            if (isLeft && t.identifier === touchState.leftId) {
+              touchState.leftId = null; touchState.leftX = 0; touchState.leftY = 0;
+              knob.style.transform = 'translate(0,0)';
+            } else if (!isLeft && t.identifier === touchState.rightId) {
+              touchState.rightId = null; touchState.rightMag = 0;
+              knob.style.transform = 'translate(0,0)';
+            }
+          }
+        };
+        el.addEventListener('touchend', endStick);
+        el.addEventListener('touchcancel', endStick);
+      }
+
+      bindStick(leftStickEl, leftKnobEl, true);
+      bindStick(rightStickEl, rightKnobEl, false);
+
+      function triggerDash() {
+        if (player.car || player.dashCd > 0) return;
+        player.dashCd = 1.1;
+        player.dashTimer = 0.16;
+        player.dashVx = Math.cos(player.angle) * 680;
+        player.dashVy = Math.sin(player.angle) * 680;
+        sfx.tone(360, 180, 0.1, 0.1, 'sine');
+      }
+
+      btnDash.addEventListener('pointerdown', e => { e.stopPropagation(); triggerDash(); });
+      btnReload.addEventListener('pointerdown', e => { e.stopPropagation(); startReload(); });
+      btnCar.addEventListener('pointerdown', e => { e.stopPropagation(); toggleCar(); });
+
+      document.getElementById('prev-weapon').addEventListener('click', () => selectWeapon(player.weaponIdx - 1));
+      document.getElementById('next-weapon').addEventListener('click', () => selectWeapon(player.weaponIdx + 1));
+      document.getElementById('weapon-card').addEventListener('click', openWeaponModal);
+      document.getElementById('close-weapons').addEventListener('click', () => { weaponModal.classList.add('hidden'); paused = false; });
+
+      document.getElementById('minimap-box').addEventListener('click', () => {
+        paused = true;
+        renderMinimap(fullMapCtx, fullMapCanvas.width);
+        mapModal.classList.remove('hidden');
+      });
+      document.getElementById('close-map').addEventListener('click', () => { mapModal.classList.add('hidden'); paused = false; });
+
+      document.getElementById('mute-btn').addEventListener('click', e => {
+        sfx.muted = !sfx.muted;
+        e.currentTarget.textContent = sfx.muted ? '🔇' : '🔊';
+      });
+
+      document.getElementById('touch-toggle-btn').addEventListener('click', () => {
+        touchState.enabled = !touchState.enabled;
+        touchLayer.classList.toggle('visible', touchState.enabled);
+      });
+
+      document.getElementById('play-btn').addEventListener('click', () => {
+        sfx.unlock();
+        titleOverlay.classList.add('hidden');
+        running = true;
+      });
+
+      document.getElementById('respawn-btn').addEventListener('click', () => {
+        sfx.unlock();
+        resetRun();
+        running = true;
+      });
+
+      // Desktop Keyboard & Mouse
+      window.addEventListener('keydown', e => {
+        keys[e.code] = true;
+        if (!running) return;
+        if (e.code === 'KeyR') startReload();
+        else if (e.code === 'Space') { e.preventDefault(); triggerDash(); }
+        else if (e.code === 'KeyE' || e.code === 'KeyF') toggleCar();
+        else if (e.code === 'KeyM') {
+          if (mapModal.classList.contains('hidden')) {
+            paused = true;
+            renderMinimap(fullMapCtx, fullMapCanvas.width);
+            mapModal.classList.remove('hidden');
+          } else {
+            mapModal.classList.add('hidden');
+            paused = false;
+          }
+        } else if (e.code.startsWith('Digit')) {
+          const n = parseInt(e.code.replace('Digit', ''), 10);
+          selectWeapon(n === 0 ? 9 : n - 1);
+        }
+      });
+      window.addEventListener('keyup', e => { keys[e.code] = false; });
+      window.addEventListener('mousemove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+      canvas.addEventListener('mousedown', e => { if (e.button === 0) { sfx.unlock(); mouse.down = true; } });
+      window.addEventListener('mouseup', () => { mouse.down = false; });
+      window.addEventListener('wheel', e => {
+        if (running && !paused) selectWeapon(player.weaponIdx + (e.deltaY > 0 ? 1 : -1));
+      }, { passive: true });
+
+      // ============================================================
+      // 15. RESIZE & ANIMATION LOOP
+      // ============================================================
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // Zoomed-in quadrant view (~1.8 to 2.4 blocks visible)
+        camZoom = clamp(Math.min(width, height) / 680, 0.62, 1.15);
+      }
+
+      let lastTs = 0;
+      function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+
+        update(dt);
+        renderWorld();
+        renderMinimap(miniCtx, miniCanvas.width);
+        requestAnimationFrame(loop);
+      }
+
+      window.addEventListener('resize', resize);
+      window.onload = () => {
+        resize();
+        // Auto-enable touch controls on touch devices
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+          touchState.enabled = true;
+          touchLayer.classList.add('visible');
+        }
+        resetRun();
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
