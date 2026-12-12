@@ -70,7 +70,24 @@ export function drawDistrictRoof(c,b,landmark,time,legacy){
   roofBase(c,b,time);
   if(landmark){
     const [name,type]=landmark, {x,y,w,h}=b,cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.27;
-    if(["tower","arena","market","port","hotel","club"].includes(type)){legacy(c,b,landmark);}
+    if(["tower","arena","market","port","hotel","club"].includes(type)){
+      legacy(c,b,landmark);
+      if(type==="port"){
+        // Roof-contained crane illustration and animated cargo loading arm.
+        const px=x+w*.22,py=y+h*.26,L=Math.min(w,h)*.23,a=-.6+Math.sin(time*.45)*.42;
+        oval(c,"#2a343a",px+3,py+5,12,10);oval(c,"#d4a75b",px,py,9);
+        const ex=px+Math.cos(a)*L,ey=py+Math.sin(a)*L;
+        line(c,"#202b34",7,px+3,py+3,ex+3,ey+3);line(c,"#dfb566",5,px,py,ex,ey);
+        line(c,"#f0d694",1.5,px,py-3,ex,ey-3);rect(c,"#a36f52",ex-6,ey-4,12,8);
+        oval(c,Math.sin(time*2)>0?"#f5cf81":"#9f7252",px,py,2.6);
+      }
+      if(type==="tower"){
+        const sx=x+w*.18,sy=y+h*.18,sw=w*.64;
+        rect(c,"#1b2941",sx,sy,sw,14);
+        const colors=["#76cfda","#eb8ebc","#eecb83"],k=Math.floor(time/4)%colors.length;
+        for(let i=0;i<7;i++)rect(c,colors[(i+k)%3],sx+3+i*(sw-6)/7,sy+3,(sw-6)/7-2,8);
+      }
+    }
     else if(type==="police"||type==="hospital"){
       rect(c,type==="police"?"#d8dfe4":"#eee8d6",x+7,y+7,w-14,h-14);
       rect(c,type==="police"?"#3d6b9b":"#4b9c9f",x+12,y+12,w-24,14);
