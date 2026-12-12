@@ -72,3 +72,5 @@
  .vg-third-person.vg3-locked.vg3-left:not(.vg-touch-driving) #mobile-controls .vg-touch-fire{right:auto;left:max(8vw,calc(env(safe-area-inset-left) + 15px))}
  .vg-third-person.vg3-locked.vg3-left:not(.vg-touch-driving) #btn-mobile-car{right:auto;left:calc(max(8vw,calc(env(safe-area-inset-left) + 15px)) + clamp(94px,25dvh,116px) + 14px)}
 }
+
+.vg3-reticle.shot .vg3-dot{background:#ffdca0;box-shadow:0 0 7px #ffdca0}.vg3-reticle.vg3-fixed.shot .vg3-dot{background:#ffdca0}

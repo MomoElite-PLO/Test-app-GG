@@ -53,13 +53,14 @@ export function hud3d({state,input,hud,events}){
   const left=el("label"),check=el("input");check.type="checkbox";check.checked=cfg.leftHand;check.addEventListener("change",()=>{cfg.leftHand=check.checked;input.mobileReset?.();apply();persist();refresh();});left.append(check,el("span","","Left-handed layout (default controls mirrored)"));panel.append(left);
   panel.append(button("RESET LAYOUT",()=>{cfg=defaultHud();for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];input.mobileReset?.();apply();persist();hud.closePluginModal();}),button("DONE",()=>hud.closePluginModal()));refresh();hud.openPluginModal("3D CONTROL LAYOUT",panel);
  }});
+ let shotUntil=0;const offShot=events.on("player:shoot",()=>{shotUntil=state.time+.12;});
  const off=events.on("vehicle:toggle",()=>{input.precisionAim=false;aim.setAttribute("aria-pressed","false");});
  function update(){
   const p=state.player,driving=p.inVehicleId!==null,w=getActiveWeapon(state),n=ammoRemaining(state,w.id),a=contextAction(state),blocked=modal()||state.gameOver||state.paused;
   if(driving||blocked)input.precisionAim=false;
   aim.hidden=driving;aim.setAttribute("aria-pressed",String(input.precisionAim));
   const heading=compassHeading(input.cameraYaw??p.angle);compass.textContent=heading.name+"  "+String(heading.deg).padStart(3,"0")+"°";
-  const firing=input.isFiring(),precise=!!input.precisionAim;reticle.hidden=driving||blocked;reticle.classList.toggle("precise",precise);reticle.classList.toggle("firing",firing);
+  const firing=input.isFiring(),precise=!!input.precisionAim;reticle.hidden=driving||blocked;reticle.classList.toggle("precise",precise);reticle.classList.toggle("firing",firing);reticle.classList.toggle("shot",state.time<shotUntil);
   reticle.style.setProperty("--gap",reticleGap({moving:input.touchSettings.cameraMode==="locked"?0:Math.hypot(input.moveX,input.moveY),firing,precision:precise})+"px");
   const locked=input.isTouch&&input.touchSettings.swipeLook&&input.touchSettings.cameraMode==="locked";reticle.classList.toggle("vg3-fixed",locked);const pos=locked?null:input.reticlePoint;reticle.style.left=pos&&Number.isFinite(pos.x)?pos.x+"px":"50%";reticle.style.top=pos&&Number.isFinite(pos.y)?pos.y+"px":"50%";
   if(!locked&&pos?.visible===false)reticle.hidden=true;
@@ -68,5 +69,5 @@ export function hud3d({state,input,hud,events}){
   controls.action.hidden=a.kind==="none";controls.action.setAttribute("aria-label",hint.textContent||"Context action");hint.classList.toggle("vg3-desktop-action",!input.isTouch);
   if(input.touchSettings.joystickSize!==cfg.joystickSize){cfg.joystickSize=input.touchSettings.joystickSize;persist();}
  }
- return {update,dispose(){off();window.removeEventListener("resize",resize);for(const x of [sheet,aim,compass,build,reticle,status,weaponIcon,hint,edit])x.remove();}};
+ return {update,dispose(){off();offShot();window.removeEventListener("resize",resize);for(const x of [sheet,aim,compass,build,reticle,status,weaponIcon,hint,edit])x.remove();}};
 }

@@ -3,7 +3,8 @@ import {build3DScene} from "./scene.js";
 import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta} from "./coordinates.js";
 import {smoothMotion,assistedAim} from "../core/touchMath.js";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function create3DView({state,input,hud,canvas,events}){
+export function create3DView({state,input,hud,canvas,events},adapters={}){
+ const loadEngine=adapters.loadEngine||loadBabylon,makeScene=adapters.makeScene||build3DScene;
  let scene=null,overlay=null,active=false,loading=false,yaw=state.player.angle,targetYaw=yaw,pitch=.28,quality=1,drag=null,basis=null,manualUntil=0,clock=0,auto=true,previous=null,vehicleId=null,touchLook=false;
  let smoothed={x:0,y:0},wasDirect=false,heldDirect=false,lastHeading=null,releasePending=false,releaseAt=0,mode=input.touchSettings?.cameraMode||"locked";
  const shell=document.getElementById("game-shell"),toast=t=>events.emit("hud:toast",t);
@@ -11,7 +12,7 @@ export function create3DView({state,input,hud,canvas,events}){
  function button(t,fn){const b=document.createElement("button");b.type="button";b.className="icon-btn";b.textContent=t;b.addEventListener("click",fn);panel.append(b);return b;}
  const recenter=()=>{const p=state.player,v=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);targetYaw=v?.angle??p.angle;pitch=mode==="locked"&&input.isTouch?.12:.28;basis=null;manualUntil=clock;};
  button("CENTER",recenter);
- const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();basis=null;releasePending=false;});
+ const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();pitch=mode==="locked"?.12:.28;targetYaw=yaw;input.resetTouchMotion();});
  follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
  const q=button("3D MED",()=>{quality=(quality+1)%3;scene?.setQuality(quality);q.textContent=["3D LOW","3D MED","3D HIGH"][quality];});
  shell.append(panel);
@@ -29,9 +30,9 @@ export function create3DView({state,input,hud,canvas,events}){
  async function start(){
   if(active||loading)return;loading=true;settings.disabled=true;retry.hidden=true;status.style.display="flex";message.textContent="Loading 3D city…";
   try{
-   const B=await loadBabylon();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
+   const B=await loadEngine();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
    overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-   scene=build3DScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
+   scene=makeScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
    input.mobileReset?.();input.keys.clear();input.mouseDown=false;
    input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};

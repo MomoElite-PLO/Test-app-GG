@@ -72,3 +72,9 @@ export function lockedLookDelta(dx,dy,width,height,sensitivity=1,inverted=false,
  const short=Math.max(180,Math.min(width||390,height||390)),factor=Math.max(.65,Math.min(1.7,390/short))*Math.max(.35,Math.min(2.5,sensitivity))*(precision?.62:1);
  return {yaw:-dx*.0058*factor,pitch:dy*.0022*factor*(inverted?-1:1)};
 }
+
+export function localStride(dx,dy,yaw){
+ const d=Math.hypot(dx,dy);if(d<.001)return {forward:0,side:0};
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ return {forward:(dx*c+dy*s)/d,side:(dx*s-dy*c)/d};
+}
