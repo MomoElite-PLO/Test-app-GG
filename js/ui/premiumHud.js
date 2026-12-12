@@ -52,7 +52,7 @@ export function premiumHud({state,events,hud,input}){
   range("Look sensitivity",.35,2.5,.05,ts.lookSensitivity,v=>{ts.lookSensitivity=v;input.saveTouchPreferences?.();});
   toggle("Invert vertical look","invertLook");
   toggle("Move joystick base beyond thumb range","followThumb");
-  toggle("Automatic firing","autoFire");
+  toggle("Automatic firing (twin-stick mode)","autoFire");
   range("Auto-fire threshold",.18,.85,.01,ts.fireThreshold,v=>ts.fireThreshold=v);
   range("Aim assist",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
   toggle("Tap-to-move mode","tapMove");toggle("Automatic sprint","autoSprint");
@@ -60,7 +60,7 @@ export function premiumHud({state,events,hud,input}){
   range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>{ts.fireInset=v;input.saveHudLayout?.();});
   range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>{ts.fireBottom=v;input.saveHudLayout?.();});
   range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
-  range("Touch sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
+  range("Movement sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});
   range("Control vertical offset",0,70,5,Number(shell.dataset.offset||0),v=>{shell.dataset.offset=v;shell.style.setProperty("--vg-stick-offset",v+"px");});
   const haptic=el("label"),check=el("input");check.type="checkbox";check.checked=!!input.haptic;check.addEventListener("change",()=>input.haptic=check.checked);haptic.append(check,el("span","","Haptic feedback (supported devices only)"));panel.append(haptic);

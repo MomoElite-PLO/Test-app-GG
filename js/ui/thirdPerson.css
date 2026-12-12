@@ -45,3 +45,5 @@
 .vg-third-person .stick-knob{will-change:transform;transition:none}
 .vg-third-person .stick-base{will-change:transform}
 @media(max-height:480px) and (orientation:landscape){.vg-third-person.vg3-swipe-look #mobile-controls .vg-touch-fire{bottom:max(10px,env(safe-area-inset-bottom))}.vg-third-person.vg3-swipe-look .vg3-precision{bottom:max(10px,env(safe-area-inset-bottom))}.vg-third-person.vg3-swipe-look #btn-mobile-car{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 78px)}.vg-third-person.vg3-swipe-look.vg-touch-driving #btn-mobile-car{bottom:max(8px,env(safe-area-inset-bottom))}}
+
+.vg-third-person.vg3-swipe-look #mobile-controls .vg-touch-fire:not(.vg3-custom){touch-action:none}

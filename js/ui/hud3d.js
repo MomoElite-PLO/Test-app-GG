@@ -41,8 +41,8 @@ export function hud3d({state,input,hud,events}){
   const panel=el("div","vg3-editor"),description=el("p","","Drag controls on the preview. Portrait and landscape layouts save separately.");panel.append(description);
   const screen=el("div","vg3-editor-screen");panel.append(screen);
   let orientation=mode();const defaults={move:{x:.17,y:.79},aim:{x:.83,y:.79},fire:{x:.85,y:.49},action:{x:.62,y:.76},precision:{x:.65,y:.53}},dots={};
-  function refresh(){screen.dataset.orientation=orientation;for(const id of CONTROL_IDS){const d=dots[id],p=cfg.positions[orientation][id]||{x:cfg.leftHand?1-defaults[id].x:defaults[id].x,y:defaults[id].y};d.style.left=p.x*100+"%";d.style.top=p.y*100+"%";d.style.opacity=cfg.opacity;d.style.width=(id==="move"||id==="aim"?42*cfg.joystickSize/130:34*cfg.scale)+"px";d.style.height=d.style.width;}}
-  for(const id of CONTROL_IDS){const d=button(id.toUpperCase(),()=>{});d.className="vg3-editor-dot";screen.append(d);dots[id]=d;let held=null;
+  function refresh(){screen.dataset.orientation=orientation;for(const id of CONTROL_IDS){const d=dots[id],p=cfg.positions[orientation][id]||{x:cfg.leftHand?1-defaults[id].x:defaults[id].x,y:defaults[id].y};d.style.left=p.x*100+"%";d.style.top=p.y*100+"%";d.style.opacity=id==="aim"&&cfg.swipeLook?.3:cfg.opacity;d.style.width=(id==="move"||id==="aim"?42*cfg.joystickSize/130:34*cfg.scale)+"px";d.style.height=d.style.width;}}
+  for(const id of CONTROL_IDS){const d=button(id.toUpperCase(),()=>{});d.className="vg3-editor-dot";if(id==="aim")d.title="Optional twin-stick mode";screen.append(d);dots[id]=d;let held=null;
    d.addEventListener("pointerdown",e=>{held=e.pointerId;d.setPointerCapture(held);e.preventDefault();});
    d.addEventListener("pointermove",e=>{if(e.pointerId!==held)return;const r=screen.getBoundingClientRect();cfg.positions[orientation][id]={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};cfg=normalizeHud(cfg);refresh();apply();persist();});
    for(const ev of ["pointerup","pointercancel","lostpointercapture"])d.addEventListener(ev,()=>held=null);
