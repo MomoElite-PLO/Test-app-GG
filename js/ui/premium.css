@@ -1,0 +1,123 @@
+/* Premium UI lane: scoped to the existing game shell. No global stylesheet edits. */
+#game-shell.vg-premium {
+  --vg-gap: clamp(7px, 1.3vw, 14px);
+  --vg-panel: linear-gradient(145deg,rgba(22,31,49,.95),rgba(8,13,24,.87));
+  --vg-edge: 1px solid rgba(125,204,230,.32);
+  --vg-map: clamp(138px,23vw,208px);
+  --vg-status: clamp(154px,25vw,218px);
+  --vg-top: max(var(--vg-gap),env(safe-area-inset-top));
+  --vg-left: max(var(--vg-gap),env(safe-area-inset-left));
+  --vg-right: max(var(--vg-gap),env(safe-area-inset-right));
+  --vg-bottom: max(var(--vg-gap),env(safe-area-inset-bottom));
+  height: 100dvh;
+}
+#game-shell.vg-premium #minimap-wrap,#game-shell.vg-premium #hud-top-right,
+#game-shell.vg-premium .vg-vehicle-hud,#game-shell.vg-premium #active-weapon-pill,
+#game-shell.vg-premium #interact-prompt {
+  background:var(--vg-panel);border:var(--vg-edge);border-radius:14px;
+  box-shadow:0 5px 18px #0007;color:#edf7ff;
+}
+#game-shell.vg-premium #minimap-wrap{top:var(--vg-top);left:var(--vg-left);width:var(--vg-map);padding:5px;}
+#game-shell.vg-premium #minimap-canvas{width:100%;height:auto;aspect-ratio:1; border-radius:9px;}
+#game-shell.vg-premium #minimap-meta{background:transparent;padding:5px 2px;font-size:10px;gap:4px;}
+#game-shell.vg-premium #district-label{max-width:none;min-width:0;color:#dce9ff;}
+#game-shell.vg-premium .vg-map-tools{position:absolute;right:9px;top:10px;display:flex;flex-direction:column;gap:5px;}
+#game-shell.vg-premium .vg-map-tools button,#game-shell.vg-premium .vg-map-toolbar button,
+#game-shell.vg-premium .vg-action {background:#121e31ed;color:#ddf7ff;border:1px solid #52718a;border-radius:8px;font-size:11px;font-weight:800;min-height:36px;min-width:36px;padding:5px 8px;cursor:pointer;}
+#game-shell.vg-premium .vg-gps-status{font-size:10px;font-weight:800;color:#5af5df;padding:4px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#game-shell.vg-premium #hud-top-right{top:var(--vg-top);right:var(--vg-right);width:var(--vg-status);padding:9px;gap:6px;align-items:stretch;}
+#game-shell.vg-premium #wanted-stars{justify-content:center;font-size:clamp(18px,3.8vw,27px);gap:5px;}
+#game-shell.vg-premium #wanted-stars .star.active{color:#ffd86d;text-shadow:0 0 9px #e6af43;}
+#game-shell.vg-premium #wanted-stars .star.flashing{animation:vg-pursuit .8s alternate infinite;}
+#game-shell.vg-premium #wanted-stars.vg-cooling .star.active{animation:vg-cooling 1.1s alternate infinite;}
+@keyframes vg-pursuit{from{color:#ff7790}to{color:#78c9ff}}
+@keyframes vg-cooling{from{opacity:1}to{opacity:.35}}
+#game-shell.vg-premium .vg-heat{font-size:9px;text-align:center;letter-spacing:.12em;font-weight:800;color:#c0cbe2;}
+#game-shell.vg-premium #stats-row{justify-content:space-between;gap:4px;}
+#game-shell.vg-premium .stat-pill{padding:4px 5px;background:transparent;border:0;font-size:clamp(10px,2.5vw,14px);font-variant-numeric:tabular-nums;}
+#game-shell.vg-premium .stat-pill.cash{color:#73f5b1;}
+#game-shell.vg-premium .bars-stack{width:100%;}
+#game-shell.vg-premium .bar-track{height:20px;border-radius:7px;background:#070e1c;}
+#game-shell.vg-premium .bar-label{justify-content:flex-start;padding-left:7px;font-size:10px;}
+#game-shell.vg-premium #hp-text:before{content:"♥";margin-right:5px;}
+#game-shell.vg-premium #armor-text:before{content:"◆";margin-right:5px;}
+#game-shell.vg-premium .bar-fill.hp{background:linear-gradient(90deg,#aa2149,#f76585);}
+#game-shell.vg-premium .bar-fill.armor{background:linear-gradient(90deg,#2074b9,#54bddb);}
+#game-shell.vg-premium #hud-top-right.vg-damaged{outline:2px solid #ff698b;}
+#game-shell.vg-premium #hud-actions,#game-shell.vg-premium #hud-plugin-actions{gap:4px;justify-content:flex-start;}
+#game-shell.vg-premium .icon-btn{border:1px solid #536c89;background:#18253a;border-radius:7px;padding:6px;font-size:10px;min-height:30px;}
+#game-shell.vg-premium .vg-cash-change{font-size:14px;color:#73f5b1;text-align:right;font-weight:800;}
+#game-shell.vg-premium .vg-cash-change.vg-negative{color:#ff879b;}
+#game-shell.vg-premium #weapon-bar-wrap{bottom:var(--vg-bottom);max-width:min(270px,55vw);gap:4px;}
+#game-shell.vg-premium #weapon-bar{display:none;}
+#game-shell.vg-premium #active-weapon-pill{padding:7px 10px;flex-wrap:wrap;justify-content:center;gap:5px;max-width:100%;font-size:12px;}
+#game-shell.vg-premium #active-weapon-tag{font-size:9px;color:#a8bedd;}
+#game-shell.vg-premium .vg-ammo{color:#5af5df;font-variant-numeric:tabular-nums;}
+#game-shell.vg-premium .vg-quick-row{display:flex;gap:6px;}
+#game-shell.vg-premium #weapon-drawer .modal-card{width:min(620px,100%);}
+#game-shell.vg-premium #weapon-grid.vg-wheel{display:block;position:relative;width:min(100%, min(65dvh,460px));aspect-ratio:1;margin:auto;background:radial-gradient(circle,#21344e 0 23%,#101827 24% 40%,#304761 40.5%,#121c2d 41% 63%,transparent 64%);}
+#game-shell.vg-premium .vg-wheel .weapon-card{position:absolute;left:var(--wx);top:var(--wy);transform:translate(-50%,-50%);width:clamp(55px,16%,80px);min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5px;border:1px solid #58708a;background:#19283df5;border-radius:10px;color:#e9f5ff;}
+#game-shell.vg-premium .vg-wheel .weapon-card.active{border:2px solid #54f4e7;background:#25434b;}
+#game-shell.vg-premium .vg-wheel-key,#game-shell.vg-premium .vg-wheel-ammo{font-size:10px;color:#9dc8dd;}
+#game-shell.vg-premium .vg-wheel-name{font-size:10px;line-height:1.15;}
+#game-shell.vg-premium .vg-wheel-center{position:absolute;inset:31%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;color:#e4f4ff;pointer-events:none;}
+#game-shell.vg-premium .vg-wheel-center strong{font-size:clamp(11px,2vw,16px);}
+#game-shell.vg-premium .vg-wheel-center small,#game-shell.vg-premium .vg-weapon-title,#game-shell.vg-premium .vg-wheel-center span{font-size:9px;color:#8ee9df;font-weight:800;}
+#game-shell.vg-premium .vg-vehicle-hud{position:absolute;right:var(--vg-right);bottom:calc(var(--vg-bottom) + 16px);width:150px;padding:10px;z-index:20;text-align:center;pointer-events:none;}
+#game-shell.vg-premium .vg-vehicle-hud button{pointer-events:auto;}
+#game-shell.vg-premium .vg-vehicle-name{font-size:11px;letter-spacing:.07em;}
+#game-shell.vg-premium .vg-speed-gauge{width:74px;height:74px;margin:5px auto;border-radius:50%;background:conic-gradient(#5af5df var(--speed,0%),#2b354b 0);display:flex;flex-direction:column;justify-content:center;align-items:center;position:relative;isolation:isolate;}
+#game-shell.vg-premium .vg-speed-gauge:before{content:"";position:absolute;inset:6px;border-radius:50%;background:#101d2c;z-index:-1;}
+#game-shell.vg-premium .vg-speed-value{font-weight:900;font-size:21px;font-variant-numeric:tabular-nums;}
+#game-shell.vg-premium .vg-speed-gauge small,#game-shell.vg-premium .vg-condition-text{font-size:9px;color:#a9bcd1;}
+#game-shell.vg-premium .vg-condition{height:6px;background:#27334a;border-radius:5px;overflow:hidden;}
+#game-shell.vg-premium .vg-condition span{display:block;height:100%;background:#73f5b1;}
+#game-shell.vg-premium .vg-vehicle-hud .vg-action{display:block;margin:5px auto 0;}
+#game-shell.vg-premium .vg-district-entry{position:fixed;top:calc(var(--vg-top) + 8px);left:50%;transform:translateX(-50%);max-width:40vw;z-index:29;text-align:center;pointer-events:none;font-size:clamp(12px,2.4vw,24px);font-weight:900;letter-spacing:.1em;text-shadow:0 2px 6px #000,0 0 18px #000;}
+#game-shell.vg-premium #toast-banner{top:calc(var(--vg-top) + 44px);max-width:calc(100vw - var(--vg-map) - var(--vg-status) - 4*var(--vg-gap));border:var(--vg-edge);border-radius:9px;background:#102034ed;font-size:11px;}
+#game-shell.vg-premium #interact-prompt{bottom:calc(var(--vg-bottom) + 96px);max-width:52vw;text-align:center;font-size:11px;}
+#game-shell.vg-premium #fullmap-modal{padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));}
+#game-shell.vg-premium .map-card{width:min(96vw,900px);max-height:100%;padding:10px;background:#101b2a;border:var(--vg-edge);}
+#game-shell.vg-premium #fullmap-canvas{width:min(100%,calc(100dvh - 150px));max-width:100%;height:auto;aspect-ratio:1;display:block;margin:5px auto;touch-action:none;}
+#game-shell.vg-premium .vg-map-toolbar{display:flex;justify-content:center;gap:6px;}
+#game-shell.vg-premium .vg-map-detail{font-size:11px;color:#b7e3e9;min-height:15px;}
+#game-shell.vg-premium .map-legend{gap:8px;font-size:10px;margin-top:5px;}
+#game-shell.vg-premium .stick-zone.left{left:var(--vg-left);}
+#game-shell.vg-premium .stick-zone.right{right:var(--vg-right);}
+#game-shell.vg-premium .stick-zone{bottom:calc(var(--vg-bottom) + 32px);width:120px;height:120px;}
+#game-shell.vg-premium .stick-base{width:112px;height:112px;background:#17243877;border-color:#7dcce677;}
+#game-shell.vg-premium .stick-knob{background:#78e8e299;box-shadow:0 0 10px #63cad344;}
+#game-shell.vg-premium #btn-mobile-car{right:var(--vg-right);bottom:calc(var(--vg-bottom) + 158px);width:54px;height:54px;}
+#game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-vehicle-hud{right:var(--vg-right);bottom:calc(var(--vg-bottom) + 212px);width:108px;padding:5px;}
+#game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-vehicle-hud .vg-action{display:none;}
+#game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-speed-gauge{width:54px;height:54px;}
+#game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-speed-value{font-size:17px;}
+@media(max-width:500px){
+  #game-shell.vg-premium{--vg-map:clamp(112px,36vw,150px);--vg-status:clamp(128px,44vw,180px);}
+  #game-shell.vg-premium #toast-banner,#game-shell.vg-premium .vg-district-entry{top:calc(var(--vg-top) + var(--vg-map) + 56px);max-width:88vw;width:max-content;}
+  #game-shell.vg-premium .vg-district-entry{top:calc(var(--vg-top) + var(--vg-map) + 87px);}
+  #game-shell.vg-premium #interact-prompt{bottom:calc(var(--vg-bottom) + 154px);max-width:80vw;}
+  #game-shell.vg-premium .vg-quick-row{gap:3px;}
+  #game-shell.vg-premium .vg-action{min-width:34px;padding:5px;}
+  #game-shell.vg-premium .vg-map-tools button{min-height:30px;min-width:30px;}
+  #game-shell.vg-premium .stick-zone{bottom:calc(var(--vg-bottom) + 77px);}
+  #game-shell.vg-premium #btn-mobile-car{bottom:calc(var(--vg-bottom) + 204px);}
+  #game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-vehicle-hud{bottom:calc(var(--vg-bottom) + 264px);}
+}
+@media(max-height:440px) and (orientation:landscape){
+  #game-shell.vg-premium{--vg-map:clamp(94px,29dvh,132px);--vg-status:clamp(138px,23vw,190px);}
+  #game-shell.vg-premium #hud-top-right{padding:5px;gap:3px;}
+  #game-shell.vg-premium #wanted-stars{font-size:18px;}
+  #game-shell.vg-premium .bar-track{height:14px;}
+  #game-shell.vg-premium .icon-btn{min-height:23px;padding:3px 5px;}
+  #game-shell.vg-premium .stick-zone{bottom:var(--vg-bottom);}
+  #game-shell.vg-premium #btn-mobile-car{bottom:calc(var(--vg-bottom) + 124px);}
+  #game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-vehicle-hud{right:calc(var(--vg-right) + 122px);bottom:var(--vg-bottom);width:92px;}
+  #game-shell.vg-premium .vg-wheel .weapon-card{min-height:36px;font-size:9px;padding:2px;}
+  #game-shell.vg-premium #weapon-grid.vg-wheel{width:min(100%,72dvh);}
+  #game-shell.vg-premium .map-card{display:grid;grid-template-columns:minmax(120px,1fr) minmax(120px,1fr);align-items:center;gap:4px;}
+  #game-shell.vg-premium .map-card .modal-header{grid-column:1/-1;margin:0;}
+  #game-shell.vg-premium #fullmap-canvas{grid-column:1;grid-row:2/5;width:min(100%,calc(100dvh - 60px));}
+  #game-shell.vg-premium .vg-map-toolbar,#game-shell.vg-premium .vg-map-detail,#game-shell.vg-premium .map-legend{grid-column:2;flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce){#game-shell.vg-premium .star,#game-shell.vg-premium .bar-fill{animation:none!important;transition:none!important;}}

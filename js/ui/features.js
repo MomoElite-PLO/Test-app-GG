@@ -1,2 +1,2 @@
-// ui extension lane. Add namespaced descriptors here instead of editing main.js.
-export const features = [];
+import { mountPremiumHud } from "./premiumHud.js";
+export const features=[{id:"ui:premium-hud",init:mountPremiumHud}];
