@@ -16,6 +16,7 @@ import { pointInAnyBuilding } from "../physics/collision.js";
 import { drawRoadDetails, drawBlockDetails, drawCoast, selectLandmarks, drawRoofDetails, drawPalm } from "./visuals.js";
 export { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
 import { curateBuildings } from "./layout.js";
+import { applyRoadGeometry, drawRoadSite, isCircleMonument, drawRoadMonument } from "./roads-v3.js";
 import { drawOpenSite, drawLuxuryGround, drawNeighborhoodDetails } from "./sites.js";
 import { drawDistrictRoof } from "./buildings.js";
 import { drawCoastalDestinations, drawStreetLife } from "./coastal.js";
@@ -198,7 +199,7 @@ export function generateWorld(state) {
     }
   }
 
-  state.world.buildings = curateBuildings(buildings);
+  state.world.buildings = applyRoadGeometry(curateBuildings(buildings));
   state.world.palms = palms;
   state.world.pads = pads;
   state.world.barrels = barrels;
@@ -259,6 +260,7 @@ export function renderWorld(ctx, state, view) {
       ctx.strokeStyle = "rgba(255,255,255,0.09)";
       ctx.lineWidth = 3;
       ctx.strokeRect(bx + 1.5, by + 1.5, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+      if (drawRoadSite(ctx, bx, by, col, row, state.time)) continue;
       if (drawOpenSite(ctx, bx, by, col, row, state.time)) continue;
       if (drawLuxuryGround(ctx, bx, by, col, row, state.time)) continue;
       drawBlockDetails(ctx, bx, by, district, col, row);
@@ -303,7 +305,8 @@ export function renderWorld(ctx, state, view) {
     ctx.fillStyle = b.color;
     ctx.fillRect(b.x, b.y, b.w, b.h);
 
-    drawDistrictRoof(ctx, b, landmarkBuildings.get(b), state.time, drawRoofDetails);
+    if (isCircleMonument(b)) drawRoadMonument(ctx, b, state.time);
+    else drawDistrictRoof(ctx, b, landmarkBuildings.get(b), state.time, drawRoofDetails);
 
     // Neon rim
     ctx.strokeStyle = b.neon;
