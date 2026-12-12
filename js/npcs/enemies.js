@@ -208,9 +208,9 @@ export function renderEnemies(ctx, state, view) {
     if (e.hp < e.maxHp) {
       const w = 28;
       ctx.fillStyle = "rgba(0,0,0,0.65)";
-      ctx.fillRect(e.x - w / 2, e.y - e.radius - 9, w, 4);
+      ctx.fillRect(e.x - w / 2, e.y - e.radius - 22, w, 4);
       ctx.fillStyle = "#ff4d6d";
-      ctx.fillRect(e.x - w / 2, e.y - e.radius - 9, w * Math.max(0, e.hp / e.maxHp), 4);
+      ctx.fillRect(e.x - w / 2, e.y - e.radius - 22, w * Math.max(0, e.hp / e.maxHp), 4);
     }
   }
 }
