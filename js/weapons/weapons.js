@@ -11,6 +11,9 @@ import { getActiveWeapon } from "./selection.js";
 export { getActiveWeapon, selectWeapon } from "./selection.js";
 export { triggerExplosion } from "../core/combat.js";
 import { damagePlayer } from "../player/health.js";
+import { weaponSession, consumeAmmo, updateSupply, firingInterval } from "./sandboxSettings.js";
+import { fireExperimental } from "./experimentalWeapons.js";
+import { recordMuzzle, recordImpact, updateWeaponVisuals, renderProjectile, renderWeaponVisuals } from "./weaponVisuals.js";
 
 export function updateWeapons(state, input, dt) {
   const p = state.player;
@@ -20,17 +23,26 @@ export function updateWeapons(state, input, dt) {
 
   const wantsFire = !state.gameOver && !state.paused && p.inVehicleId === null && input.isFiring();
 
+  const session = weaponSession(state);
+  updateSupply(state);
+  updateWeaponVisuals(state, dt, wantsFire, w);
+
   if (wantsFire) {
     if (w.spinUpTime) {
-      p.spinUp = Math.min(w.spinUpTime, p.spinUp + dt);
+      p.spinUp = session.settings.instantSpin ? w.spinUpTime : Math.min(w.spinUpTime, p.spinUp + dt);
     } else {
       p.spinUp = 0;
     }
 
     const ready = !w.spinUpTime || p.spinUp >= w.spinUpTime;
     if (ready && p.fireTimer <= 0) {
-      fireWeapon(state, w);
-      p.fireTimer = w.fireRate;
+      if (consumeAmmo(state, w.id)) {
+        fireWeapon(state, w);
+      } else if (session.emptyNotice !== w.id) {
+        session.emptyNotice = w.id;
+        events.emit("hud:toast", "OUT OF AMMO — REFILL IN ARSENAL OR AMMU-NATION");
+      }
+      p.fireTimer = firingInterval(state, w);
     }
   } else {
     p.spinUp = Math.max(0, p.spinUp - dt * 1.6);
@@ -52,6 +64,7 @@ export function updateWeapons(state, input, dt) {
 
     // Wall collision
     if (b.traveled >= b.range || pointInAnyBuilding(b.x, b.y, buildings, 2)) {
+      if (b.owner === "player") recordImpact(state, b.x, b.y, b.color, b.weaponId);
       if (b.explosive) {
         triggerExplosion(state, b.x, b.y, b.blastRadius || 125, b.damage);
       } else {
@@ -66,6 +79,7 @@ export function updateWeapons(state, input, dt) {
     for (const barrel of state.world.barrels) {
       if (!barrel.alive) continue;
       if (Math.hypot(b.x - barrel.x, b.y - barrel.y) < barrel.r + 5) {
+        if (b.owner === "player") recordImpact(state, b.x, b.y, b.color, b.weaponId);
         barrel.hp -= b.damage;
         spawnParticles(state, b.x, b.y, 5, "#ffd166", 110);
         if (barrel.hp <= 0 || b.explosive) {
@@ -94,6 +108,7 @@ export function updateWeapons(state, input, dt) {
             break;
           }
           damageEnemy(state, e, b.damage, !b.stealth);
+          recordImpact(state, b.x, b.y, b.color, b.weaponId);
           spawnParticles(state, b.x, b.y, 5, "#ff4d6d", 120, 0.25);
           if (b.pierce) {
             b.hitIds.add(e.id);
@@ -110,6 +125,7 @@ export function updateWeapons(state, input, dt) {
       for (const v of state.vehicles) {
         if (v.wrecked) continue;
         if (Math.hypot(b.x - v.x, b.y - v.y) < 28) {
+          recordImpact(state, b.x, b.y, b.color, b.weaponId);
           if (b.explosive) {
             triggerExplosion(state, b.x, b.y, b.blastRadius || 125, b.damage);
           } else {
@@ -170,10 +186,20 @@ function fireWeapon(state, w) {
   const mx = p.x + Math.cos(p.angle) * muzzleDist;
   const my = p.y + Math.sin(p.angle) * muzzleDist;
 
-  audio.playShot(w.id);
+  // Reuse the existing mute-aware procedural audio API.
+  if (w.energy === "beam") audio.playTone(840, 520, .07, "sine", .045);
+  else if (w.energy === "arc") audio.playTone(180, 680, .16, "triangle", .10);
+  else audio.playShot(w.id);
+  recordMuzzle(state, w, mx, my, p.angle);
 
   if (!w.stealth) {
     state.camera.shake = Math.min(12, state.camera.shake + (w.explosive ? 6 : w.pellets > 1 ? 3.5 : 1.3));
+  }
+
+  if (w.energy) {
+    fireExperimental(state, w, mx, my, p.angle);
+    events.emit("player:shoot", { weapon: w, x: mx, y: my });
+    return;
   }
 
   if (w.isFlame) {
@@ -197,6 +223,7 @@ function fireWeapon(state, w) {
     const a = p.angle + (Math.random() - 0.5) * w.spread;
     state.bullets.push({
       owner: "player",
+      weaponId: w.id,
       x: mx,
       y: my,
       vx: Math.cos(a) * w.speed,
@@ -244,6 +271,22 @@ export function renderWeapons(ctx, state) {
     ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
+    if (weaponSession(state).settings.enhanced && !weaponSession(state).settings.reduced) {
+      ctx.save();
+      const age = 1 - alpha;
+      // Layer a warm core, drifting ember and a soft smoke wisp over each flame.
+      ctx.globalAlpha = alpha * .22;
+      ctx.fillStyle = "#a46b73";
+      ctx.beginPath();
+      ctx.arc(f.x - f.vx * .032, f.y - f.vy * .032, f.r * (1 + age * .25), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = alpha * .8;
+      ctx.fillStyle = "#fff4b0";
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(f.x * .13) * f.r * .3, f.y + Math.cos(f.y * .11) * f.r * .3, Math.max(1, f.r * .18), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // Bullets & RPG rockets
@@ -252,6 +295,10 @@ export function renderWeapons(ctx, state) {
     const angle = Math.atan2(b.vy, b.vx);
     ctx.translate(b.x, b.y);
     ctx.rotate(angle);
+    if (renderProjectile(ctx, state, b)) {
+      ctx.restore();
+      continue;
+    }
     if (b.explosive) {
       ctx.fillStyle = "#ff5e3a";
       ctx.fillRect(-9, -3, 18, 6);
@@ -267,4 +314,5 @@ export function renderWeapons(ctx, state) {
     }
     ctx.restore();
   }
+  renderWeaponVisuals(ctx, state);
 }
