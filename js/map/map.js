@@ -15,6 +15,10 @@ export { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.j
 import { pointInAnyBuilding } from "../physics/collision.js";
 import { drawRoadDetails, drawBlockDetails, drawCoast, selectLandmarks, drawRoofDetails, drawPalm } from "./visuals.js";
 export { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
+import { curateBuildings } from "./layout.js";
+import { drawOpenSite, drawLuxuryGround, drawNeighborhoodDetails } from "./sites.js";
+import { drawDistrictRoof } from "./buildings.js";
+import { drawCoastalDestinations, drawStreetLife } from "./coastal.js";
 
 function mulberry32(seed) {
   let a = seed;
@@ -194,7 +198,7 @@ export function generateWorld(state) {
     }
   }
 
-  state.world.buildings = buildings;
+  state.world.buildings = curateBuildings(buildings);
   state.world.palms = palms;
   state.world.pads = pads;
   state.world.barrels = barrels;
@@ -234,6 +238,7 @@ export function renderWorld(ctx, state, view) {
   ctx.setLineDash([]);
 
   drawRoadDetails(ctx, view, startCol, endCol, startRow, endRow);
+  drawStreetLife(ctx, view, state.time, startCol, endCol, startRow, endRow);
 
   // Sidewalks & district blocks
   for (let row = startRow; row <= endRow; row++) {
@@ -254,11 +259,15 @@ export function renderWorld(ctx, state, view) {
       ctx.strokeStyle = "rgba(255,255,255,0.09)";
       ctx.lineWidth = 3;
       ctx.strokeRect(bx + 1.5, by + 1.5, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+      if (drawOpenSite(ctx, bx, by, col, row, state.time)) continue;
+      if (drawLuxuryGround(ctx, bx, by, col, row, state.time)) continue;
       drawBlockDetails(ctx, bx, by, district, col, row);
+      if (col !== 4 || row !== 4) drawNeighborhoodDetails(ctx, bx, by, district, col, row, state.time);
     }
   }
 
   drawCoast(ctx, state.world, view, state.time);
+  drawCoastalDestinations(ctx, state.world, view, state.time);
 
   // Interactive Downtown Pads (Safe House & Ammu-Nation)
   for (const pad of state.world.pads) {
@@ -287,13 +296,14 @@ export function renderWorld(ctx, state, view) {
 
     // Shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    ctx.fillRect(b.x + 10, b.y + 12, b.w, b.h);
+    const height = b.districtId === 'downtown' ? 17 : b.districtId === 'docks' ? 11 : 7;
+    ctx.fillRect(b.x + height * .8, b.y + height, b.w, b.h);
 
     // Main roof
     ctx.fillStyle = b.color;
     ctx.fillRect(b.x, b.y, b.w, b.h);
 
-    drawRoofDetails(ctx, b, landmarkBuildings.get(b));
+    drawDistrictRoof(ctx, b, landmarkBuildings.get(b), state.time, drawRoofDetails);
 
     // Neon rim
     ctx.strokeStyle = b.neon;
@@ -317,6 +327,8 @@ export function renderWorld(ctx, state, view) {
   // Palm trees
   for (const p of state.world.palms) {
     if (p.x < minX - 30 || p.x > maxX + 30 || p.y < minY - 30 || p.y > maxY + 30) continue;
-    drawPalm(ctx, p, state.world.oceanX);
+    // Keep the main amusement/marina deck free of overlaid palms.
+    if (p.x > 9 * CELL_SIZE && ((p.y > 966 && p.y < 1117) || (p.y > 3000 && p.y < 3170))) continue;
+    drawPalm(ctx, p, state.world.oceanX, state.time);
   }
 }
