@@ -49,3 +49,32 @@ export function mobileFollowTarget({mode="smart",manual=false,aiming=false,vehic
  if(mode==="smart"&&!moving&&released&&Number.isFinite(lastHeading))return lastHeading;
  return target;
 }
+
+// Locked shooter view: center ray crosses the existing horizontal projectile
+// plane on the character's forward axis. No invisible aim correction.
+export const AIM_PLANE=1.27;
+export function lockedCameraPose(x,z,yaw,distance,pitch,shoulder,range=9){
+ const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.65,distance),r=Math.max(4,range),p=Math.max(.045,Math.min(.26,pitch));
+ return {position:{x:x-c*d+s*shoulder,y:AIM_PLANE+Math.tan(p)*(d+r),z:z-s*d-c*shoulder},target:{x:x+c*r,y:AIM_PLANE,z:z+s*r},aim:{x:c,y:s}};
+}
+export function lockedShoulder(player,yaw,dist,desired,buildings){
+ // Clip shoulder offset as well as the central boom near walls.
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ for(let offset=desired;offset>.05;offset-=.15){
+  let clear=true;
+  for(let i=1;i<=12;i++){const t=i/12,x=player.x+(-c*dist+s*offset)*t/WORLD_SCALE,y=player.y+(-s*dist-c*offset)*t/WORLD_SCALE;
+   if(buildings.some(b=>x>b.x-4&&x<b.x+b.w+4&&y>b.y-4&&y<b.y+b.h+4)){clear=false;break;}}
+  if(clear)return offset;
+ }
+ return 0;
+}
+export function lockedLookDelta(dx,dy,width,height,sensitivity=1,inverted=false,precision=false){
+ const short=Math.max(180,Math.min(width||390,height||390)),factor=Math.max(.65,Math.min(1.7,390/short))*Math.max(.35,Math.min(2.5,sensitivity))*(precision?.62:1);
+ return {yaw:-dx*.0058*factor,pitch:dy*.0022*factor*(inverted?-1:1)};
+}
+
+export function localStride(dx,dy,yaw){
+ const d=Math.hypot(dx,dy);if(d<.001)return {forward:0,side:0};
+ const c=Math.cos(yaw),s=Math.sin(yaw);
+ return {forward:(dx*c+dy*s)/d,side:(dx*s-dy*c)/d};
+}

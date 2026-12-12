@@ -15,9 +15,9 @@ export function createInput(canvas,callbacks){
  input.sample=(state,dt=.016)=>{
   const blocked=modalOpen()||state?.paused||state?.gameOver;
   let x=0,y=0;if(blocked){input.keys.clear();input.mouseDown=false;input.justPressedCar=false;}else{if(input.keys.has("w")||input.keys.has("arrowup"))y--;if(input.keys.has("s")||input.keys.has("arrowdown"))y++;if(input.keys.has("a")||input.keys.has("arrowleft"))x--;if(input.keys.has("d")||input.keys.has("arrowright"))x++;}
-  const n=Math.max(1,Math.hypot(x,y));input.moveX=x/n;input.moveY=y/n;input.aimX=input.aimY=0;input.mobileSample(state,dt);
+  const n=Math.max(1,Math.hypot(x,y));input.moveX=x/n;input.moveY=y/n;input.aimX=input.aimY=0;input.mobileSample(state,dt);input.frameFirePulse=!blocked&&!!input.firePulse;input.firePulse=false;
  };
- input.isFiring=()=>!modalOpen()&&(input.mouseDown||input.keys.has(" ")||input.aimFiring||input.manualFiring);
+ input.isFiring=()=>!modalOpen()&&(input.mouseDown||input.keys.has(" ")||input.aimFiring||input.manualFiring||input.frameFirePulse);
  input.consumeCarPress=()=>{const p=input.justPressedCar;input.justPressedCar=false;return p;};
  return input;
 }

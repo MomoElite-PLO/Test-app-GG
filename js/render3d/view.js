@@ -1,44 +1,45 @@
 import {loadBabylon} from "./loader.js";
 import {build3DScene} from "./scene.js";
-import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget} from "./coordinates.js";
+import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta} from "./coordinates.js";
 import {smoothMotion,assistedAim} from "../core/touchMath.js";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-export function create3DView({state,input,hud,canvas,events}){
+export function create3DView({state,input,hud,canvas,events},adapters={}){
+ const loadEngine=adapters.loadEngine||loadBabylon,makeScene=adapters.makeScene||build3DScene;
  let scene=null,overlay=null,active=false,loading=false,yaw=state.player.angle,targetYaw=yaw,pitch=.28,quality=1,drag=null,basis=null,manualUntil=0,clock=0,auto=true,previous=null,vehicleId=null,touchLook=false;
- let smoothed={x:0,y:0},wasDirect=false,heldDirect=false,lastHeading=null,releasePending=false,releaseAt=0,mode=input.touchSettings?.cameraMode||"smart";
+ let smoothed={x:0,y:0},wasDirect=false,heldDirect=false,lastHeading=null,releasePending=false,releaseAt=0,mode=input.touchSettings?.cameraMode||"locked";
  const shell=document.getElementById("game-shell"),toast=t=>events.emit("hud:toast",t);
  const panel=document.createElement("div");panel.style.cssText="position:fixed;z-index:21;left:50%;top:max(58px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:5px;align-items:center;pointer-events:auto;white-space:nowrap;";
  function button(t,fn){const b=document.createElement("button");b.type="button";b.className="icon-btn";b.textContent=t;b.addEventListener("click",fn);panel.append(b);return b;}
- const recenter=()=>{const p=state.player,v=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);targetYaw=v?.angle??p.angle;pitch=.28;basis=null;manualUntil=clock;};
+ const recenter=()=>{const p=state.player,v=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);targetYaw=v?.angle??p.angle;pitch=mode==="locked"&&input.isTouch?.12:.28;basis=null;manualUntil=clock;};
  button("CENTER",recenter);
- const follow=button("SMART",()=>{mode=mode==="smart"?"free":mode==="free"?"follow":"smart";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();basis=null;releasePending=false;});
- follow.textContent=mode.toUpperCase();follow.title="SMART: gentle recenter; FREE: manual orbit; FOLLOW: automatic turn";
+ const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();pitch=mode==="locked"?.12:.28;targetYaw=yaw;input.resetTouchMotion();});
+ follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
  const q=button("3D MED",()=>{quality=(quality+1)%3;scene?.setQuality(quality);q.textContent=["3D LOW","3D MED","3D HIGH"][quality];});
  shell.append(panel);
  const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active)panel.style.display=panel.style.display==="none"?"flex":"none";else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
- const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V2.1.0";title.style.cssText="font-size:24px;color:#82e9e4;";
+ const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V2.2.0";title.style.cssText="font-size:24px;color:#82e9e4;";
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
- function look(dx,dy){targetYaw=yaw;const r=canvas.getBoundingClientRect(),delta=swipeDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook);targetYaw+=delta.yaw;pitch=clamp(pitch+delta.pitch,.10,.68);yaw=targetYaw;basis=null;releasePending=false;manualUntil=clock+1.8;}
+ function look(dx,dy){targetYaw=yaw;const r=canvas.getBoundingClientRect(),locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook&&state.player.inVehicleId===null,delta=locked?lockedLookDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook,!!input.precisionAim):swipeDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook);targetYaw+=delta.yaw;pitch=clamp(pitch+delta.pitch,locked?.045:.10,locked?.26:.68);yaw=targetYaw;basis=null;releasePending=false;manualUntil=clock+1.8;}
  input.thirdPerson=true;
  input.resetTouchMotion=()=>{smoothed={x:0,y:0};wasDirect=false;heldDirect=false;basis=null;releasePending=false;};
  function stop(reason){active=false;input.mobileReset?.();input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";scene?.dispose();scene=null;overlay?.remove();overlay=null;status.style.display="flex";message.textContent=reason;retry.hidden=false;settings.textContent="RETRY";}
  async function start(){
   if(active||loading)return;loading=true;settings.disabled=true;retry.hidden=true;status.style.display="flex";message.textContent="Loading 3D city…";
   try{
-   const B=await loadBabylon();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
+   const B=await loadEngine();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
    overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-   scene=build3DScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0});
+   scene=makeScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
    input.mobileReset?.();input.keys.clear();input.mouseDown=false;
    input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};
    previous={x:state.player.x,y:state.player.y};vehicleId=state.player.inVehicleId;
    active=true;status.style.display="none";settings.textContent="CAM";
    overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();stop("3D graphics context lost. Retry to resume.");},{once:true});
-   toast("TOUCH · MOVE WITH LEFT THUMB · SWIPE TO LOOK · HOLD FIRE");
+   toast("MOVE LEFT · SWIPE TO AIM · HOLD BIG FIRE PAD");
   }catch(e){console.warn("VICE GRID 3D",e);stop("Unable to load 3D. Check your connection or graphics support and retry.");}
   finally{loading=false;settings.disabled=false;}
  }
@@ -57,7 +58,8 @@ export function create3DView({state,input,hud,canvas,events}){
    if(input.keys.has("q"))look(-dt*220,0);if(input.keys.has("r"))look(dt*220,0);
    const keys=[...input.keys].some(k=>["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k));
    const driving=state.player.inVehicleId!==null;
-   mode=input.touchSettings?.cameraMode||mode;if(follow.textContent!==mode.toUpperCase())follow.textContent=mode.toUpperCase();
+   const oldMode=mode;mode=input.touchSettings?.cameraMode||mode;if(oldMode!==mode){targetYaw=yaw;pitch=mode==="locked"?.12:.28;input.resetTouchMotion();}if(follow.textContent!==mode.toUpperCase())follow.textContent=mode.toUpperCase();
+   const locked=input.isTouch&&!driving&&mode==="locked"&&input.touchSettings?.swipeLook;input.lockedAim=!!locked;
    const direct=input.isTouch&&!driving&&!keys&&input.stickMove.id!==null;
    if(direct&&!heldDirect&&mode!=="follow"){targetYaw=yaw;lastHeading=null;releasePending=false;}
    if(driving||keys||input.mobilePathActive){smoothed={x:0,y:0};wasDirect=false;heldDirect=false;releasePending=false;}
@@ -72,7 +74,8 @@ export function create3DView({state,input,hud,canvas,events}){
    else if(!direct&&Math.hypot(smoothed.x,smoothed.y)<.012)wasDirect=false;
    heldDirect=direct&&mode!=="follow";
    // During swipe-first firing, use the camera heading, not stale aim from a prior gesture.
-   if(!driving&&input.isTouch&&(input.precisionAim||input.manualFiring)&&(input.touchSettings?.swipeLook||input.stickAim?.id==null||Math.hypot(input.stickAim.dx,input.stickAim.dy)<.14)){
+   if(locked){input.aimX=Math.cos(yaw);input.aimY=Math.sin(yaw);targetYaw=yaw;releasePending=false;}
+   else if(!driving&&input.isTouch&&(input.precisionAim||input.manualFiring||input.frameFirePulse)&&(input.touchSettings?.swipeLook||input.stickAim?.id==null||Math.hypot(input.stickAim.dx,input.stickAim.dy)<.14)){
     const p=state.player,aim=assistedAim(Math.cos(yaw),Math.sin(yaw),p,state.enemies,state.world.buildings,input.touchSettings?.aimAssist||0);input.aimX=aim.x;input.aimY=aim.y;
    }
    if(!input.isTouch&&!driving&&(input.mouseDown||input.keys.has(" "))){
@@ -85,17 +88,19 @@ export function create3DView({state,input,hud,canvas,events}){
    try{
     const p=state.player,v=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked),focus=v||p;
     const changed=vehicleId!==p.inVehicleId;vehicleId=p.inVehicleId;
-    if(changed){previous={x:focus.x,y:focus.y};input.resetTouchMotion();lastHeading=null;if(mode!=="free"){targetYaw=focus.angle;manualUntil=clock;}}
+    if(changed){previous={x:focus.x,y:focus.y};input.resetTouchMotion();lastHeading=null;if(mode!=="free"){targetYaw=focus.angle;manualUntil=clock;}if(mode==="locked"&&input.isTouch){pitch=v?.28:.12;yaw=targetYaw;}}
     const dx=previous?focus.x-previous.x:0,dy=previous?focus.y-previous.y:0;previous={x:focus.x,y:focus.y};
-    const manual=!!drag||touchLook||clock<manualUntil,aiming=!!input.precisionAim||!!input.mouseDown||input.keys.has(" ")||input.manualFiring||Math.hypot(input.aimX,input.aimY)>.14;
+    const locked=input.isTouch&&!v&&mode==="locked"&&input.touchSettings?.swipeLook;
+    const manual=!!drag||touchLook||clock<manualUntil,aiming=!!input.precisionAim||!!input.mouseDown||input.keys.has(" ")||input.manualFiring||input.frameFirePulse||(!locked&&Math.hypot(input.aimX,input.aimY)>.14);
     if(Math.hypot(dx,dy)>.12&&input.stickMove.id!==null&&Math.hypot(input.moveX,input.moveY)>.10)lastHeading=Math.atan2(dy,dx);
     if(!state.paused&&!state.gameOver&&!modal()){
-     if(!input.isTouch||mode==="follow")targetYaw=followTarget({auto:mode!=="free",manual,aiming,vehicleAngle:v?v.angle:null,dx,dy,target:targetYaw});
+     if(locked){targetYaw=yaw;releasePending=false;}
+     else if(!input.isTouch||mode==="follow")targetYaw=followTarget({auto:mode!=="free",manual,aiming,vehicleAngle:v?v.angle:null,dx,dy,target:targetYaw});
      else {const released=releasePending&&clock>=releaseAt;if(released)releasePending=false;targetYaw=mobileFollowTarget({mode,manual,aiming,vehicleAngle:v?v.angle:null,moving:input.stickMove.id!==null,released,lastHeading,target:targetYaw});}
     }
     yaw=followAngle(yaw,targetYaw,dt,v?5:mode==="smart"?3.8:8);input.cameraYaw=yaw;
-    scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v,playerAiming:aiming&&!v});
-    try{input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());}catch(e){input.reticlePoint={visible:false};}return true;
+    scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v,playerAiming:aiming&&!v,locked});
+    if(locked)input.reticlePoint=null;else try{input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());}catch(e){input.reticlePoint={visible:false};}return true;
    }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume.");return false;}
   }
  };
