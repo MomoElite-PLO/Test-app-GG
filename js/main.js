@@ -70,7 +70,7 @@ function tick(now) {
   if (!state.paused && !state.gameOver) features.update(dt);
 
   // Smooth camera follow + screen shake
-  const targetZoom = state.player.inVehicleId !== null ? 0.86 : 1.04;
+  const targetZoom = (state.player.inVehicleId !== null ? 0.86 : 1.04) * input.cameraScale;
   state.camera.zoom += (targetZoom - state.camera.zoom) * Math.min(1, dt * 4);
   state.camera.x += (state.player.x - state.camera.x) * Math.min(1, dt * 7);
   state.camera.y += (state.player.y - state.camera.y) * Math.min(1, dt * 7);
@@ -90,8 +90,9 @@ function tick(now) {
 
 function renderFrame() {
   const { camera } = state;
-  const shakeX = (Math.random() - 0.5) * camera.shake;
-  const shakeY = (Math.random() - 0.5) * camera.shake;
+  const shake = input.cameraShake ? camera.shake : 0;
+  const shakeX = (Math.random() - 0.5) * shake;
+  const shakeY = (Math.random() - 0.5) * shake;
 
   const halfW = canvas.width / 2 / camera.zoom;
   const halfH = canvas.height / 2 / camera.zoom;

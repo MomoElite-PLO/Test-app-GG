@@ -9,6 +9,11 @@ export function createInput(canvas, callbacks) {
     mouseY: window.innerHeight / 2,
     mouseDown: false,
     isTouch: false,
+    touchSensitivity: 1,
+    haptic: false,
+    cameraScale: 1,
+    cameraShake: true,
+    handbrake: false,
     moveX: 0,
     moveY: 0,
     aimX: 0,
@@ -19,6 +24,7 @@ export function createInput(canvas, callbacks) {
     stickAim: { id: null, ox: 0, oy: 0, dx: 0, dy: 0 },
   };
 
+  const modalOpen = () => [...document.querySelectorAll(".modal-backdrop")].some(e=>!e.classList.contains("hidden"));
   const mobileControlsEl = document.getElementById("mobile-controls");
   const moveZone = document.getElementById("stick-move");
   const aimZone = document.getElementById("stick-aim");
@@ -41,6 +47,7 @@ export function createInput(canvas, callbacks) {
   window.addEventListener("keydown", (e) => {
     audio.ensureContext();
     const k = e.key.toLowerCase();
+    if (modalOpen() && k !== "escape" && k !== "m") return;
     input.keys.add(k);
 
     if (k === "e") {
@@ -93,8 +100,10 @@ export function createInput(canvas, callbacks) {
       const t = e.changedTouches[0];
       const rect = zoneEl.getBoundingClientRect();
       stickState.id = t.identifier;
-      stickState.ox = rect.left + rect.width / 2;
-      stickState.oy = rect.top + rect.height / 2;
+      stickState.ox = t.clientX;
+      stickState.oy = t.clientY;
+      knobEl.parentElement.style.transform = 'translate('+(t.clientX-rect.left-rect.width/2)+'px,'+(t.clientY-rect.top-rect.height/2)+'px)';
+      if (input.haptic && navigator.vibrate) navigator.vibrate(12);
       updateStick(t.clientX, t.clientY);
     }, { passive: false });
 
@@ -114,6 +123,7 @@ export function createInput(canvas, callbacks) {
           stickState.dx = 0;
           stickState.dy = 0;
           knobEl.style.transform = "translate(0px, 0px)";
+          knobEl.parentElement.style.transform = "";
           if (isAim) input.aimFiring = false;
         }
       }
@@ -130,8 +140,10 @@ export function createInput(canvas, callbacks) {
         dx = (dx / dist) * maxRadius;
         dy = (dy / dist) * maxRadius;
       }
-      stickState.dx = dx / maxRadius;
-      stickState.dy = dy / maxRadius;
+      const sx = dx / maxRadius * input.touchSensitivity, sy = dy / maxRadius * input.touchSensitivity;
+      const norm = Math.max(1, Math.hypot(sx, sy));
+      stickState.dx = sx / norm;
+      stickState.dy = sy / norm;
       knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
       if (isAim) {
         input.aimFiring = dist > 14;
@@ -151,8 +163,11 @@ export function createInput(canvas, callbacks) {
     input.justPressedCar = true;
   });
 
+  window.addEventListener("blur",()=>{ input.keys.clear(); input.mouseDown=false; input.aimFiring=false; input.handbrake=false; input.justPressedCar=false; for(const [stick,knob] of [[input.stickMove,moveKnob],[input.stickAim,aimKnob]]){stick.id=null;stick.dx=stick.dy=0;knob.style.transform="";knob.parentElement.style.transform="";} });
+
   // Per-frame vector resolver
   input.sample = () => {
+    if (modalOpen()) { input.moveX=input.moveY=input.aimX=input.aimY=0; input.justPressedCar=false; input.handbrake=false; return; }
     let mx = 0;
     let my = 0;
     if (input.keys.has("w") || input.keys.has("arrowup")) my -= 1;
@@ -177,7 +192,7 @@ export function createInput(canvas, callbacks) {
     input.aimY = input.stickAim.dy;
   };
 
-  input.isFiring = () => input.mouseDown || input.keys.has(" ") || input.aimFiring;
+  input.isFiring = () => !modalOpen() && (input.mouseDown || input.keys.has(" ") || input.aimFiring);
 
   input.consumeCarPress = () => {
     const pressed = input.justPressedCar;

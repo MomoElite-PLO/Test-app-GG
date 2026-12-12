@@ -137,8 +137,10 @@ export function createHud(state, minimap) {
       armorBar.style.width = `${armorPct}%`;
       armorText.textContent = `ARMOR ${Math.ceil(p.armor)}`;
 
-      if (state.interactText) {
-        interactEl.textContent = state.interactText;
+      const pad = state.world.pads.find(q => Math.hypot(q.x-p.x,q.y-p.y) < q.r);
+      const prompt = state.interactText || (pad ? (pad.id === 'safehouse' ? 'SAFE HOUSE · HEAL / SAVE' : 'AMMU-NATION · RESUPPLY') : '');
+      if (prompt) {
+        interactEl.textContent = prompt;
         interactEl.classList.remove("hidden");
       } else {
         interactEl.classList.add("hidden");
