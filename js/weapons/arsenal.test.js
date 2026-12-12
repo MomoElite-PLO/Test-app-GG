@@ -33,3 +33,20 @@ test("laser fires on foot and does not fire while paused",()=>{
   updateWeapons(s,input,.05);assert.ok(weaponSession(s).visuals.some(v=>v.kind==="energy"));
   s.paused=true;updateWeapons(s,input,.05);assert.ok(!weaponSession(s).visuals.some(v=>v.kind==="energy"));
 });
+test("Tesla chains to visible targets only, and stops at walls",()=>{
+  const s=createInitialState();selectExperimentalWeapon(s,"arcstorm");
+  s.player.x=0;s.player.y=0;s.player.angle=0;
+  const a={id:1,x:100,y:0,radius:12,alive:true,hp:100};
+  const b={id:2,x:150,y:35,radius:12,alive:true,hp:100};
+  const c={id:3,x:220,y:35,radius:12,alive:true,hp:100};
+  s.enemies=[a,b,c];s.world.buildings=[{x:180,y:-20,w:10,h:100}];
+  updateWeapons(s,{isFiring:()=>true},.05);
+  assert.ok(a.hp<100);assert.ok(b.hp<100);assert.equal(c.hp,100);
+});
+test("limited mode consumes one reserve unit per shot, not per pellet",()=>{
+  const s=createInitialState();selectWeapon(s,3);weaponSession(s).settings.unlimitedAmmo=false;
+  updateWeapons(s,{isFiring:()=>true},.05);
+  assert.equal(ammoRemaining(s,"pump"),29);assert.equal(s.bullets.length,6);
+  s.player.inVehicleId=1;s.player.fireTimer=0;
+  updateWeapons(s,{isFiring:()=>true},.05);assert.equal(ammoRemaining(s,"pump"),29);
+});

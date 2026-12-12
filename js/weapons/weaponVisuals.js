@@ -20,6 +20,7 @@ export function updateWeaponVisuals(state,dt,wantsFire,w){
   const s=weaponSession(state);
   for(const f of s.visuals)f.life-=dt;
   s.visuals=s.visuals.filter(f=>f.life>0&&(!state.gameOver||f.kind!=="energy"));
+  if(s.settings.reduced&&s.visuals.length>32)s.visuals.splice(0,s.visuals.length-32);
   if(!wantsFire||w.energy!=="beam"){s.charge=0;s.visuals=s.visuals.filter(f=>f.kind!=="energy"||f.type!=="beam");}
   else s.charge=Math.min(1,s.charge+dt*1.8);
 }
@@ -51,7 +52,7 @@ function drawEnergy(ctx,state,f,reduced,enhanced){
   for(let i=1;i<f.points.length;i++){
     const p=f.points[i-1],q=f.points[i],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),nodes=[p];
     if(!beam&&d>0){const n=Math.max(2,Math.min(12,Math.ceil(d/30)));
-      for(let j=1;j<n;j++){const t=j/n,offset=Math.sin(j*7.3+i*2.1*state.time+state.time*43)*Math.min(12,d*.08);nodes.push({x:p.x+dx*t-dy/d*offset,y:p.y+dy*t+dx/d*offset});}}
+      for(let j=1;j<n;j++){const t=j/n,offset=Math.sin(j*7.3+i*2.1+state.time*43)*Math.min(12,d*.08);nodes.push({x:p.x+dx*t-dy/d*offset,y:p.y+dy*t+dx/d*offset});}}
     nodes.push(q);
     const stroke=(c,w,opacity)=>{ctx.globalAlpha=opacity;ctx.strokeStyle=c;ctx.lineWidth=w;ctx.lineCap="round";ctx.lineJoin="round";ctx.beginPath();ctx.moveTo(p.x,p.y);for(const n of nodes.slice(1))ctx.lineTo(n.x,n.y);ctx.stroke();};
     if(enhanced&&!reduced){stroke(color,width*5,a*.09);stroke(color,width*2.5,a*.28);}

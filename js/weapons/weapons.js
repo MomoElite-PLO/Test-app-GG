@@ -271,6 +271,22 @@ export function renderWeapons(ctx, state) {
     ctx.beginPath();
     ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
     ctx.fill();
+    if (weaponSession(state).settings.enhanced && !weaponSession(state).settings.reduced) {
+      ctx.save();
+      const age = 1 - alpha;
+      // Layer a warm core, drifting ember and a soft smoke wisp over each flame.
+      ctx.globalAlpha = alpha * .22;
+      ctx.fillStyle = "#a46b73";
+      ctx.beginPath();
+      ctx.arc(f.x - f.vx * .032, f.y - f.vy * .032, f.r * (1 + age * .25), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = alpha * .8;
+      ctx.fillStyle = "#fff4b0";
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(f.x * .13) * f.r * .3, f.y + Math.cos(f.y * .11) * f.r * .3, Math.max(1, f.r * .18), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // Bullets & RPG rockets
