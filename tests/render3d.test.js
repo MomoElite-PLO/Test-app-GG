@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {worldTo3D,screenVector,modelYaw,buildingHeight,cameraClearDistance,WORLD_SCALE} from "../js/render3d/coordinates.js";
+import {BABYLON_URL} from "../js/render3d/loader.js";
+const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-9);
+test("world axes preserve existing coordinates",()=>assert.deepEqual(worldTo3D(160,320,2),{x:10,y:2,z:20}));
+test("camera-relative controls and magnitude",()=>{const f=screenVector(0,-1,Math.PI/2);close(f.x,0);close(f.y,1);const r=screenVector(1,0,Math.PI/2);close(r.x,1);close(r.y,0);const q=screenVector(.3,.8,1.12);close(Math.hypot(q.x,q.y),Math.hypot(.3,.8));});
+test("model forward matches world angle",()=>{for(const a of [0,Math.PI/2,Math.PI,-Math.PI/2]){close(Math.sin(modelYaw(a)),Math.cos(a));close(Math.cos(modelYaw(a)),Math.sin(a));}});
+test("district height contrast is deterministic",()=>{assert.ok(buildingHeight({districtId:"downtown"},5)>buildingHeight({districtId:"suburbs"},5));assert.equal(buildingHeight({districtId:"docks"},3),buildingHeight({districtId:"docks"},3));});
+test("camera obstruction reduces distance but not simulation position",()=>{const p={x:100,y:100};assert.equal(cameraClearDistance(p,0,7,[]),7);assert.ok(cameraClearDistance(p,0,7,[{x:52,y:80,w:15,h:40}])<7);assert.deepEqual(p,{x:100,y:100});});
+test("engine is lazy and pinned",()=>assert.ok(BABYLON_URL.includes("babylonjs@9.39.0")));
