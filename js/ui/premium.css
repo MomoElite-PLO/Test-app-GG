@@ -68,3 +68,39 @@
 .vg-premium .vg-map-toolbar button,.vg-premium .vg-quick button{min-height:38px}
 @media(pointer:coarse){.vg-premium .vg-vehicle .vg-car-actions .vg-btn{display:block;min-height:35px}.vg-premium .vg-vehicle .vg-car-actions .vg-btn:last-child{display:none}}
 @media(max-height:480px) and (orientation:landscape){.vg-premium #fullmap-canvas{width:min(100%,53dvh)}.vg-premium .vg-map-toolbar button{min-height:28px}.vg-premium #fullmap-modal .modal-header{margin-bottom:4px}.vg-premium .map-legend{margin-top:3px}.vg-premium .vg-vehicle .vg-car-actions .vg-btn{min-height:28px}}
+
+/* Mobile input pro: gameplay canvas handles transparent touch zones. */
+.vg-premium #game-canvas,.vg-premium .stick-zone,.vg-premium .vg-touch-fire,.vg-premium .vg-touch-pedal,.vg-premium .vg-swipe-weapon{touch-action:none}
+.vg-premium .stick-zone{width:var(--vg-joystick-size,130px);height:var(--vg-joystick-size,130px);overflow:visible}
+.vg-premium .stick-base{width:100%;height:100%;opacity:.72;pointer-events:none;flex-shrink:0;position:relative;background:radial-gradient(circle,#263b5050,#0b1729a0);border:2px solid #9fd6e390}
+.vg-premium .stick-base::after{content:"";position:absolute;inset:13%;border:1px solid #a1e4e32f;border-radius:50%;pointer-events:none}
+.vg-premium .stick-knob{width:36%;height:36%;pointer-events:none;border:1px solid #d6fcff70}
+.vg-premium .vg-engaged .stick-base{opacity:1}
+.vg-premium #mobile-controls{z-index:19}
+.vg-premium #btn-mobile-car{width:auto;min-width:58px;max-width:106px;padding:8px;border-radius:14px;bottom:calc(max(76px,env(safe-area-inset-bottom) + 60px) + var(--vg-joystick-size,130px) + var(--vg-stick-offset) + 6px);touch-action:manipulation}
+.vg-premium #btn-mobile-car:disabled{opacity:.38}
+.vg-touch-fire,.vg-touch-pedal,.vg-touch-mode{position:fixed;pointer-events:auto;border-radius:14px;border:1px solid #8ab2c5;background:#13243cdb;color:#effaff;font:800 12px system-ui;min-width:54px;min-height:48px;padding:8px;touch-action:none}
+.vg-touch-fire[hidden],.vg-touch-pedal[hidden],.vg-touch-mode[hidden]{display:none}
+.vg-touch-fire{right:max(var(--vg-fire-inset,16px),env(safe-area-inset-right));bottom:max(var(--vg-fire-bottom,190px),env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border-color:#ff8eb4;background:#58243be0}
+.vg-touch-fire:active,.vg-touch-pedal:active{background:#4b7b89}
+.vg-touch-mode{left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));min-height:34px;font-size:10px}
+.vg-tap-mode #stick-move{opacity:.35}
+.vg-touch-driving #stick-aim{display:none}
+.vg-touch-driving #stick-move .stick-base{border-color:#f4d477}
+.vg-touch-driving #stick-move .stick-base::before{content:"STEER";position:absolute;top:10px;left:0;right:0;text-align:center;font:800 10px system-ui;color:#f4d477}
+.vg-touch-driving #btn-mobile-car{bottom:max(14px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right))}
+.vg-gas,.vg-brake{bottom:calc(max(70px,env(safe-area-inset-bottom) + 60px) + var(--vg-stick-offset));height:88px;width:62px}
+.vg-gas{right:max(12px,env(safe-area-inset-right));border-color:#74e6b1;color:#9dffca}
+.vg-brake{right:calc(max(12px,env(safe-area-inset-right)) + 70px);border-color:#f6b178}
+.vg-hand,.vg-horn{bottom:calc(max(166px,env(safe-area-inset-bottom) + 156px) + var(--vg-stick-offset));min-height:42px}
+.vg-hand{right:max(12px,env(safe-area-inset-right))}.vg-horn{right:calc(max(12px,env(safe-area-inset-right)) + 78px)}
+.vg-swipe-weapon{cursor:ew-resize}
+.vg-swipe-weapon::before{content:"‹";color:#81f8e3}.vg-swipe-weapon::after{content:"›";color:#81f8e3}
+.vg-premium .vg-settings{max-height:67dvh;overflow-y:auto;touch-action:pan-y}
+.vg-premium .vg-settings input[type=range]{touch-action:pan-x}
+@media(pointer:coarse){.vg-premium.vg-touch-driving .vg-vehicle{bottom:calc(max(216px,env(safe-area-inset-bottom) + 206px) + var(--vg-stick-offset));width:130px}.vg-premium.vg-touch-driving .vg-vehicle .vg-car-actions{display:none}}
+@media(max-height:480px) and (orientation:landscape){.vg-premium .stick-zone{bottom:calc(max(10px,env(safe-area-inset-bottom)) + var(--vg-stick-offset))}.vg-premium #btn-mobile-car{bottom:calc(max(10px,env(safe-area-inset-bottom)) + var(--vg-joystick-size,130px) + var(--vg-stick-offset))}.vg-touch-fire{bottom:min(var(--vg-fire-bottom,190px),45dvh)}.vg-touch-mode{left:calc(max(12px,env(safe-area-inset-left)) + var(--vg-joystick-size,130px) + 8px)}.vg-premium.vg-touch-driving .vg-vehicle{right:calc(max(12px,env(safe-area-inset-right)) + 145px);bottom:max(8px,env(safe-area-inset-bottom))}.vg-gas,.vg-brake{height:62px;bottom:calc(max(53px,env(safe-area-inset-bottom) + 45px) + var(--vg-stick-offset))}.vg-hand,.vg-horn{bottom:calc(max(120px,env(safe-area-inset-bottom) + 110px) + var(--vg-stick-offset))}.vg-premium.vg-touch-driving #btn-mobile-car{bottom:max(8px,env(safe-area-inset-bottom))}}
+
+/* Separate default fire and interaction buttons on compact screens. */
+.vg-premium .vg-touch-fire{bottom:calc(max(var(--vg-fire-bottom,205px),env(safe-area-inset-bottom)) + var(--vg-stick-offset));right:max(var(--vg-fire-inset,92px),env(safe-area-inset-right))}
+@media(max-height:480px) and (orientation:landscape){.vg-premium .vg-touch-fire{bottom:min(calc(var(--vg-fire-bottom,205px) + var(--vg-stick-offset)),43dvh)}}

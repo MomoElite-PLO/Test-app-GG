@@ -1,3 +1,4 @@
+import { TOUCH_DEFAULTS } from "../core/mobileInput.js";
 import { audio } from "../audio/audio.js";
 import { getActiveWeapon, selectWeapon, selectExperimentalWeapon } from "../weapons/selection.js";
 import { ammoRemaining, weaponSession } from "../weapons/sandboxSettings.js";
@@ -26,6 +27,7 @@ export function premiumHud({state,events,hud,input}){
  let previous={index:state.player.weaponIndex},current={index:state.player.weaponIndex};
  const switchBack=()=>{const p=previous;if(p.id){if(!selectExperimentalWeapon(state,p.id))selectWeapon(state,p.index);}else selectWeapon(state,p.index);};
  const wheelBtn=btn("WEAPON WHEEL",()=>{$("weapon-drawer").classList.toggle("hidden");});quick.append(wheelBtn,btn("QUICK ↔",switchBack));
+ const swipe=$("active-weapon-pill");swipe.classList.add("vg-swipe-weapon");swipe.title="Swipe to cycle equipped weapons";let swipeStart=null;swipe.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;swipe.setPointerCapture(e.pointerId);swipeStart={id:e.pointerId,x:e.clientX,y:e.clientY};});swipe.addEventListener("pointerup",e=>{if(!swipeStart||e.pointerId!==swipeStart.id)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.abs(dx)<30||Math.abs(dx)<Math.abs(dy)*1.3)return;const list=[...state.weapons,...(weaponSession(state).settings.experimental?EXPERIMENTAL_WEAPONS:[])],i=list.findIndex(w=>w.id===getActiveWeapon(state).id),j=(i+(dx<0?1:-1)+list.length)%list.length;if(j<state.weapons.length)selectWeapon(state,j);else selectExperimentalWeapon(state,list[j].id);});swipe.addEventListener("pointercancel",()=>swipeStart=null);
  const drawer=$("weapon-drawer"),grid=$("weapon-grid"),title=drawer.querySelector("h2");title.textContent="WEAPON SELECT";
  const wheel=el("div","vg-wheel");grid.before(wheel);
  const middle=el("div","vg-wheel-center"),middleName=el("strong"),middleAmmo=el("small");middle.append(middleName,middleAmmo);wheel.append(middle);
@@ -43,13 +45,24 @@ export function premiumHud({state,events,hud,input}){
  const settings=hud.registerHudAction({id:"ui-controls",label:"HUD",onClick(){
   const panel=el("div","vg-settings");
   function range(label,min,max,step,value,onchange){const row=el("label"),caption=el("span","",label),r=el("input");r.type="range";r.min=min;r.max=max;r.step=step;r.value=value;r.addEventListener("input",()=>onchange(+r.value));row.append(caption,r);panel.append(row);}
+  const ts=input.touchSettings;
+  function toggle(label,key){const row=el("label"),c=el("input");c.type="checkbox";c.checked=ts[key];c.addEventListener("change",()=>{ts[key]=c.checked;input.mobileReset();});row.append(c,el("span","",label));panel.append(row);}
+  range("Joystick size (px)",110,150,5,ts.joystickSize,v=>ts.joystickSize=v);
+  toggle("Follow thumb beyond joystick range","followThumb");
+  toggle("Automatic firing","autoFire");
+  range("Auto-fire threshold",.18,.85,.01,ts.fireThreshold,v=>ts.fireThreshold=v);
+  range("Aim assist",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
+  toggle("Tap-to-move mode","tapMove");toggle("Automatic sprint","autoSprint");
+  range("Sprint threshold",.8,1,.01,ts.sprintThreshold,v=>ts.sprintThreshold=v);
+  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>ts.fireInset=v);
+  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>ts.fireBottom=v);
   range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
   range("Touch sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});
   range("Control vertical offset",0,70,5,Number(shell.dataset.offset||0),v=>{shell.dataset.offset=v;shell.style.setProperty("--vg-stick-offset",v+"px");});
   const haptic=el("label"),check=el("input");check.type="checkbox";check.checked=!!input.haptic;check.addEventListener("change",()=>input.haptic=check.checked);haptic.append(check,el("span","","Haptic feedback (supported devices only)"));panel.append(haptic);
   const shake=el("label"),shakeCheck=el("input");shakeCheck.type="checkbox";shakeCheck.checked=input.cameraShake!==false;shakeCheck.addEventListener("change",()=>input.cameraShake=shakeCheck.checked);shake.append(shakeCheck,el("span","","Camera shake"));panel.append(shake);
-  const reset=btn("RESET CONTROLS",()=>{input.cameraScale=1;input.cameraShake=true;input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
+  const reset=btn("RESET CONTROLS",()=>{Object.assign(input.touchSettings,TOUCH_DEFAULTS);input.mobileReset();input.cameraScale=1;input.cameraShake=true;input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
  }});
  const offWeapon=events.on("weapon:changed",({index,weapon})=>{const next=weapon?.energy?{index,id:weapon.id}:{index};if(next.id!==current.id||next.index!==current.index){previous=current;current=next;}});
  const offVehicle=events.on("vehicle:toggle",({inVehicle,vehicle})=>{notify(inVehicle?vehicle.name:"ON FOOT");});
@@ -62,7 +75,7 @@ export function premiumHud({state,events,hud,input}){
   if(p.hp<priorHp||p.armor<priorArmor){const status=$("hud-top-right");status.classList.remove("vg-hit");void status.offsetWidth;status.classList.add("vg-hit");}priorHp=p.hp;priorArmor=p.armor;
   set(heat,p.wanted>0?(p.wantedDecayTimer<=0?"LOSING HEAT":"VCPD PURSUIT"):"NO ACTIVE PURSUIT");$("wanted-stars").classList.toggle("vg-decay",p.wanted>0&&p.wantedDecayTimer<=0);
   const car=getActiveVehicle(state);vehicle.hidden=!car;if(!car)input.handbrake=false;shell.classList.toggle("vg-driving",!!car);
-  const carBtn=$("btn-mobile-car");set(carBtn,car?"EXIT":"CAR");carBtn.setAttribute("aria-label",car?"Exit vehicle":"Enter nearby vehicle");
+  
   if(car){set(carName,car.name);set(speed,Math.round(Math.abs(car.speed))+" u/s");conditionFill.style.width=Math.max(0,Math.min(100,car.hp/car.maxHp*100))+"%";brake.classList.toggle("active",input.handbrake||input.keys.has("shift"));}
   const nearby=!car&&state.vehicles.some(v=>!v.wrecked&&Math.hypot(v.x-p.x,v.y-p.y)<58);
   action.hidden=!nearby||input.isTouch;set(action,"ENTER VEHICLE · E");
