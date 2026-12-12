@@ -5,6 +5,11 @@ import {contextAction} from "../core/touchMath.js";
 const $=id=>document.getElementById(id);
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
 const button=(label,fn)=>{const b=el("button","vg-btn",label);b.type="button";b.addEventListener("click",fn);return b;};
+function weaponThumbnail(w){
+ const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 64 26");s.setAttribute("aria-hidden","true");
+ const p=document.createElementNS(s.namespaceURI,"path");
+ p.setAttribute("d",w.energy?"M5 8H18L24 3H49L58 9V17H39L34 24H25L26 16H5Z":w.role==="SIDEARM"||w.stealth?"M7 5H47V8H58V14H29L24 24H13L15 14H7Z":w.explosive?"M4 11L15 5H53L62 11L53 17H35L31 24H24L25 17H4Z":"M3 10H14V6H43V9H61V13H42L37 24H27L30 15H15L7 20H3Z");p.setAttribute("fill",w.color||"#a9efff");s.append(p);return s;
+}
 export function hud3d({state,input,hud,events}){
  if(typeof document==="undefined"||!input||!hud)return {};
  const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-2.0.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
@@ -16,17 +21,17 @@ export function hud3d({state,input,hud,events}){
  shell.append(compass,build,reticle);
  const controls={move:$("stick-move"),aim:$("stick-aim"),fire:root.querySelector(".vg-touch-fire"),action:$("btn-mobile-car"),precision:aim};
  const status=el("span","vg3-ammo-detail"),weaponIcon=el("span","vg3-weapon-icon");$("active-weapon-pill").prepend(weaponIcon);$("active-weapon-pill").append(status);
- const hint=el("div","vg3-context-detail");shell.append(hint);
+ const hint=button("",()=>input.performContext?.());hint.className="vg3-context-detail";shell.append(hint);
  const modal=()=>[...document.querySelectorAll(".modal-backdrop")].some(x=>!x.classList.contains("hidden"));
  const mode=()=>innerWidth>innerHeight?"landscape":"portrait";
  function persist(){cfg.joystickSize=input.touchSettings.joystickSize;try{saveHud(localStorage,cfg);}catch{}}
- input.saveHudLayout=persist;
+ input.saveHudLayout=()=>{persist();apply();};
  function apply(){
   shell.style.setProperty("--vg3-opacity",cfg.opacity);shell.style.setProperty("--vg3-scale",cfg.scale);shell.classList.toggle("vg3-left",cfg.leftHand);input.leftHand=cfg.leftHand;
   input.touchSettings.joystickSize=cfg.joystickSize;
   for(const id of CONTROL_IDS){const b=controls[id];if(!b)continue;const p=cfg.positions[mode()][id];
    if(!p){b.classList.remove("vg3-custom");b.style.removeProperty("--vg3-x");b.style.removeProperty("--vg3-y");continue;}
-   const w=innerWidth,h=innerHeight,r=b.getBoundingClientRect(),safe=16;
+   const w=innerWidth,h=innerHeight,r=b.getBoundingClientRect(),safe=20;
    const q=pointInLayout(p.x*w,p.y*h,w,h,(r.width||60)/2+safe,(r.height||60)/2+safe);
    b.classList.add("vg3-custom");b.style.setProperty("--vg3-x",q.x+"px");b.style.setProperty("--vg3-y",q.y+"px");
   }
@@ -58,9 +63,9 @@ export function hud3d({state,input,hud,events}){
   reticle.style.setProperty("--gap",reticleGap({moving:Math.hypot(input.moveX,input.moveY),firing,precision:precise})+"px");
   const pos=input.reticlePoint;reticle.style.left=pos&&Number.isFinite(pos.x)?pos.x+"px":"50%";reticle.style.top=pos&&Number.isFinite(pos.y)?pos.y+"px":"50%";
   if(pos?.visible===false)reticle.hidden=true;
-  weaponIcon.textContent=w.energy?"◈":w.role==="SIDEARM"?"▰":"▰━";status.textContent=(w.spinUpTime&&p.spinUp>0&&p.spinUp<w.spinUpTime)?"CHARGE "+Math.round(p.spinUp/w.spinUpTime*100)+"%":n===0?"EMPTY · RESUPPLY":n===Infinity?"UNLIMITED":"TOTAL AMMO";
+  if(weaponIcon.dataset.weapon!==w.id){weaponIcon.dataset.weapon=w.id;weaponIcon.replaceChildren(weaponThumbnail(w));}status.textContent=(w.spinUpTime&&p.spinUp>0&&p.spinUp<w.spinUpTime)?"CHARGE "+Math.round(p.spinUp/w.spinUpTime*100)+"%":n===0?"EMPTY · RESUPPLY":n===Infinity?"UNLIMITED":"TOTAL AMMO";
   hint.hidden=blocked||a.kind==="none";hint.textContent=a.kind==="vehicle"?(driving?"EXIT VEHICLE":"ENTER NEARBY VEHICLE"):a.kind==="pickup"?"COLLECT NEARBY ITEM":a.kind==="safehouse"?"SAFE HOUSE · HEAL / SAVE":"AMMU-NATION · RESUPPLY";
-  controls.action.hidden=a.kind==="none";controls.action.setAttribute("aria-label",hint.textContent||"Context action");
+  controls.action.hidden=a.kind==="none";controls.action.setAttribute("aria-label",hint.textContent||"Context action");hint.classList.toggle("vg3-desktop-action",!input.isTouch);
   if(input.touchSettings.joystickSize!==cfg.joystickSize){cfg.joystickSize=input.touchSettings.joystickSize;persist();}
  }
  return {update,dispose(){off();window.removeEventListener("resize",resize);for(const x of [sheet,aim,compass,build,reticle,status,weaponIcon,hint,edit])x.remove();}};

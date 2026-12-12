@@ -12,3 +12,5 @@ Run npm test, confirm actual pinned library load, inspect browser console, test 
 
 ## HUD V2 and cache isolation
 HTML import map pins all runtime modules to build 3d-2.0.0; CSS and entry module use the same version. Visible 3D V2.0.0 marker. Fresh entry URL with query recommended after deployment. 3D-only startup remains. Compact HUD, compass, projected planar aim reticle, shoulder aim toggle, always-available manual fire, context visibility, existing wheel/quick-switch and true ammo totals, draggable per-orientation persistent layout plus mirrored controls. No invented magazine/reload counts, target hits or unavailable traversal/shop/dialogue interactions. Aim remains planar; shoulder view is presentation only. Actual mobile layout and GPU render require browser validation. Future releases must bump import map and CSS version and include new runtime modules.
+
+HUD V2 also opens the wheel by tapping the weapon pill, retains swipe/quick switch, includes enabled experimental weapons in list view, and supports desktop context actions through the same interaction callback. Browser reticle projection failure hides the indicator rather than crashing the game.

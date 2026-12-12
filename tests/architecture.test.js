@@ -22,3 +22,12 @@ test("feature lane ownership files and entry point exist",()=>{
   for(const l of ["map","player","weapons","vehicles","npcs","police","effects","physics","missions","economy","environment","audio","persistence","ui"]) assert.ok(existsSync(resolve(root,"js",l,"features.js")));
   assert.match(readFileSync(resolve(root,"index.html"),"utf8"),/type="module" src="\.\/js\/main\.js(?:\?v=[^"]+)?"/);
 });
+
+test("release import map versions all runtime modules without duplicate singleton URLs",()=>{
+ const html=readFileSync(resolve(root,"index.html"),"utf8"),match=html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
+ assert.ok(match,"release import map");const {imports}=JSON.parse(match[1]);
+ const version=html.match(/src="\.\/js\/main\.js\?v=([^"]+)"/)[1];
+ for(const p of files(resolve(root,"js")).filter(p=>p.endsWith(".js")&&!p.endsWith(".test.js"))){
+  const key="./"+relative(root,p).replaceAll("\\","/");assert.equal(imports[key],key+"?v="+version,key);
+ }
+});

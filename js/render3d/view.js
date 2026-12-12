@@ -56,7 +56,7 @@ export function create3DView({state,input,hud,canvas,events}){
    if(!input.mobileDriving&&(keys||input.stickMove.id!==null)){
     const m=movementIntent(basis,input.moveX,input.moveY,yaw);basis=m.basis;input.moveX=m.x;input.moveY=m.y;
    }else basis=null;
-   if(!driving&&input.precisionAim&&input.stickAim?.id==null&&input.isTouch){input.aimX=Math.cos(yaw);input.aimY=Math.sin(yaw);}
+   if(!driving&&input.precisionAim&&(input.stickAim?.id==null||Math.hypot(input.stickAim.dx,input.stickAim.dy)<.14)&&input.isTouch){input.aimX=Math.cos(yaw);input.aimY=Math.sin(yaw);}
    if(!input.isTouch&&!driving&&(input.mouseDown||input.keys.has(" "))){
     const p=state.player,point=scene.pick(input.mouseX,input.mouseY,canvas.getBoundingClientRect()),dx=point?point.x-p.x:Math.cos(yaw),dy=point?point.y-p.y:Math.sin(yaw),len=Math.hypot(dx,dy);
     if(len>.01){input.aimX=dx/len;input.aimY=dy/len;}
@@ -73,7 +73,7 @@ export function create3DView({state,input,hud,canvas,events}){
     if(!state.paused&&!state.gameOver&&!modal())targetYaw=followTarget({auto,manual,aiming,vehicleAngle:v?v.angle:null,dx,dy,target:targetYaw});
     yaw=followAngle(yaw,targetYaw,dt,v?5:8);input.cameraYaw=yaw;
     scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v});
-    input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());return true;
+    try{input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());}catch(e){input.reticlePoint={visible:false};}return true;
    }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume.");return false;}
   }
  };

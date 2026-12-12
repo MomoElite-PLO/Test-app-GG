@@ -67,6 +67,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
  horn.addEventListener("click",()=>{if(wasDriving)audio.playTone(290,260,.24,"triangle",.1);});
  tapMode.addEventListener("click",()=>{settings.tapMove=!settings.tapMove;cancelPath();reset();});
  function interact(){if(!state||modalOpen()||state.gameOver)return;const a=contextAction(state);if(a.kind==="vehicle"){cancelPath();input.justPressedCar=true;}else if(a.target){routeTo(a.target,a.kind==="supply"?()=>callbacks.onSupply?.():null);}}
+ input.performContext=interact;
  action.addEventListener("click",interact);
  input.mobileReset=()=>{reset();cancelPath();};
  input.mobileSample=(next,dt)=>{
@@ -82,7 +83,6 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   const keyboard=input.keys.has("w")||input.keys.has("a")||input.keys.has("s")||input.keys.has("d")||[...input.keys].some(k=>k.startsWith("arrow"));
   input.mobileDriving=input.isTouch&&driving&&!keyboard;
   if(input.mobileDriving){input.steer=Math.abs(input.stickMove.dx)<.12?0:input.stickMove.dx;input.aimFiring=false;return;}
-  if(!input.isTouch)return;
   if(keyboard)cancelPath();
   if(input.stickMove.id!==null&&!driving){const v=movementVector(input.stickMove.dx,input.stickMove.dy,settings.autoSprint,settings.sprintThreshold,input.stickMove.raw);input.moveX=v.x;input.moveY=v.y;}
   else if(path.length&&!driving&&!keyboard){
@@ -90,6 +90,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
    if(!path.length){const fn=arrival;cancelPath();fn?.();}
    else{const q=path[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d>=lastDistance-.15)stalled+=dt;else stalled=0;lastDistance=d;if(stalled>1.2)cancelPath();else{const pace=Math.min(.85,d/Math.max(1,p.speed*dt));input.moveX=dx/d*pace;input.moveY=dy/d*pace;}}
   }
+  if(!input.isTouch)return;
   const s=input.stickAim,active=s.id!==null&&Math.hypot(s.dx,s.dy)>.14;
   let vector=active?{x:s.dx,y:s.dy}:input.manualFiring?(lastAim||{x:Math.cos(state.player.angle),y:Math.sin(state.player.angle)}):{x:0,y:0};
   if(input.projectAim&&(active||(input.manualFiring&&lastAim)))vector=input.projectAim(vector.x,vector.y);
