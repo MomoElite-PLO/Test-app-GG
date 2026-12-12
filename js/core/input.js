@@ -9,6 +9,8 @@ export function createInput(canvas, callbacks) {
     mouseY: window.innerHeight / 2,
     mouseDown: false,
     isTouch: false,
+    touchSensitivity: 1,
+    haptic: false,
     moveX: 0,
     moveY: 0,
     aimX: 0,
@@ -93,8 +95,10 @@ export function createInput(canvas, callbacks) {
       const t = e.changedTouches[0];
       const rect = zoneEl.getBoundingClientRect();
       stickState.id = t.identifier;
-      stickState.ox = rect.left + rect.width / 2;
-      stickState.oy = rect.top + rect.height / 2;
+      stickState.ox = t.clientX;
+      stickState.oy = t.clientY;
+      knobEl.parentElement.style.transform = 'translate('+(t.clientX-rect.left-rect.width/2)+'px,'+(t.clientY-rect.top-rect.height/2)+'px)';
+      if (input.haptic && navigator.vibrate) navigator.vibrate(12);
       updateStick(t.clientX, t.clientY);
     }, { passive: false });
 
@@ -114,6 +118,7 @@ export function createInput(canvas, callbacks) {
           stickState.dx = 0;
           stickState.dy = 0;
           knobEl.style.transform = "translate(0px, 0px)";
+          knobEl.parentElement.style.transform = "";
           if (isAim) input.aimFiring = false;
         }
       }
@@ -130,8 +135,10 @@ export function createInput(canvas, callbacks) {
         dx = (dx / dist) * maxRadius;
         dy = (dy / dist) * maxRadius;
       }
-      stickState.dx = dx / maxRadius;
-      stickState.dy = dy / maxRadius;
+      const sx = dx / maxRadius * input.touchSensitivity, sy = dy / maxRadius * input.touchSensitivity;
+      const norm = Math.max(1, Math.hypot(sx, sy));
+      stickState.dx = sx / norm;
+      stickState.dy = sy / norm;
       knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
       if (isAim) {
         input.aimFiring = dist > 14;
