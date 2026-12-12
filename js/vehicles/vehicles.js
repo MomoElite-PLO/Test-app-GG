@@ -85,7 +85,9 @@ export function updateVehicles(state, input, dt) {
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;
-      if (hasInput) {
+      if (input.handbrake || input.keys?.has("shift")) {
+        v.speed *= Math.max(0, 1 - dt * 8);
+      } else if (hasInput) {
         const targetAngle = Math.atan2(input.moveY, input.moveX);
         let diff = targetAngle - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;

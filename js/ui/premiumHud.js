@@ -1,3 +1,4 @@
+import { audio } from "../audio/audio.js";
 import { getActiveWeapon, selectWeapon, selectExperimentalWeapon } from "../weapons/selection.js";
 import { ammoRemaining, weaponSession } from "../weapons/sandboxSettings.js";
 import { EXPERIMENTAL_WEAPONS } from "../weapons/experimentalCatalog.js";
@@ -36,17 +37,19 @@ export function premiumHud({state,events,hud,input}){
  }
  buildWheel();
  const vehicle=el("section","vg-vehicle");vehicle.hidden=true;const carName=el("strong"),speed=el("div","vg-speed"),condition=el("div","vg-condition"),conditionFill=el("i");condition.append(conditionFill);
- const exit=btn("EXIT VEHICLE",()=>{input.justPressedCar=true;});vehicle.append(carName,speed,el("small","","VEHICLE CONDITION"),condition,exit);shell.append(vehicle);
+ const exit=btn("EXIT",()=>{input.justPressedCar=true;});const carActions=el("div","vg-car-actions");const horn=btn("HORN",()=>audio.playTone(290,260,.24,"triangle",.1));const brake=btn("BRAKE",()=>{});brake.setAttribute("aria-label","Hold handbrake");brake.addEventListener("pointerdown",e=>{e.preventDefault();brake.setPointerCapture(e.pointerId);input.handbrake=true;});for(const t of ["pointerup","pointercancel","lostpointercapture"])brake.addEventListener(t,()=>input.handbrake=false);carActions.append(horn,brake,exit);vehicle.append(carName,speed,el("small","","VEHICLE CONDITION"),condition,carActions);shell.append(vehicle);
  const action=btn("ENTER VEHICLE",()=>{input.justPressedCar=true;});action.classList.add("vg-context");action.hidden=true;shell.append(action);
  const objective=el("section","vg-objective");const disclosure=btn("CITY OBJECTIVES ▾",()=>{body.hidden=!body.hidden;disclosure.textContent=body.hidden?"CITY OBJECTIVES ▸":"CITY OBJECTIVES ▾";});const body=el("div","vg-objective-body");body.hidden=true;body.append(el("strong","","FREE ROAM"),el("p","","Explore Vice City. Visit the safe house to heal or Ammu-Nation to resupply."),btn("OPEN CITY MAP",()=>{$("fullmap-modal").classList.remove("hidden");}));objective.append(disclosure,body);shell.append(objective);
  const settings=hud.registerHudAction({id:"ui-controls",label:"HUD",onClick(){
   const panel=el("div","vg-settings");
   function range(label,min,max,step,value,onchange){const row=el("label"),caption=el("span","",label),r=el("input");r.type="range";r.min=min;r.max=max;r.step=step;r.value=value;r.addEventListener("input",()=>onchange(+r.value));row.append(caption,r);panel.append(row);}
+  range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
   range("Touch sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});
   range("Control vertical offset",0,70,5,Number(shell.dataset.offset||0),v=>{shell.dataset.offset=v;shell.style.setProperty("--vg-stick-offset",v+"px");});
   const haptic=el("label"),check=el("input");check.type="checkbox";check.checked=!!input.haptic;check.addEventListener("change",()=>input.haptic=check.checked);haptic.append(check,el("span","","Haptic feedback (supported devices only)"));panel.append(haptic);
-  const reset=btn("RESET CONTROLS",()=>{input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
+  const shake=el("label"),shakeCheck=el("input");shakeCheck.type="checkbox";shakeCheck.checked=input.cameraShake!==false;shakeCheck.addEventListener("change",()=>input.cameraShake=shakeCheck.checked);shake.append(shakeCheck,el("span","","Camera shake"));panel.append(shake);
+  const reset=btn("RESET CONTROLS",()=>{input.cameraScale=1;input.cameraShake=true;input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
  }});
  const offWeapon=events.on("weapon:changed",({index,weapon})=>{const next=weapon?.energy?{index,id:weapon.id}:{index};if(next.id!==current.id||next.index!==current.index){previous=current;current=next;}});
  const offVehicle=events.on("vehicle:toggle",({inVehicle,vehicle})=>{notify(inVehicle?vehicle.name:"ON FOOT");});
@@ -58,13 +61,12 @@ export function premiumHud({state,events,hud,input}){
   const district=getDistrictAt(p.x,p.y).name;if(district!==priorDistrict){priorDistrict=district;notify(district);}
   if(p.hp<priorHp||p.armor<priorArmor){const status=$("hud-top-right");status.classList.remove("vg-hit");void status.offsetWidth;status.classList.add("vg-hit");}priorHp=p.hp;priorArmor=p.armor;
   set(heat,p.wanted>0?(p.wantedDecayTimer<=0?"LOSING HEAT":"VCPD PURSUIT"):"NO ACTIVE PURSUIT");$("wanted-stars").classList.toggle("vg-decay",p.wanted>0&&p.wantedDecayTimer<=0);
-  const car=getActiveVehicle(state);vehicle.hidden=!car;shell.classList.toggle("vg-driving",!!car);
+  const car=getActiveVehicle(state);vehicle.hidden=!car;if(!car)input.handbrake=false;shell.classList.toggle("vg-driving",!!car);
   const carBtn=$("btn-mobile-car");set(carBtn,car?"EXIT":"CAR");carBtn.setAttribute("aria-label",car?"Exit vehicle":"Enter nearby vehicle");
-  if(car){set(carName,car.name);set(speed,Math.round(Math.abs(car.speed))+" u/s");conditionFill.style.width=Math.max(0,Math.min(100,car.hp/car.maxHp*100))+"%";}
+  if(car){set(carName,car.name);set(speed,Math.round(Math.abs(car.speed))+" u/s");conditionFill.style.width=Math.max(0,Math.min(100,car.hp/car.maxHp*100))+"%";brake.classList.toggle("active",input.handbrake||input.keys.has("shift"));}
   const nearby=!car&&state.vehicles.some(v=>!v.wrecked&&Math.hypot(v.x-p.x,v.y-p.y)<58);
   action.hidden=!nearby||input.isTouch;set(action,"ENTER VEHICLE · E");
-  const safe=state.world.pads.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r);
-  if(safe&&!car){const prompt=$("interact-prompt");set(prompt,safe.id==="safehouse"?"SAFE HOUSE · HEAL / SAVE":"AMMU-NATION · RESUPPLY");prompt.classList.remove("hidden");}
+  
  }
  update();
  return {update,dispose(){clearTimeout(timeout);offWeapon();offVehicle();sheet.remove();settings.remove();for(const x of [toast,heat,ammo,quick,wheel,fallback,vehicle,action,objective])x.remove();shell.classList.remove("vg-premium");}};
