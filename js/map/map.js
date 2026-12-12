@@ -214,7 +214,7 @@ export function generateWorld(state) {
 export function renderWorld(ctx, state, view) {
   const { minX, maxX, minY, maxY } = view;
   const climate=sampleClimate(state,ctx.canvas||{});
-  const vegetationTime=state.time*(.65+.8*climate.wind);
+  const vegetationTime=climate.vegetationTime;
 
   // Base asphalt road backdrop
   ctx.fillStyle = "#161623";

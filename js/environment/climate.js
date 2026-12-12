@@ -14,14 +14,14 @@ const keys={time:["auto","sunrise","day","sunset","night"],weather:["auto","clea
 const fixed={sunrise:6.5,day:12,sunset:18.5,night:0};
 export function getSettings(state){return {...(sessions.get(state)?.settings||DEFAULTS)};}
 export function configureEnvironment(state,changes={}){
- const s=sessions.get(state)||{elapsed:0,settings:{...DEFAULTS}};
+ const s=sessions.get(state)||{elapsed:0,windClock:0,settings:{...DEFAULTS}};
  for(const k of Object.keys(keys))if(keys[k].includes(changes[k]))s.settings[k]=changes[k];
  if(typeof changes.reduceFlash==="boolean")s.settings.reduceFlash=changes.reduceFlash;
  sessions.set(state,s);return {...s.settings};
 }
 export function advanceEnvironment(state,dt){
- const s=sessions.get(state)||{elapsed:0,settings:{...DEFAULTS}};
- if(Number.isFinite(dt)&&dt>0)s.elapsed+=Math.min(dt,.05);
+ const s=sessions.get(state)||{elapsed:0,windClock:0,settings:{...DEFAULTS}};
+ if(Number.isFinite(dt)&&dt>0){const step=Math.min(dt,.05);s.windClock+=step*(.65+.8*sampleClimate(state).wind);s.elapsed+=step;}
  sessions.set(state,s);
 }
 export function disposeEnvironment(state){sessions.delete(state);}
@@ -45,5 +45,5 @@ export function sampleClimate(state,viewport={}){
  const quality=settings.quality==="auto"?(Math.min(viewport.width||1280,viewport.height||720)<600?"medium":pixels>2500000?"medium":"high"):settings.quality;
  const angle=(hour-12)*Math.PI/12,shadowLen=8+27*twilight+6*night;
  const lightning=weather==="storm"&&!settings.reduceFlash?Math.max(0,1-Math.abs(elapsed%19-16)/.22)*.12:0;
- return {elapsed,hour,phaseName,weather,day,night,twilight,rain,fog,cloud,wind,windX:.7+.25*Math.sin(elapsed*.025),windY:.23+.18*Math.cos(elapsed*.031),shadowX:Math.sin(angle)*shadowLen,shadowY:(.45+.55*Math.cos(angle))*shadowLen,lightning,quality,budget:QUALITY[quality],reduceFlash:settings.reduceFlash};
+ return {elapsed,vegetationTime:s?.windClock??(Number.isFinite(state.time)?state.time*.85:0),hour,phaseName,weather,day,night,twilight,rain,fog,cloud,wind,windX:.7+.25*Math.sin(elapsed*.025),windY:.23+.18*Math.cos(elapsed*.031),shadowX:Math.sin(angle)*shadowLen,shadowY:(.45+.55*Math.cos(angle))*shadowLen,lightning,quality,budget:QUALITY[quality],reduceFlash:settings.reduceFlash};
 }
