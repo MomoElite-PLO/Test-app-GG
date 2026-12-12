@@ -1,10 +1,10 @@
 // HUD controller, weapon bar/drawer, and extensible plugin button/modal registry.
 // Parallel Branch Tip: Call hud.registerHudAction() to add a new menu button without editing index.html!
 
-import { audio } from "../core/audio.js";
+import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { selectWeapon, getActiveWeapon } from "../weapons/weapons.js";
-import { respawnPlayer } from "../player/player.js";
+import { selectWeapon, getActiveWeapon } from "../weapons/selection.js";
+import { respawnPlayer } from "../player/health.js";
 
 export function createHud(state, minimap) {
   const wantedEl = document.getElementById("wanted-stars");

@@ -1,6 +1,6 @@
 // Unified desktop (WASD + Mouse) and mobile (Twin-Stick Touch) input handler
 
-import { audio } from "./audio.js";
+import { audio } from "../audio/audio.js";
 
 export function createInput(canvas, callbacks) {
   const input = {

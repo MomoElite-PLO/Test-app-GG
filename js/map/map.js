@@ -10,6 +10,10 @@ import {
   DISTRICTS,
 } from "../core/config.js";
 
+import { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
+export { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
+export { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
+
 function mulberry32(seed) {
   let a = seed;
   return function () {
@@ -19,27 +23,6 @@ function mulberry32(seed) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-export function getDistrictForCell(col, row) {
-  if (col >= 8) return DISTRICTS.OCEAN_BEACH;
-  if (col >= 3 && col <= 6 && row >= 3 && row <= 6) return DISTRICTS.DOWNTOWN;
-  if (col <= 2 && row <= 5) return DISTRICTS.LITTLE_HAVANA;
-  if (col <= 3 && row >= 6) return DISTRICTS.DOCKS;
-  return DISTRICTS.SUBURBS;
-}
-
-export function getDistrictAt(x, y) {
-  const col = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(x / CELL_SIZE)));
-  const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(y / CELL_SIZE)));
-  return getDistrictForCell(col, row);
-}
-
-export function getGridLabelAt(x, y) {
-  const col = Math.max(0, Math.min(GRID_COLS - 1, Math.floor(x / CELL_SIZE)));
-  const row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor(y / CELL_SIZE)));
-  const letter = String.fromCharCode(65 + col);
-  return `${letter}${row + 1}`;
 }
 
 export function generateWorld(state) {
@@ -213,42 +196,6 @@ export function generateWorld(state) {
   state.world.palms = palms;
   state.world.pads = pads;
   state.world.barrels = barrels;
-}
-
-export function pointInAnyBuilding(x, y, buildings, padding = 0) {
-  for (let i = 0; i < buildings.length; i++) {
-    const b = buildings[i];
-    if (
-      x >= b.x - padding &&
-      x <= b.x + b.w + padding &&
-      y >= b.y - padding &&
-      y <= b.y + b.h + padding
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function resolveCircleBuildings(entity, buildings) {
-  for (let i = 0; i < buildings.length; i++) {
-    const b = buildings[i];
-    const cx = Math.max(b.x, Math.min(entity.x, b.x + b.w));
-    const cy = Math.max(b.y, Math.min(entity.y, b.y + b.h));
-    const dx = entity.x - cx;
-    const dy = entity.y - cy;
-    const distSq = dx * dx + dy * dy;
-    const r = entity.radius;
-    if (distSq < r * r) {
-      const dist = Math.sqrt(distSq) || 0.001;
-      const overlap = r - dist;
-      entity.x += (dx / dist) * overlap;
-      entity.y += (dy / dist) * overlap;
-    }
-  }
-  // Keep inside city + shoreline bounds
-  entity.x = Math.max(entity.radius + 8, Math.min(WORLD_SIZE - 180, entity.x));
-  entity.y = Math.max(entity.radius + 8, Math.min(WORLD_SIZE - entity.radius - 8, entity.y));
 }
 
 export function renderWorld(ctx, state, view) {

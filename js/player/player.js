@@ -1,13 +1,15 @@
 // Player controller, appearance API (for future Character Customizer branch), pads, and rendering
 
-import { CELL_SIZE } from "../core/config.js";
-import { audio } from "../core/audio.js";
+import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { saveProfile } from "../core/state.js";
-import { resolveCircleBuildings } from "../map/map.js";
-import { getActiveWeapon } from "../weapons/weapons.js";
-import { spawnFloatingText, spawnParticles } from "../entities/effects.js";
-import { tryToggleVehicle, getActiveVehicle } from "../entities/vehicles.js";
+import { saveProfile } from "../persistence/profile.js";
+import { resolveCircleBuildings } from "../physics/collision.js";
+import { getActiveWeapon } from "../weapons/selection.js";
+import { spawnFloatingText } from "../effects/effects.js";
+import { tryToggleVehicle, getActiveVehicle } from "../vehicles/vehicles.js";
+import { collectPickups } from "../economy/pickups.js";
+import { clearWanted } from "../police/wanted.js";
+export { damagePlayer, respawnPlayer } from "./health.js";
 
 /**
  * Clean public API for a parallel Character Customizer branch!
@@ -17,44 +19,6 @@ export function setPlayerAppearance(state, partial) {
   state.player.appearance = { ...state.player.appearance, ...partial };
   saveProfile(state);
   events.emit("player:appearanceChanged", state.player.appearance);
-}
-
-export function damagePlayer(state, amount) {
-  if (state.gameOver) return;
-  const p = state.player;
-  let remaining = amount;
-  if (p.armor > 0) {
-    const absorbed = Math.min(p.armor, remaining * 0.7);
-    p.armor -= absorbed;
-    remaining -= absorbed;
-  }
-  p.hp = Math.max(0, p.hp - remaining);
-  state.damageFlash = 0.25;
-  state.camera.shake = Math.min(18, state.camera.shake + 6);
-
-  if (p.hp <= 0) {
-    state.gameOver = true;
-    p.inVehicleId = null;
-    const penalty = Math.min(p.cash, 100);
-    p.cash -= penalty;
-    saveProfile(state);
-    events.emit("player:wasted", { penalty });
-  }
-}
-
-export function respawnPlayer(state) {
-  const p = state.player;
-  const safePad = state.world.pads.find((pad) => pad.id === "safehouse");
-  p.x = safePad ? safePad.x : 4.5 * CELL_SIZE;
-  p.y = safePad ? safePad.y : 4.5 * CELL_SIZE;
-  p.hp = p.maxHp;
-  p.armor = 50;
-  p.wanted = 0;
-  p.wantedHeat = 0;
-  p.inVehicleId = null;
-  state.gameOver = false;
-  state.bullets.length = 0;
-  events.emit("hud:toast", "RESPAWNED AT DOWNTOWN SAFE HOUSE");
 }
 
 export function updatePlayer(state, input, dt, canvas) {
@@ -109,8 +73,7 @@ export function updatePlayer(state, input, dt, canvas) {
       if (pad.id === "safehouse") {
         if (p.hp < p.maxHp || p.wanted > 0) {
           p.hp = p.maxHp;
-          p.wanted = 0;
-          p.wantedHeat = 0;
+          clearWanted(state);
           saveProfile(state);
           spawnFloatingText(state, p.x, p.y - 26, "HEAT CLEARED & HEALED!", "#4dff9b");
           events.emit("hud:toast", "SAFE HOUSE: WANTED CLEARED & PROGRESS SAVED");
@@ -127,33 +90,7 @@ export function updatePlayer(state, input, dt, canvas) {
     }
   }
 
-  // Collect pickups (cash, medkits, armor)
-  for (let i = state.pickups.length - 1; i >= 0; i--) {
-    const pk = state.pickups[i];
-    pk.life -= dt;
-    if (pk.life <= 0) {
-      state.pickups.splice(i, 1);
-      continue;
-    }
-    if (Math.hypot(p.x - pk.x, p.y - pk.y) < p.radius + 18) {
-      if (pk.type === "cash") {
-        p.cash += pk.amount;
-        audio.playCash();
-        spawnFloatingText(state, pk.x, pk.y, `+$${pk.amount}`, "#5dff9e");
-        saveProfile(state);
-      } else if (pk.type === "hp") {
-        p.hp = Math.min(p.maxHp, p.hp + 25);
-        audio.playCash();
-        spawnFloatingText(state, pk.x, pk.y, "+25 HP", "#ff6b8b");
-      } else if (pk.type === "armor") {
-        p.armor = Math.min(p.maxArmor, p.armor + 25);
-        audio.playCash();
-        spawnFloatingText(state, pk.x, pk.y, "+25 ARMOR", "#62f5ff");
-      }
-      spawnParticles(state, pk.x, pk.y, 6, "#ffffff", 80, 0.25);
-      state.pickups.splice(i, 1);
-    }
-  }
+  collectPickups(state, dt);
 }
 
 export function renderPlayer(ctx, state) {
