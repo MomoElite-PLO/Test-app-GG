@@ -2,7 +2,7 @@ import {audio} from "../audio/audio.js";
 import {WORLD_SIZE,CELL_SIZE} from "./config.js";
 import {makeRouter} from "../ui/routing.js";
 import {clamp,stickVector,movementVector,segmentClear,assistedAim,contextAction} from "./touchMath.js";
-export const TOUCH_DEFAULTS=Object.freeze({joystickSize:130,followThumb:true,autoFire:true,fireThreshold:.34,aimAssist:.25,tapMove:false,autoSprint:true,sprintThreshold:.9,fireInset:16,fireBottom:190});
+export const TOUCH_DEFAULTS=Object.freeze({joystickSize:130,followThumb:true,autoFire:true,fireThreshold:.34,aimAssist:.25,tapMove:false,autoSprint:true,sprintThreshold:.9,fireInset:92,fireBottom:205});
 export function installMobileInput(canvas,input,callbacks,modalOpen){
  const root=document.getElementById("mobile-controls"),shell=document.getElementById("game-shell");
  const move=document.getElementById("stick-move"),aim=document.getElementById("stick-aim"),action=document.getElementById("btn-mobile-car");
@@ -15,10 +15,10 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
  for(const s of Object.values(sticks)){s.base=s.zone.querySelector(".stick-base");s.knob=s.zone.querySelector(".stick-knob");}
  const enable=()=>{input.isTouch=true;root.classList.remove("hidden");};
  const releaseStick=s=>{s.data.id=null;s.data.dx=s.data.dy=s.data.raw=0;s.zone.classList.remove("vg-engaged");s.base.style.transform="";s.knob.style.transform="";};
- function reset(){for(const [id,o] of owners){if(o.target.hasPointerCapture?.(id))o.target.releasePointerCapture(id);}owners.clear();for(const s of Object.values(sticks))releaseStick(s);input.aimFiring=input.manualFiring=input.throttle=input.serviceBrake=input.handbrake=false;lastAim=null;}
+ function reset(){const held=[...owners];owners.clear();for(const [id,o] of held){if(o.target.hasPointerCapture?.(id))o.target.releasePointerCapture(id);}for(const s of Object.values(sticks))releaseStick(s);input.aimFiring=input.manualFiring=input.throttle=input.serviceBrake=input.handbrake=false;lastAim=null;}
  function cancelPath(){path=[];destination=null;arrival=null;stalled=0;lastDistance=Infinity;}
  function routeTo(point,onArrival=null){
-  if(!state||state.player.inVehicleId!==null)return false;
+  if(!state||state.player.inVehicleId!==null||state.paused||state.gameOver)return false;
   const p=state.player,goal={x:clamp(point.x,24,WORLD_SIZE-180),y:clamp(point.y,24,WORLD_SIZE-24)},buildings=state.world.buildings;
   cancelPath();
   if(segmentClear(p,goal,buildings,p.radius+1)){path=[goal];}
@@ -26,7 +26,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
    if(worldRef!==buildings){router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,26);worldRef=buildings;}
    const route=router.route(p,goal);if(!route.length)return false;
    const first=route.findIndex(q=>segmentClear(p,q,buildings,p.radius+1));if(first<0)return false;
-   path=route.slice(first);if(segmentClear(path.at(-1),goal,buildings,p.radius+1))path.push(goal);
+   path=route.slice(first);if(path.some((q,i)=>i>0&&!segmentClear(path[i-1],q,buildings,p.radius+1))){cancelPath();return false;}if(segmentClear(path.at(-1),goal,buildings,p.radius+1))path.push(goal);
   }
   destination=path.at(-1);arrival=onArrival;return true;
  }
@@ -39,7 +39,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   if(kind==="aim"&&Math.hypot(v.x,v.y)>.14)lastAim={x:v.x,y:v.y};
  }
  function claim(e,kind){
-  if(e.pointerType==="mouse"||modalOpen()||owners.has(e.pointerId))return;
+  if(e.pointerType==="mouse"||modalOpen()||owners.has(e.pointerId)||[...owners.values()].some(o=>o.kind===kind))return;
   if(kind==="aim"&&wasDriving)return;
   if((kind==="move"||kind==="aim")&&sticks[kind].data.id!==null)return;
   e.preventDefault();enable();audio.ensureContext();
@@ -56,7 +56,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   const end=e=>{const o=owners.get(e.pointerId);if(!o||o.target!==target)return;owners.delete(e.pointerId);
    if(o.kind==="move"||o.kind==="aim")releaseStick(sticks[o.kind]);
    if(o.kind==="fire")input.manualFiring=false;if(o.kind==="gas")input.throttle=false;if(o.kind==="brake")input.serviceBrake=false;if(o.kind==="hand")input.handbrake=false;
-   if(o.kind==="tap"&&e.type==="pointerup"&&!o.moved&&!modalOpen()&&state){const rect=canvas.getBoundingClientRect(),cam=state.camera;routeTo({x:cam.x+((e.clientX-rect.left)*canvas.width/rect.width-canvas.width/2)/cam.zoom,y:cam.y+((e.clientY-rect.top)*canvas.height/rect.height-canvas.height/2)/cam.zoom});}
+   if((o.kind==="tap"||(o.kind==="aim"&&settings.tapMove&&!input.manualFiring&&!wasDriving))&&e.type==="pointerup"&&!o.moved&&!modalOpen()&&state){const rect=canvas.getBoundingClientRect(),cam=state.camera;routeTo({x:cam.x+((e.clientX-rect.left)*canvas.width/rect.width-canvas.width/2)/cam.zoom,y:cam.y+((e.clientY-rect.top)*canvas.height/rect.height-canvas.height/2)/cam.zoom});}
   };
   for(const type of ["pointerup","pointercancel","lostpointercapture"])target.addEventListener(type,end);
  }
@@ -76,15 +76,15 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   fire.hidden=settings.autoFire||driving;for(const b of [gas,brake,hand,horn])b.hidden=!driving;tapMode.hidden=driving;
   const label=settings.tapMove?"JOYSTICK":"TAP MOVE";if(tapMode.textContent!==label)tapMode.textContent=label;
   const a=contextAction(state);action.disabled=a.kind==="none";if(action.textContent!==a.label)action.textContent=a.label;action.setAttribute("aria-label",a.label);
-  if(blocked){input.mobileDriving=false;return;}
+  if(blocked){input.mobileDriving=false;input.steer=0;return;}
   const keyboard=input.keys.has("w")||input.keys.has("a")||input.keys.has("s")||input.keys.has("d")||[...input.keys].some(k=>k.startsWith("arrow"));
   input.mobileDriving=input.isTouch&&driving&&!keyboard;
   if(input.mobileDriving){input.steer=Math.abs(input.stickMove.dx)<.12?0:input.stickMove.dx;input.aimFiring=false;return;}
   if(!input.isTouch)return;
   if(keyboard)cancelPath();
-  if(input.stickMove.id!==null&&!driving){const v=movementVector(input.stickMove.dx,input.stickMove.dy,settings.autoSprint,settings.sprintThreshold);input.moveX=v.x;input.moveY=v.y;}
+  if(input.stickMove.id!==null&&!driving){const v=movementVector(input.stickMove.dx,input.stickMove.dy,settings.autoSprint,settings.sprintThreshold,input.stickMove.raw);input.moveX=v.x;input.moveY=v.y;}
   else if(path.length&&!driving&&!keyboard){
-   const p=state.player;while(path.length&&Math.hypot(path[0].x-p.x,path[0].y-p.y)<8)path.shift();
+   const p=state.player;while(path.length&&Math.hypot(path[0].x-p.x,path[0].y-p.y)<8){path.shift();lastDistance=Infinity;stalled=0;}
    if(!path.length){const fn=arrival;cancelPath();fn?.();}
    else{const q=path[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d>=lastDistance-.15)stalled+=dt;else stalled=0;lastDistance=d;if(stalled>1.2)cancelPath();else{const pace=Math.min(.85,d/Math.max(1,p.speed*dt));input.moveX=dx/d*pace;input.moveY=dy/d*pace;}}
   }

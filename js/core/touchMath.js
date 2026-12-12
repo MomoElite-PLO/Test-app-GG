@@ -6,9 +6,9 @@ export function stickVector(origin,point,radius,sensitivity=1,follow=true){
  const raw=Math.min(1,d/radius),sx=dx/radius*sensitivity,sy=dy/radius*sensitivity,n=Math.max(1,Math.hypot(sx,sy));
  return {ox,oy,dx,dy,x:sx/n,y:sy/n,raw};
 }
-export function movementVector(x,y,sprint=true,threshold=.9){
+export function movementVector(x,y,sprint=true,threshold=.9,raw=Math.hypot(x,y)){
  const m=Math.hypot(x,y);if(m<.12)return {x:0,y:0,sprinting:false};
- const f=clamp((m-.12)/.88,0,1),fast=sprint&&m>=threshold,pace=fast?1.28:f;
+ const f=clamp((m-.12)/.88,0,1),fast=sprint&&raw>=threshold,pace=fast?1.28:f;
  return {x:x/m*pace,y:y/m*pace,sprinting:fast};
 }
 export function segmentClear(a,b,buildings,pad=0){
