@@ -5,3 +5,5 @@ test("orientation-specific layout persistence",()=>{const m=new Map(),storage={g
 test("control placement remains inside viewport",()=>{assert.deepEqual(pointInLayout(-20,500,300,400,40,35),{x:40,y:365});});
 test("compass follows world north east south west",()=>{assert.equal(compassHeading(-Math.PI/2).name,"N");assert.equal(compassHeading(0).name,"E");assert.equal(compassHeading(Math.PI/2).name,"S");assert.equal(compassHeading(Math.PI).name,"W");});
 test("reticle distinguishes aiming motion and firing",()=>{assert.ok(reticleGap({precision:true})<reticleGap({}));assert.ok(reticleGap({moving:1,firing:true})>reticleGap({}));});
+
+test("new touch preferences migrate old saved layouts",()=>{const x=normalizeHud({leftHand:true,positions:{portrait:{fire:{x:.7,y:.4}}},lookSensitivity:9,cameraMode:"bogus"});assert.equal(x.swipeLook,true);assert.equal(x.cameraMode,"smart");assert.equal(x.lookSensitivity,2.5);assert.equal(x.leftHand,true);assert.deepEqual(x.positions.portrait.fire,{x:.7,y:.4});assert.equal(normalizeHud({swipeLook:false,cameraMode:"free",invertLook:true}).swipeLook,false);});

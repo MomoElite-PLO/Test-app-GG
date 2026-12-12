@@ -1,12 +1,12 @@
 // Versioned, bounded UI preferences; independent of the gameplay save.
 export const HUD_KEY="vice_grid_hud_3d_v2";
 export const CONTROL_IDS=["move","aim","fire","action","precision"];
-export const defaultHud=()=>({opacity:.62,scale:1,leftHand:false,joystickSize:130,positions:{portrait:{},landscape:{}}});
+export const defaultHud=()=>({opacity:.62,scale:1,leftHand:false,joystickSize:130,swipeLook:true,lookSensitivity:1,invertLook:false,cameraMode:"smart",positions:{portrait:{},landscape:{}}});
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 export function normalizeHud(raw){
  const d=defaultHud(),r=raw&&typeof raw==="object"?raw:{};
- for(const [k,min,max] of [["opacity",.2,1],["scale",.7,1.5],["joystickSize",90,170]])if(typeof r[k]==="number"&&Number.isFinite(r[k]))d[k]=clamp(r[k],min,max);
- d.leftHand=r.leftHand===true;
+ for(const [k,min,max] of [["opacity",.2,1],["scale",.7,1.5],["joystickSize",90,170],["lookSensitivity",.35,2.5]])if(typeof r[k]==="number"&&Number.isFinite(r[k]))d[k]=clamp(r[k],min,max);
+ d.leftHand=r.leftHand===true;d.swipeLook=r.swipeLook!==false;d.invertLook=r.invertLook===true;d.cameraMode=["smart","free","follow"].includes(r.cameraMode)?r.cameraMode:"smart";
  for(const mode of ["portrait","landscape"])for(const id of CONTROL_IDS){const p=r.positions?.[mode]?.[id];if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y))d.positions[mode][id]={x:clamp(p.x,.04,.96),y:clamp(p.y,.08,.95)};}
  return d;
 }

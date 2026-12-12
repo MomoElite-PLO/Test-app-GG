@@ -32,3 +32,18 @@
 .vg-third-person #mobile-controls .vg-touch-fire{right:max(var(--vg-fire-inset,92px),env(safe-area-inset-right));bottom:clamp(155px,calc(var(--vg-fire-bottom,205px) + 62px),65dvh)}
 .vg-third-person.vg3-left #mobile-controls .vg-touch-fire{left:max(var(--vg-fire-inset,92px),env(safe-area-inset-left));right:auto}
 @media(max-height:480px) and (orientation:landscape){.vg-third-person #mobile-controls .vg-touch-fire{bottom:calc(max(8px,env(safe-area-inset-bottom)) + var(--vg-joystick-size,130px) + 55px)}.vg-third-person.vg3-left .vg-touch-mode{right:calc(max(12px,env(safe-area-inset-right)) + var(--vg-joystick-size,130px) + 8px)}}
+
+/* Touch-first exploration: no second joystick in swipe mode; keep direct touch surface unobstructed. */
+.vg-third-person.vg3-swipe-look #stick-aim{display:none!important}
+.vg-third-person.vg3-swipe-look .vg3-precision{bottom:max(24px,env(safe-area-inset-bottom));right:calc(max(16px,env(safe-area-inset-right)) + 78px)}
+.vg-third-person.vg3-swipe-look #mobile-controls .vg-touch-fire{bottom:max(24px,env(safe-area-inset-bottom));right:max(16px,env(safe-area-inset-right));width:70px;height:70px}
+.vg-third-person.vg3-swipe-look #btn-mobile-car{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 83px)}
+.vg-third-person.vg3-swipe-look.vg-touch-driving #btn-mobile-car{bottom:max(12px,env(safe-area-inset-bottom))}
+.vg-third-person.vg3-swipe-look.vg3-left .vg3-precision{right:auto;left:calc(max(16px,env(safe-area-inset-left)) + 78px)}
+.vg-third-person.vg3-swipe-look.vg3-left #mobile-controls .vg-touch-fire{right:auto;left:max(16px,env(safe-area-inset-left))}
+.vg-third-person #game-canvas{touch-action:none;overscroll-behavior:none}
+.vg-third-person .stick-knob{will-change:transform;transition:none}
+.vg-third-person .stick-base{will-change:transform}
+@media(max-height:480px) and (orientation:landscape){.vg-third-person.vg3-swipe-look #mobile-controls .vg-touch-fire{bottom:max(10px,env(safe-area-inset-bottom))}.vg-third-person.vg3-swipe-look .vg3-precision{bottom:max(10px,env(safe-area-inset-bottom))}.vg-third-person.vg3-swipe-look #btn-mobile-car{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 78px)}.vg-third-person.vg3-swipe-look.vg-touch-driving #btn-mobile-car{bottom:max(8px,env(safe-area-inset-bottom))}}
+
+.vg-third-person.vg3-swipe-look #mobile-controls .vg-touch-fire:not(.vg3-custom){touch-action:none}

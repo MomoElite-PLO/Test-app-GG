@@ -44,3 +44,20 @@ export function contextAction(state){
  if(pad)return {kind:pad.id==="safehouse"?"safehouse":"supply",label:pad.id==="safehouse"?"HEAL / SAVE":"SUPPLY",target:pad};
  return {kind:"none",label:"ACTION"};
 }
+
+// Mobile-first continuous radial response; no jump at sprint threshold.
+export function mobilePace(x,y,sprint=true,threshold=.86,raw=Math.hypot(x,y),deadzone=.09){
+ const m=Math.hypot(x,y);if(m<=deadzone)return {x:0,y:0,sprinting:false};
+ const f=clamp((m-deadzone)/(1-deadzone),0,1);
+ const t=clamp((threshold-deadzone)/(1-deadzone),.55,.99);
+ const pace=sprint?(f<t?Math.pow(f/t,1.18):1+.28*clamp((f-t)/(1-t),0,1)):Math.pow(f,1.18);
+ return {x:x/m*pace,y:y/m*pace,sprinting:sprint&&pace>1.01};
+}
+export function smoothMotion(previous,target,dt){
+ const len=Math.hypot(target.x,target.y),old=Math.hypot(previous.x,previous.y);
+ const rate=len<.001?38:(previous.x*target.x+previous.y*target.y<0?30:len<old?26:23);
+ const a=1-Math.exp(-Math.max(0,dt)*rate);
+ const x=previous.x+(target.x-previous.x)*a,y=previous.y+(target.y-previous.y)*a;
+ return Math.hypot(x,y)<.012?{x:0,y:0}:{x,y};
+}
+export function thumbPixels(vector){return {x:vector.dx,y:vector.dy};}
