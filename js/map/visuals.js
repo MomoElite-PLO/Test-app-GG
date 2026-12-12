@@ -236,14 +236,14 @@ export function drawRoofDetails(ctx,b,landmark) {
   rect(ctx,"rgba(11,17,27,.87)",cx-nameWidth/2,cy+r+7,nameWidth,17);
   label(ctx,name,cx,cy+r+15,"#fff1c9",Math.min(11,Math.floor((nameWidth-8)/name.length*1.65)));
 }
-export function drawPalm(ctx,p,oceanX,time=0) {
+export function drawPalm(ctx,p,oceanX,time=0,wind=.24) {
   const x=p.x>=9*CELL_SIZE+ROAD_WIDTH/2?Math.min(p.x,oceanX-15):p.x;
   const y=p.y,r=p.r,rotation=hash(p.x,p.y)*TAU;
   ctx.save();ctx.translate(x,y);
   ellipse(ctx,"rgba(0,0,0,.28)",r*.48,r*.5,r*1.0,r*.63,.35);
   ctx.rotate(rotation);
   for(let i=0;i<8;i++){
-    ctx.rotate(TAU/8 + Math.sin(time*.8+i+p.x*.017)*.012);
+    ctx.rotate(TAU/8 + Math.sin(time*.8+i+p.x*.017)*(.012+.045*wind));
     ctx.beginPath();ctx.moveTo(0,0);
     ctx.bezierCurveTo(r*.45,-r*.55,r*1.13,-r*.3,r*1.32,0);
     ctx.bezierCurveTo(r*.8,r*.36,r*.35,r*.22,0,0);

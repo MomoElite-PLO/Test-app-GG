@@ -37,7 +37,8 @@ export const COAST_DECKS=freeze([
   crossing("pier-08-platform","foot",3929,3096,3951,3144),
   crossing("marina-main","foot",3797,3050,3978,3110),
   crossing("marina-west","foot",3853,3004,3895,3136),
-  crossing("marina-east","foot",3905,3016,3947,3126)
+  crossing("marina-east","foot",3905,3016,3947,3126),
+  crossing("commercial-harbor","foot",3797,3350,3968,3470)
 ]);
 const ALL_WATER=[...WATER_REGIONS,OCEAN], ALL_CROSSINGS=[...CROSSINGS,...COAST_DECKS];
 export const terrainEnabled=world=>world?.terrainEnabled===true;
@@ -109,6 +110,7 @@ export const TERRAIN_LANDMARKS=freeze([
  freeze({name:"OCEAN BOULEVARD BRIDGE",x:3744,y:2368}),
  freeze({name:"SUNSET ENTERTAINMENT PIER",x:3900,y:1050}),
  freeze({name:"ROYAL VICE MARINA",x:3860,y:3080}),
+ freeze({name:"VICE COMMERCIAL HARBOR",x:3874,y:3410}),
  freeze({name:"SUNSET LIGHTHOUSE",x:3808,y:3760}),
  freeze({name:"VICE SPORTS COMPLEX",x:2704,y:3536}),
  freeze({name:"SOL MARKET ANNEX",x:624,y:1456}),
