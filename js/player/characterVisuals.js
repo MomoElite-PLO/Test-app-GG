@@ -6,9 +6,9 @@ const record=e=>{let m=motions.get(e);if(!m){m={phase:0,speed:0,heading:e.angle|
 export function initNPCArt(e,district){record(e).look=npcLook(e.type,e.id,district);}
 export function animateMotion(e,previous,dt,time,flags={}){
  const m=record(e),dx=e.x-previous.x,dy=e.y-previous.y,d=Math.hypot(dx,dy);
- const speed=dt>0?d/dt:0;
- m.speed=speed>0.5?speed:0;if(d>.05)m.heading=Math.atan2(dy,dx);
- m.phase=(m.phase+d*.18)%(Math.PI*2);m.panic=!!flags.panic;m.aiming=!!flags.aiming;
+ const speed=dt>0&&!flags.exit&&!flags.enter?d/dt:0;
+ m.speed=speed>0.5?speed:0;if(speed>0.5&&d>.05)m.heading=Math.atan2(dy,dx);
+ m.phase=(m.phase+(speed>0.5?d:0)*.18)%(Math.PI*2);m.panic=!!flags.panic;m.aiming=!!flags.aiming;
  if(flags.enter)m.entered=time;if(flags.exit)m.exited=time;
  return m;
 }
@@ -45,10 +45,12 @@ function torso(c,a,pose){
  if(a.accessory==="sling")line(c,-7,-6,5,6,a.accent,1.6);
  if(a.accessory==="chain")ellipse(c,3,0,4,4,"#ffffff00",a.accent,1.2);
 }
-function arms(c,a,pose,armed){
+function arms(c,a,pose,gun){
+ const kind=gun?(weaponArt[gun.id]?.[2]||"compact"):null,armed=!!gun;
  const sleeve=a.style==="tank"?a.skin:a.shirt;
  for(const side of [-1,1]){const y=side*8.4, swing=armed?0:side*pose.step*.65;
-  const endX=armed?8-pose.recoil*2:-1+swing,endY=armed?side*2.7:y;
+  const reach=kind==="sidearm"?(side<0?9:6):kind==="heavy"||kind==="energy"?(side<0?7:12):kind==="launcher"?(side<0?5:12):side<0?8:13;
+  const endX=armed?reach-pose.recoil*2:-1+swing,endY=armed?side*(kind==="heavy"||kind==="energy"?4.1:2.7):y;
   line(c,1,y,endX*.45,y*.85,"#141b26",6.4);line(c,1,y,endX*.45,y*.85,sleeve,4.8);
   line(c,endX*.45,y*.85,endX,endY,a.skin,3.6);ellipse(c,endX,endY,2.1,1.9,a.skin,"#432e28",.45);
  }
@@ -86,7 +88,9 @@ export function drawHumanoid(c,e,time,{player=false,weapon:gun=null,appearance=n
  else c.scale(.8+.2*pose.exit,.8+.2*pose.exit);
  c.translate(-pose.hit*1.8,-pose.bob*.4);
  feet(c,a,pose);
- c.save();c.rotate(pose.aim);torso(c,a,pose);arms(c,a,pose,!!gun&&!fallen);head(c,a,pose);c.restore();
+ c.save();c.rotate(pose.aim);torso(c,a,pose);c.restore();
+ c.save();c.rotate(gun&&!fallen?e.angle:pose.aim);arms(c,a,pose,fallen?null:gun);c.restore();
+ c.save();c.rotate(pose.aim);head(c,a,pose);c.restore();
  // Weapon follows exact game aim, not quantized cosmetic body direction.
  if(gun&&!fallen){c.save();c.rotate(e.angle);weapon(c,gun,pose.recoil);c.restore();}
  if(pose.hit>0&&!fallen){c.globalAlpha*=pose.hit*.55;ellipse(c,0,0,10.8,8.5,"#ffe6e6");}
@@ -100,4 +104,7 @@ export function drawCorpses(c,state,view){
 }
 export function renderPlayerArt(c,state,gun){const p=state.player,m=record(p);if(p.inVehicleId!==null)return;
  if(state.gameOver){if(m.deadAt===null)m.deadAt=state.time;drawHumanoid(c,p,state.time,{player:true,fallen:clamp((state.time-m.deadAt)/.3,.03,1),pose:{heading:p.angle,aim:p.angle,step:0,bob:0,hit:0,recoil:0,exit:1}});return;}
- m.deadAt=null;drawHumanoid(c,p,state.time,{player:true,weapon:gun});}
+ m.deadAt=null;
+ // The original flame path does not emit player:shoot; use its existing timer for visual recoil only.
+ if(gun?.isFlame&&p.fireTimer>0&&state.flames?.some(f=>f.life>.40))m.shot=state.time;
+ drawHumanoid(c,p,state.time,{player:true,weapon:gun});}
