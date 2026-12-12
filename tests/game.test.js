@@ -15,7 +15,7 @@ import { events } from "../js/core/events.js";
 import { audio } from "../js/audio/audio.js";
 audio.muted = true;
 const storage = new Map();
-globalThis.localStorage = {getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)} });
 function fresh(){storage.clear(); const s=createInitialState(); generateWorld(s); return s;}
 test("seeded city and baseline district",()=>{
  const a=fresh(), b=fresh(); assert.ok(a.world.buildings.length>0); assert.deepEqual(a.world,b.world); assert.ok(a.world.pads.some(p=>p.id==="safehouse")); assert.equal(getDistrictAt(4.5*416,4.5*416).id,"downtown");

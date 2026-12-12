@@ -12,6 +12,7 @@ import {
 
 import { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
 export { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
+import { pointInAnyBuilding } from "../physics/collision.js";
 export { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
 
 function mulberry32(seed) {
