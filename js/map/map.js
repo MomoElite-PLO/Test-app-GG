@@ -22,6 +22,9 @@ import { drawDistrictRoof } from "./buildings.js";
 import { drawCoastalDestinations, drawStreetLife } from "./coastal.js";
 import { curateWaterfront, canTraverse, PROPOSED_CLEAR_CELLS } from "./terrain.js";
 import { renderProposedWaterways, drawWaterfrontGround } from "./terrain-preview.js";
+import { sampleClimate } from "../environment/climate.js";
+import { drawBuildingShadow,drawPalmShadow,drawSurfaceDetails,drawGroundAtmosphere } from "../environment/lighting.js";
+import { drawHarbor } from "./harbor-v4.js";
 
 function mulberry32(seed) {
   let a = seed;
@@ -210,6 +213,8 @@ export function generateWorld(state) {
 
 export function renderWorld(ctx, state, view) {
   const { minX, maxX, minY, maxY } = view;
+  const climate=sampleClimate(state,ctx.canvas||{});
+  const vegetationTime=state.time*(.65+.8*climate.wind);
 
   // Base asphalt road backdrop
   ctx.fillStyle = "#161623";
@@ -243,6 +248,7 @@ export function renderWorld(ctx, state, view) {
 
   drawRoadDetails(ctx, view, startCol, endCol, startRow, endRow);
   drawStreetLife(ctx, view, state.time, startCol, endCol, startRow, endRow);
+  drawSurfaceDetails(ctx,view,climate);
 
   // Sidewalks & district blocks
   for (let row = startRow; row <= endRow; row++) {
@@ -265,16 +271,17 @@ export function renderWorld(ctx, state, view) {
       ctx.strokeRect(bx + 1.5, by + 1.5, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
       if (PROPOSED_CLEAR_CELLS.includes(col+","+row)) { drawWaterfrontGround(ctx,bx,by,col,row,state.time); continue; }
       if (drawRoadSite(ctx, bx, by, col, row, state.time)) continue;
-      if (drawOpenSite(ctx, bx, by, col, row, state.time)) continue;
-      if (drawLuxuryGround(ctx, bx, by, col, row, state.time)) continue;
+      if (drawOpenSite(ctx, bx, by, col, row, vegetationTime)) continue;
+      if (drawLuxuryGround(ctx, bx, by, col, row, vegetationTime)) continue;
       drawBlockDetails(ctx, bx, by, district, col, row);
-      if (col !== 4 || row !== 4) drawNeighborhoodDetails(ctx, bx, by, district, col, row, state.time);
+      if (col !== 4 || row !== 4) drawNeighborhoodDetails(ctx, bx, by, district, col, row, vegetationTime);
     }
   }
 
   drawCoast(ctx, state.world, view, state.time);
   renderProposedWaterways(ctx, view, state.time);
   drawCoastalDestinations(ctx, state.world, view, state.time);
+  drawHarbor(ctx,view,state.time);
 
   // Interactive Downtown Pads (Safe House & Ammu-Nation)
   for (const pad of state.world.pads) {
@@ -296,15 +303,14 @@ export function renderWorld(ctx, state, view) {
     ctx.restore();
   }
 
+  // All building shadows precede roofs so nearby shadows cannot paint over roofs.
+  for(const b of state.world.buildings){if(b.x+b.w+60<minX||b.x-60>maxX||b.y+b.h+60<minY||b.y-60>maxY)continue;drawBuildingShadow(ctx,b,climate);}
   // Buildings with 2.5D drop shadow & neon rooftop trim
   const landmarkBuildings = selectLandmarks(state.world.buildings);
   for (const b of state.world.buildings) {
     if (b.x + b.w + 20 < minX || b.x - 20 > maxX || b.y + b.h + 20 < minY || b.y - 20 > maxY) continue;
 
-    // Shadow
-    ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
-    const height = b.districtId === 'downtown' ? 17 : b.districtId === 'docks' ? 11 : 7;
-    ctx.fillRect(b.x + height * .8, b.y + height, b.w, b.h);
+
 
     // Main roof
     ctx.fillStyle = b.color;
@@ -336,7 +342,8 @@ export function renderWorld(ctx, state, view) {
   for (const p of state.world.palms) {
     if (p.x < minX - 30 || p.x > maxX + 30 || p.y < minY - 30 || p.y > maxY + 30) continue;
     // Keep the main amusement/marina deck free of overlaid palms.
-    if (p.x > 9 * CELL_SIZE && ((p.y > 966 && p.y < 1117) || (p.y > 3000 && p.y < 3170))) continue;
-    if (canTraverse(p.x,p.y,{radius:5})) drawPalm(ctx, p, state.world.oceanX, state.time);
+    if (p.x > 9 * CELL_SIZE && ((p.y > 966 && p.y < 1117) || (p.y > 3000 && p.y < 3170) || (p.y > 3340 && p.y < 3480))) continue;
+    if (canTraverse(p.x,p.y,{radius:5})) {drawPalmShadow(ctx,p,climate);drawPalm(ctx, p, state.world.oceanX, vegetationTime, climate.wind); }
   }
+  drawGroundAtmosphere(ctx,state,view,climate);
 }
