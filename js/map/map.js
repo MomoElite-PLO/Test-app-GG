@@ -13,6 +13,7 @@ import {
 import { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
 export { getDistrictForCell, getDistrictAt, getGridLabelAt } from "./districts.js";
 import { pointInAnyBuilding } from "../physics/collision.js";
+import { drawRoadDetails, drawBlockDetails, drawCoast, selectLandmarks, drawRoofDetails, drawPalm } from "./visuals.js";
 export { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
 
 function mulberry32(seed) {
@@ -232,6 +233,8 @@ export function renderWorld(ctx, state, view) {
   }
   ctx.setLineDash([]);
 
+  drawRoadDetails(ctx, view, startCol, endCol, startRow, endRow);
+
   // Sidewalks & district blocks
   for (let row = startRow; row <= endRow; row++) {
     for (let col = startCol; col <= endCol; col++) {
@@ -251,21 +254,11 @@ export function renderWorld(ctx, state, view) {
       ctx.strokeStyle = "rgba(255,255,255,0.09)";
       ctx.lineWidth = 3;
       ctx.strokeRect(bx + 1.5, by + 1.5, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+      drawBlockDetails(ctx, bx, by, district, col, row);
     }
   }
 
-  // Animated Ocean Beach water on east edge
-  const oceanX = state.world.oceanX;
-  if (maxX > oceanX - 40) {
-    const waveOffset = Math.sin(state.time * 2.2) * 10;
-    ctx.fillStyle = "#0b6e8a";
-    ctx.fillRect(oceanX, minY, maxX - oceanX + 40, maxY - minY);
-
-    ctx.fillStyle = "rgba(92, 245, 255, 0.32)";
-    ctx.fillRect(oceanX + waveOffset - 8, minY, 18, maxY - minY);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-    ctx.fillRect(oceanX + waveOffset - 12, minY, 6, maxY - minY);
-  }
+  drawCoast(ctx, state.world, view, state.time);
 
   // Interactive Downtown Pads (Safe House & Ammu-Nation)
   for (const pad of state.world.pads) {
@@ -288,6 +281,7 @@ export function renderWorld(ctx, state, view) {
   }
 
   // Buildings with 2.5D drop shadow & neon rooftop trim
+  const landmarkBuildings = selectLandmarks(state.world.buildings);
   for (const b of state.world.buildings) {
     if (b.x + b.w + 20 < minX || b.x - 20 > maxX || b.y + b.h + 20 < minY || b.y - 20 > maxY) continue;
 
@@ -299,15 +293,7 @@ export function renderWorld(ctx, state, view) {
     ctx.fillStyle = b.color;
     ctx.fillRect(b.x, b.y, b.w, b.h);
 
-    // Inner rooftop detail
-    ctx.fillStyle = "rgba(10, 10, 24, 0.28)";
-    ctx.fillRect(b.x + 12, b.y + 12, Math.max(8, b.w - 24), Math.max(8, b.h - 24));
-
-    // Pool or skylight detail
-    if (b.hasPool && b.w > 90 && b.h > 90) {
-      ctx.fillStyle = "#14d2ff";
-      ctx.fillRect(b.x + 22, b.y + 22, 42, 24);
-    }
+    drawRoofDetails(ctx, b, landmarkBuildings.get(b));
 
     // Neon rim
     ctx.strokeStyle = b.neon;
@@ -331,19 +317,6 @@ export function renderWorld(ctx, state, view) {
   // Palm trees
   for (const p of state.world.palms) {
     if (p.x < minX - 30 || p.x > maxX + 30 || p.y < minY - 30 || p.y > maxY + 30) continue;
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    for (let i = 0; i < 6; i++) {
-      ctx.rotate(Math.PI / 3);
-      ctx.beginPath();
-      ctx.ellipse(p.r * 0.6, 0, p.r * 0.65, p.r * 0.22, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#24b47e";
-      ctx.fill();
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#8d5b2c";
-    ctx.fill();
-    ctx.restore();
+    drawPalm(ctx, p, state.world.oceanX);
   }
 }
