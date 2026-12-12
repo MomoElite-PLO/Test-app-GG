@@ -85,7 +85,14 @@ export function updateVehicles(state, input, dt) {
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;
-      if (input.handbrake || input.keys?.has("shift")) {
+      if (input.mobileDriving) {
+        const steering = input.steer || 0;
+        v.angle += steering * dt * 2.7 * (0.35 + 0.65*Math.min(1,Math.abs(v.speed)/120));
+        if(input.handbrake) v.speed *= Math.max(0,1-dt*8);
+        else if(input.serviceBrake) v.speed *= Math.max(0,1-dt*5.5);
+        else if(input.throttle) v.speed = Math.min(v.maxSpeed,v.speed+v.accel*dt);
+        else v.speed *= Math.max(0,1-dt*1.8);
+      } else if (input.handbrake || input.keys?.has("shift")) {
         v.speed *= Math.max(0, 1 - dt * 8);
       } else if (hasInput) {
         const targetAngle = Math.atan2(input.moveY, input.moveX);

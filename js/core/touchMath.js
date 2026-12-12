@@ -1,0 +1,46 @@
+// Pure mobile input helpers, independent of browser events.
+export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export function stickVector(origin,point,radius,sensitivity=1,follow=true){
+ let ox=origin.x,oy=origin.y,dx=point.x-ox,dy=point.y-oy,d=Math.hypot(dx,dy);
+ if(d>radius){const x=dx/d*radius,y=dy/d*radius;if(follow){ox=point.x-x;oy=point.y-y;}dx=x;dy=y;}
+ const raw=Math.min(1,d/radius),sx=dx/radius*sensitivity,sy=dy/radius*sensitivity,n=Math.max(1,Math.hypot(sx,sy));
+ return {ox,oy,dx,dy,x:sx/n,y:sy/n,raw};
+}
+export function movementVector(x,y,sprint=true,threshold=.9){
+ const m=Math.hypot(x,y);if(m<.12)return {x:0,y:0,sprinting:false};
+ const f=clamp((m-.12)/.88,0,1),fast=sprint&&m>=threshold,pace=fast?1.28:f;
+ return {x:x/m*pace,y:y/m*pace,sprinting:fast};
+}
+export function segmentClear(a,b,buildings,pad=0){
+ // Segment vs expanded rectangles, including endpoints.
+ for(const box of buildings){let lo=0,hi=1;
+  for(const [p,d,min,max] of [[a.x,b.x-a.x,box.x-pad,box.x+box.w+pad],[a.y,b.y-a.y,box.y-pad,box.y+box.h+pad]]){
+   if(Math.abs(d)<1e-9){if(p<min||p>max){lo=1;hi=0;break;}continue;}
+   let u=(min-p)/d,v=(max-p)/d;if(u>v)[u,v]=[v,u];lo=Math.max(lo,u);hi=Math.min(hi,v);if(lo>hi)break;
+  }
+  if(lo<=hi)return false;
+ }
+ return true;
+}
+export function assistedAim(x,y,player,enemies,buildings,strength){
+ const magnitude=Math.hypot(x,y);if(!strength||magnitude<.14)return {x,y};
+ const angle=Math.atan2(y,x),cone=.30*strength;let best=null,score=Infinity;
+ for(const e of enemies){if(!e.alive||!e.hostile||!e.aggro)continue;
+  const dx=e.x-player.x,dy=e.y-player.y,d=Math.hypot(dx,dy);if(d<1||d>260)continue;
+  const a=Math.atan2(dy,dx),diff=Math.atan2(Math.sin(a-angle),Math.cos(a-angle));
+  if(Math.abs(diff)>cone||!segmentClear(player,e,buildings))continue;
+  const cost=Math.abs(diff)+d/260*.08;if(cost<score){score=cost;best=diff;}
+ }
+ const out=angle+(best??0)*strength;return {x:Math.cos(out)*magnitude,y:Math.sin(out)*magnitude};
+}
+export function contextAction(state){
+ const p=state.player,d=q=>Math.hypot(q.x-p.x,q.y-p.y);
+ if(p.inVehicleId!==null)return {kind:"vehicle",label:"EXIT"};
+ const car=state.vehicles.filter(v=>!v.wrecked&&d(v)<64).sort((a,b)=>d(a)-d(b))[0];
+ if(car)return {kind:"vehicle",label:"ENTER"};
+ const pick=state.pickups.filter(q=>q.life>0&&d(q)<100).sort((a,b)=>d(a)-d(b))[0];
+ const pad=state.world.pads.filter(q=>d(q)<q.r+55).sort((a,b)=>d(a)-d(b))[0];
+ if(pick&&(!pad||d(pick)<d(pad)))return {kind:"pickup",label:"COLLECT",target:pick};
+ if(pad)return {kind:pad.id==="safehouse"?"safehouse":"supply",label:pad.id==="safehouse"?"HEAL / SAVE":"SUPPLY",target:pad};
+ return {kind:"none",label:"ACTION"};
+}

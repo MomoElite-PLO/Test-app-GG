@@ -36,6 +36,7 @@ const input = createInput(canvas, {
   onCycleWeapon: (dir) => selectWeapon(state, state.player.weaponIndex + dir),
   onToggleMap: () => minimap.toggleFullMap(),
   onCloseModals: () => hud.closeAllModals(),
+  onSupply: () => document.getElementById("plugin-btn-weapons-arsenal")?.click(),
 });
 
 const features = createFeatureRuntime({ state, events, hud, minimap, input, canvas });
@@ -59,7 +60,7 @@ function tick(now) {
   lastTime = now;
   state.time += dt;
 
-  input.sample();
+  input.sample(state,dt);
 
   // Update gameplay systems
   updatePlayer(state, input, dt, canvas);
@@ -119,6 +120,7 @@ function renderFrame() {
   renderWeapons(ctx, state);
   renderTopEffects(ctx, state);
   features.render(ctx, view);
+  input.renderMobilePath(ctx);
 
   ctx.restore();
 
