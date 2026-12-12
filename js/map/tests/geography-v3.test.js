@@ -23,7 +23,9 @@ test("proposed terrain permits road crossings, rejects vehicles on footbridges a
  for(const b of CROSSINGS){const x=(b.x1+b.x2)/2,y=(b.y1+b.y2)/2;
   assert.ok(canTraverse(x,y,{mode:"foot"}),b.id);
   assert.equal(canTraverse(x,y,{mode:"vehicle"}),b.kind==="road",b.id);
-  assert.ok(canTraverseSegment({x:b.x1-20,y},{x:b.x2+20,y},{mode:"foot"}),b.id);
+  const vertical=b.y2-b.y1>b.x2-b.x1;
+  const a=vertical?{x,y:b.y1-20}:{x:b.x1-20,y},z=vertical?{x,y:b.y2+20}:{x:b.x2+20,y};
+  assert.ok(canTraverseSegment(a,z,{mode:"foot"}),b.id);
  }
  assert.equal(canTraverseSegment({x:2980,y:1450},{x:3260,y:1450},{mode:"vehicle"}),false);
  assert.equal(canTraverse(NaN,10),false);

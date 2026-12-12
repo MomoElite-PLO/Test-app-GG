@@ -3,7 +3,7 @@
 import { CELL_SIZE, GRID_COLS, GRID_ROWS, WORLD_SIZE } from "../core/config.js";
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { pointInAnyBuilding } from "../physics/collision.js";
+import { pointInAnyBuilding, isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
 import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
@@ -23,8 +23,15 @@ export function spawnInitialVehicles(state) {
     const model = CAR_MODELS[i % CAR_MODELS.length];
     const col = 1 + (i % (GRID_COLS - 2));
     const row = 1 + (Math.floor(i / 2) % (GRID_ROWS - 2));
-    const x = col * CELL_SIZE;
-    const y = row * CELL_SIZE + (i % 2 === 0 ? -18 : 18);
+    let x = col * CELL_SIZE;
+    let y = row * CELL_SIZE + (i % 2 === 0 ? -18 : 18);
+    if(!isMovementClear(state.world,x,y,"vehicle",18)){
+      let found=false;
+      for(let d=26;d<=208&&!found;d+=26)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){
+        if(isMovementClear(state.world,x+dx,y+dy,"vehicle",18)){x+=dx;y+=dy;found=true;break;}
+      }
+      if(!found)continue;
+    }
     state.vehicles.push({
       id: nextVehicleId++,
       ...model,
@@ -49,11 +56,12 @@ export function tryToggleVehicle(state) {
   const p = state.player;
   if (p.inVehicleId !== null) {
     const car = getActiveVehicle(state);
-    p.inVehicleId = null;
     if (car) {
-      p.x = car.x + Math.cos(car.angle + Math.PI / 2) * 34;
-      p.y = car.y + Math.sin(car.angle + Math.PI / 2) * 34;
+      const exit=findVehicleExit(state.world,car,p.radius);
+      if(!exit){events.emit("hud:toast","NO SAFE EXIT — MOVE VEHICLE");return;}
+      p.x=exit.x;p.y=exit.y;
     }
+    p.inVehicleId = null;
     audio.playUiClick();
     events.emit("vehicle:toggle", { inVehicle: false });
     return;
@@ -64,7 +72,7 @@ export function tryToggleVehicle(state) {
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const d = Math.hypot(v.x - p.x, v.y - p.y);
-    if (d < bestDist) {
+    if (d < bestDist && isTerrainSegmentClear(state.world,p,v,"foot",p.radius)) {
       bestDist = d;
       closest = v;
     }
@@ -114,6 +122,7 @@ export function updateVehicles(state, input, dt) {
 
       if (
         pointInAnyBuilding(nx, ny, buildings, 18) ||
+        !isTerrainSegmentClear(state.world,v,{x:nx,y:ny},"vehicle",18) ||
         nx < 24 ||
         nx > WORLD_SIZE - 180 ||
         ny < 24 ||

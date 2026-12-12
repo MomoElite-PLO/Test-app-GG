@@ -30,7 +30,7 @@ export function drawCoastalDestinations(c,world,v,t){
     for(let i=0;i<6;i++)lamp(c,x+10+i*31,y+82);
   }
   if(visible(v,left,3010,240,225)){
-    const x=left+5,y=3056;deck(c,x,y,181,28);deck(c,x+74,y-52,20,132);deck(c,x+126,y-40,18,110);
+    const x=left+5,y=3056;deck(c,x,3050,181,60);deck(c,3853,3004,42,132);deck(c,3905,3016,42,110);
     for(let i=0;i<4;i++){const px=x+105+(i%2)*49,py=y-25+Math.floor(i/2)*69;yacht(c,px,py,.72+i*.07);}
     label(c,"ROYAL VICE MARINA",x+88,y+17,10);
   }
