@@ -2,6 +2,7 @@ import {WORLD_SIZE,CELL_SIZE} from "../core/config.js";
 import {renderWorld} from "../map/map.js";
 import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
+import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
 import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle,lockedCameraPose,lockedShoulder,localStride} from "./coordinates.js";
@@ -90,7 +91,7 @@ export function build3DScene(B,canvas,state){
   if(v.police){box("lightbar",w*.72,.12,.23,"#26374d",0,1.29,0,root);box("blue",w*.31,.13,.22,"#38a6ff",-w*.17,1.30,0,root,true);box("red",w*.31,.13,.22,"#ff416a",w*.17,1.30,0,root,true);}
   return {root};
  }
- const actors=new Map(),cars=new Map(),objects=new Map();let playerModel=actor(state.player,true);
+ const actors=new Map(),cars=new Map(),objects=new Map(),energyMeshes=new Map();let playerModel=actor(state.player,true);
  function disposeRig(a){a.root.dispose(false,false);a.shadowMat?.dispose();}
  function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
  function animate(a,e,dt,armed,locked=false){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
@@ -101,16 +102,21 @@ export function build3DScene(B,canvas,state){
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
- function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false}={}){
+ function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
   const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,playerAiming||precision,locked);
   const gun=getActiveWeapon(state);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;
+  const dir=aim3d?.direction;const elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;
+  if(dir&&(playerAiming||precision)){for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   sync(actors,state.enemies.filter(e=>e.alive&&near(e)),e=>actor(e),(m,e)=>animate(m,e,dt,e.hostile));
   sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
-  const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);m.root.position.set(q.x,0,q.z);m.root.rotation.y=byKind.get(e)==="pickup"?state.time*2:0;});
+  const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);const kind=byKind.get(e);m.root.position.set(q.x,Number.isFinite(e.z)&&(kind==="bullet"||kind==="flame")?e.z*S-1.27:0,q.z);m.root.rotation.y=kind==="pickup"?state.time*2:0;});
+  const energy=weaponSession(state).visuals.filter(e=>e.kind==="energy"&&e.points.length>1),activeEnergy=new Set(energy);
+  for(const [e,mesh] of energyMeshes)if(!activeEnergy.has(e)){mesh.dispose();energyMeshes.delete(e);}
+  for(const e of energy)if(!energyMeshes.has(e)){const mesh=B.MeshBuilder.CreateLines("energy-ray",{points:e.points.map(p=>new B.Vector3(p.x*S,Number.isFinite(p.z)?p.z*S:1.27,p.y*S))},scene);mesh.color=rgb(e.type==="beam"?"#58f7ff":"#cb9aff");mesh.isPickable=false;energyMeshes.set(e,mesh);}
   const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:locked?(precision?4.2:6.1):precision?4.8:7.5)/Math.max(.75,Math.min(1.3,zoom));
   const clearance=cameraClearDistance(car||p,yaw,desiredDistance,state.world.buildings);
   // Snap inward on obstruction, ease outward when clear. Avoid interpolating the
@@ -120,7 +126,7 @@ export function build3DScene(B,canvas,state){
   if(locked&&!car){
    const maxShoulder=lockedShoulder(p,yaw,dist,Math.min(precision?1.35:1.65,dist*.35),state.world.buildings);
    render.shoulder=render.shoulder===undefined?maxShoulder:Math.min(maxShoulder,render.shoulder+(maxShoulder-render.shoulder)*(1-Math.exp(-dt*12)));
-   const pose=lockedCameraPose(focus.x,focus.z,yaw,dist,pitch,render.shoulder);
+   const pose=lockedPose||lockedCameraPose(focus.x,focus.z,yaw,dist,pitch,render.shoulder);
    camera.fov+=((precision?.78:1.04)-camera.fov)*(1-Math.exp(-dt*15));
    camera.position.set(pose.position.x,pose.position.y,pose.position.z);camera.setTarget(new B.Vector3(pose.target.x,pose.target.y,pose.target.z));scene.render();return;
   }

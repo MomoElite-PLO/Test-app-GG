@@ -38,3 +38,5 @@ Persistence retains vice_grid_vi_save_v1 and existing cash, kills, appearance, w
 | hud:toast | string |
 
 New events use lane:action naming, additive documented payloads and unsubscribe on disposal. Breaking changes need integration review.
+
+LOCKED mobile aim: input.aim3d is transient {origin:{x,y,z},direction:{x,y,z},cross}; direction unit vector, z height in world pixels. Optional projectile/flame z/vz extend legacy fields; absence retains planar update. triggerExplosion optional sixth height argument is world pixels; absent preserves baseline splash. No save schema change.

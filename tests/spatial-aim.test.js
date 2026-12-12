@@ -1,0 +1,10 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {lockedCameraPose} from "../js/render3d/coordinates.js";
+import {shotFromPose,traceSpatial,projectileStep,spreadDirection,HEIGHTS,verticalGap} from "../js/physics/spatialAim.js";
+const empty=()=>({player:{x:0,y:0},world:{buildings:[],barrels:[]},enemies:[],vehicles:[]});
+test("camera pitch aims above or below horizon with fixed boom",()=>{const s=empty(),up=shotFromPose(s,lockedCameraPose(0,0,0,6,-.5,1.5),0),down=shotFromPose(s,lockedCameraPose(0,0,0,6,.5,1.5),0);assert.ok(up.direction.z>0);assert.ok(down.direction.z<0);assert.equal(down.cross.kind,"ground");});
+test("center ray selects target and shot converges on same point",()=>{const s=empty();s.enemies=[{x:144,y:0,radius:15,alive:true}];const pose=lockedCameraPose(0,0,0,6,.12,1.5),a=shotFromPose(s,pose,0);assert.equal(a.cross.kind,"enemy");assert.equal(traceSpatial(s,a.origin,a.direction,800).hit,s.enemies[0]);});
+test("swept projectile respects height and thin walls",()=>{const s=empty();s.world.buildings=[{x:50,y:-10,w:2,h:20,districtId:"suburbs"}];const b={x:0,y:0,z:20,vx:2000,vy:0,vz:0,range:1000,traveled:0};assert.equal(projectileStep(s,b,.05).kind,"wall");assert.equal(projectileStep(s,{...b,z:200},.05).kind,null);});
+test("airborne shot misses ground targets; downward shot hits ground first",()=>{const s=empty();s.enemies=[{x:80,y:0,radius:15,alive:true}];assert.equal(traceSpatial(s,{x:0,y:0,z:90},{x:1,y:0,z:0},160).kind,null);assert.equal(traceSpatial(s,{x:0,y:0,z:20},{x:Math.SQRT1_2,y:0,z:-Math.SQRT1_2},160).kind,"ground");});
+test("piercing ignores only already-hit object and still blocks at wall",()=>{const s=empty();const e={x:50,y:0,radius:15,alive:true};s.enemies=[e];s.world.buildings=[{x:100,y:-20,w:10,h:40}];assert.equal(traceSpatial(s,{x:0,y:0,z:20},{x:1,y:0,z:0},150,{skip:new Set([e])}).kind,"wall");});
+test("spread preserves unit speed and splash vertical clearance",()=>{const d=spreadDirection({x:1,y:0,z:0},.2,.3);assert.ok(Math.abs(Math.hypot(d.x,d.y,d.z)-1)<1e-9);assert.equal(verticalGap(20,HEIGHTS.enemy),0);assert.ok(verticalGap(100,HEIGHTS.enemy)>50);});
