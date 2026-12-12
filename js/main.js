@@ -1,5 +1,6 @@
 // Core bootstrap & game loop for VICE GRID VI
 
+import { create3DView } from "./render3d/view.js";
 import { createFeatureRuntime } from "./core/features.js";
 import { createInitialState } from "./core/state.js";
 import { createInput } from "./core/input.js";
@@ -40,6 +41,7 @@ const input = createInput(canvas, {
 });
 
 const features = createFeatureRuntime({ state, events, hud, minimap, input, canvas });
+const view3d = create3DView({state,input,hud,canvas,events});
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
@@ -61,6 +63,7 @@ function tick(now) {
   state.time += dt;
 
   input.sample(state,dt);
+  view3d.prepareInput(dt);
 
   // Update gameplay systems
   updatePlayer(state, input, dt, canvas);
@@ -82,7 +85,7 @@ function tick(now) {
     state.damageFlash = Math.max(0, state.damageFlash - dt);
   }
 
-  renderFrame();
+  if (!view3d.render(dt)) renderFrame();
   hud.update();
   minimap.render(state, canvas);
 

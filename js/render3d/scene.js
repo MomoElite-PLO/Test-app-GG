@@ -1,0 +1,122 @@
+import {WORLD_SIZE,CELL_SIZE} from "../core/config.js";
+import {renderWorld} from "../map/map.js";
+import {getDistrictAt} from "../map/districts.js";
+import {canTraverse} from "../map/terrain.js";
+import {getActiveWeapon} from "../weapons/selection.js";
+import {npcLook,playerLook} from "../player/characterArt.js";
+import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance} from "./coordinates.js";
+
+export function build3DScene(B,canvas,state){
+ const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,disableWebGL2Support:false});
+ let scene;
+ try{
+ scene=new B.Scene(engine);
+ scene.clearColor=new B.Color4(.28,.40,.56,1);
+ scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=new B.Color3(.30,.41,.55);scene.fogStart=65;scene.fogEnd=145;
+ scene.ambientColor=new B.Color3(.42,.47,.55);
+ const camera=new B.FreeCamera("third-person",new B.Vector3(0,5,-8),scene);camera.minZ=.12;camera.maxZ=170;camera.fov=1.06;camera.inputs.clear();
+ const hemi=new B.HemisphericLight("sky",new B.Vector3(.1,1,.1),scene);hemi.intensity=.9;hemi.groundColor=new B.Color3(.24,.27,.35);
+ const sun=new B.DirectionalLight("sun",new B.Vector3(-.55,-1,.38),scene);sun.intensity=1.35;sun.diffuse=new B.Color3(1,.83,.67);
+ engine.setHardwareScalingLevel(1.3);
+ const mats=new Map(),staticMeshes=new Map();
+ const rgb=c=>B.Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(c||"")?c:"#778899");
+ function material(color,glow=false){const key=color+":"+glow;if(mats.has(key))return mats.get(key);const m=new B.StandardMaterial(key,scene);m.diffuseColor=rgb(color);m.specularColor=new B.Color3(.13,.13,.15);if(glow)m.emissiveColor=rgb(color).scale(.62);m.freeze();mats.set(key,m);return m;}
+ function box(name,w,h,d,color,x,y,z,parent=null,glow=false){const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);m.material=material(color,glow);if(parent)m.parent=parent;return m;}
+ function sphere(name,diameter,color,x,y,z,parent){const m=B.MeshBuilder.CreateSphere(name,{diameter,segments:8},scene);m.position.set(x,y,z);m.material=material(color);m.parent=parent;return m;}
+ function cylinder(name,height,top,bottom,color,x,y,z,parent=null){const m=B.MeshBuilder.CreateCylinder(name,{height,diameterTop:top,diameterBottom:bottom,tessellation:8},scene);m.position.set(x,y,z);m.material=material(color);if(parent)m.parent=parent;return m;}
+ function batch(m,worldX,worldY){const key=Math.floor(worldX/(2*CELL_SIZE))+","+Math.floor(worldY/(2*CELL_SIZE))+":"+m.material.name;if(!staticMeshes.has(key))staticMeshes.set(key,[]);staticMeshes.get(key).push(m);}
+ // Reuse the authored city art as a ground albedo atlas, retaining its road and water layout.
+ const texSize=2048,groundTex=new B.DynamicTexture("city-ground",{width:texSize,height:texSize},scene,false);
+ const c=groundTex.getContext(),k=texSize/WORLD_SIZE;
+ c.save();c.translate(0,texSize);c.scale(k,-k);
+ // Exclude raised objects from the baked atlas where the original renderer supports empty arrays.
+ const groundState={...state,world:{...state.world,buildings:[],palms:[],barrels:[]}};
+ renderWorld(c,groundState,{minX:0,minY:0,maxX:WORLD_SIZE,maxY:WORLD_SIZE});c.restore();groundTex.update(true);
+ const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);groundMat.freeze();
+ const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
+ // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
+  state.world.buildings.forEach((b,i)=>{
+  const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i);
+  const facade=b.districtId==="downtown"?"#5e7896":b.districtId==="docks"?"#7e8389":b.color||"#b8a09a";
+  batch(box("facade",w,h,d,facade,x,h/2,z),b.x,b.y);
+  batch(box("roof",w+.09,.17,d+.09,b.color||"#9c9896",x,h+.09,z),b.x,b.y);
+  const accent=b.neon||"#9bd5e5";batch(box("cornice",w+.12,.09,d+.12,accent,x,h-.2,z,null,true),b.x,b.y);
+  const floors=Math.min(9,Math.max(1,Math.floor(h/2.35))),windowColor=b.districtId==="downtown"?"#384d6a":"#39485c";
+  for(let floor=0;floor<floors;floor++){
+   const y=1.25+floor*(h-.9)/floors;if(y+.65>h)break;
+   for(const side of [-1,1]){
+    batch(box("windows",w*.76,.65,.035,windowColor,x,y,z+side*(d/2+.025)),b.x,b.y);
+    batch(box("windows",.035,.65,d*.76,windowColor,x+side*(w/2+.025),y,z),b.x,b.y);
+   }
+  }
+  if(h>7)batch(box("roof-mechanical",Math.min(2,w*.22),.72,Math.min(2,d*.22),"#71808b",x-w*.22,h+.52,z),b.x,b.y);
+ });
+ for(const p of state.world.palms){if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
+  batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);
+  for(let j=0;j<6;j++){const a=j*Math.PI/3,leaf=box("palm-leaf",.43,.12,1.8,j%2?"#3b8664":"#56a66c",x+Math.sin(a)*.72,h+.05,z+Math.cos(a)*.72);leaf.rotation.y=a;leaf.rotation.x=.28;batch(leaf,p.x,p.y);}
+ }
+ for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
+ for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
+ staticMeshes.clear();
+ // A small procedural humanoid rig; root remains at the original world position.
+ function actor(e,isPlayer=false){
+  const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),root=new B.TransformNode("actor",scene);
+  const body=box("jacket",.76,.91,.43,look.shirt,0,1.42,0,root);
+  const chest=box("accent",.65,.09,.055,look.accent,0,1.68,.24,root);
+  const hips=box("hips",.66,.26,.38,look.pants,0,.87,0,root);
+  const head=sphere("head",.46,look.skin,0,2.13,0,root),hair=sphere("hair",.47,look.hair,0,2.22,-.045,root);hair.scaling.y=.52;
+  const legs=[],arms=[];
+  for(const side of [-1,1]){
+   const leg=new B.TransformNode("leg-pivot",scene);leg.parent=root;leg.position.set(side*.19,.85,0);
+   box("trousers",.27,.64,.30,look.pants,0,-.32,0,leg);box("shoe",.32,.16,.46,"#1e2532",0,-.72,.07,leg);legs.push(leg);
+   const arm=new B.TransformNode("arm-pivot",scene);arm.parent=root;arm.position.set(side*.49,1.82,0);
+   box("sleeve",.25,.42,.27,look.shirt,0,-.21,0,arm);box("hand",.20,.23,.22,look.skin,0,-.50,0,arm);arms.push(arm);
+  }
+  if(look.hat!=="none"){const hat=cylinder("headwear",.17,.49,.54,look.shirt,0,2.35,0,root);if(look.hat==="helmet")hat.material=material("#354556");}
+  if(e.type==="swat"){body.scaling.x=1.25;box("armor",.84,.62,.13,"#283645",0,1.43,.28,root);}
+  const gun=box("held-item",.12,.14,.63,"#303b4d",.30,1.32,.48,root);gun.setEnabled(isPlayer||e.hostile);
+  const shadow=B.MeshBuilder.CreateDisc("contact-shadow",{radius:.63,tessellation:14},scene);shadow.rotation.x=Math.PI/2;shadow.position.y=.018;const shadowMat=new B.StandardMaterial("actor-shadow",scene);shadowMat.backFaceCulling=false;shadowMat.diffuseColor=new B.Color3(.035,.043,.06);shadowMat.alpha=.30;shadowMat.disableLighting=true;shadow.material=shadowMat;shadow.parent=root;
+  return {root,legs,arms,body,chest,head,hair,gun,shadowMat,x:e.x,y:e.y,phase:0,appearance:isPlayer?JSON.stringify(e.appearance):""};
+ }
+ function vehicle(v){
+  const root=new B.TransformNode("car",scene),w=v.h*S,d=v.w*S;
+  box("chassis",w,.45,d,v.color,0,.43,0,root);box("hood",w*.91,.24,d*.30,v.color,0,.74,d*.26,root);
+  box("cabin",w*.79,.48,d*.45,"#344d64",0,.91,-d*.04,root);box("roof",w*.75,.13,d*.36,v.color,0,1.18,-d*.04,root);
+  for(const side of [-1,1]){
+   for(const z of [-d*.31,d*.31]){const wheel=cylinder("wheel",.24,.52,.52,"#151b25",side*w*.49,.30,z,root);wheel.rotation.z=Math.PI/2;}
+   box("headlight",.25,.13,.05,"#e3f4ff",side*w*.31,.57,d*.51,root,true);
+   box("taillight",.24,.12,.05,"#ff5068",side*w*.32,.55,-d*.51,root,true);
+  }
+  if(v.police){box("lightbar",w*.72,.12,.23,"#26374d",0,1.29,0,root);box("blue",w*.31,.13,.22,"#38a6ff",-w*.17,1.30,0,root,true);box("red",w*.31,.13,.22,"#ff416a",w*.17,1.30,0,root,true);}
+  return {root};
+ }
+ const actors=new Map(),cars=new Map(),objects=new Map();let playerModel=actor(state.player,true);
+ function disposeRig(a){a.root.dispose(false,false);a.shadowMat?.dispose();}
+ function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
+ function animate(a,e,dt,armed){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
+  a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const walking=d>.04&&dt>0,step=walking?Math.sin(a.phase)*.55:0;
+  a.legs[0].rotation.x=step;a.legs[1].rotation.x=-step;a.arms[0].rotation.x=armed?-1.12:-step*.7;a.arms[1].rotation.x=armed?-1.12:step*.7;
+  place(a.root,e);
+ }
+ function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
+ function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
+ function render(dt,yaw,quality){
+  const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
+  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,true);
+  const gun=getActiveWeapon(state);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;
+  const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
+  sync(actors,state.enemies.filter(e=>e.alive&&near(e)),e=>actor(e),(m,e)=>animate(m,e,dt,e.hostile));
+  sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
+  const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
+  const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);m.root.position.set(q.x,0,q.z);m.root.rotation.y=byKind.get(e)==="pickup"?state.time*2:0;});
+  const focus=worldTo3D(p.x,p.y),dist=cameraClearDistance(p,yaw,car?10:7.5,state.world.buildings),height=car?4.3:3.8;
+  const desired=new B.Vector3(focus.x-Math.cos(yaw)*dist,height,focus.z-Math.sin(yaw)*dist);
+  const lookAt=new B.Vector3(focus.x+Math.cos(yaw)*1.35,car?1.2:1.7,focus.z+Math.sin(yaw)*1.35);
+  if(!render.ready){camera.position.copyFrom(desired);render.ready=true;}else B.Vector3.LerpToRef(camera.position,desired,Math.min(1,dt*11),camera.position);
+  camera.setTarget(lookAt);scene.render();
+ }
+ function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
+ return {render,pick,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){scene.dispose();engine.dispose();}};
+ }catch(e){scene?.dispose();engine.dispose();throw e;}
+}

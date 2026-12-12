@@ -56,7 +56,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   const end=e=>{const o=owners.get(e.pointerId);if(!o||o.target!==target)return;owners.delete(e.pointerId);
    if(o.kind==="move"||o.kind==="aim")releaseStick(sticks[o.kind]);
    if(o.kind==="fire")input.manualFiring=false;if(o.kind==="gas")input.throttle=false;if(o.kind==="brake")input.serviceBrake=false;if(o.kind==="hand")input.handbrake=false;
-   if((o.kind==="tap"||(o.kind==="aim"&&settings.tapMove&&!input.manualFiring&&!wasDriving))&&e.type==="pointerup"&&!o.moved&&!modalOpen()&&state){const rect=canvas.getBoundingClientRect(),cam=state.camera;routeTo({x:cam.x+((e.clientX-rect.left)*canvas.width/rect.width-canvas.width/2)/cam.zoom,y:cam.y+((e.clientY-rect.top)*canvas.height/rect.height-canvas.height/2)/cam.zoom});}
+   if((o.kind==="tap"||(o.kind==="aim"&&settings.tapMove&&!input.manualFiring&&!wasDriving))&&e.type==="pointerup"&&!o.moved&&!modalOpen()&&state){const rect=canvas.getBoundingClientRect(),cam=state.camera;const point=input.pickGround?input.pickGround(e.clientX,e.clientY):{x:cam.x+((e.clientX-rect.left)*canvas.width/rect.width-canvas.width/2)/cam.zoom,y:cam.y+((e.clientY-rect.top)*canvas.height/rect.height-canvas.height/2)/cam.zoom};if(point)routeTo(point);}
   };
   for(const type of ["pointerup","pointercancel","lostpointercapture"])target.addEventListener(type,end);
  }
@@ -90,6 +90,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   }
   const s=input.stickAim,active=s.id!==null&&Math.hypot(s.dx,s.dy)>.14;
   let vector=active?{x:s.dx,y:s.dy}:input.manualFiring?(lastAim||{x:Math.cos(state.player.angle),y:Math.sin(state.player.angle)}):{x:0,y:0};
+  if(input.projectAim&&(active||(input.manualFiring&&lastAim)))vector=input.projectAim(vector.x,vector.y);
   vector=assistedAim(vector.x,vector.y,state.player,state.enemies,state.world.buildings,settings.aimAssist);
   input.aimX=vector.x;input.aimY=vector.y;input.aimFiring=settings.autoFire&&active&&s.raw>=settings.fireThreshold;
  };
