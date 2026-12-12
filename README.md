@@ -24,3 +24,6 @@ Then open `http://localhost:8000` in your browser (or just open the folder in Go
 
 - **Desktop:** `WASD` / Arrow keys to move & drive, Mouse to aim & click to shoot, `1-9` & `0` (or scroll wheel) to switch weapons, `E` to enter/exit cars, `M` for full city map.
 - **Mobile:** Left thumbstick to move/drive, right thumbstick to aim & fire, `CAR` button to enter/exit vehicles, tap minimap for full tactical view.
+
+## Architecture v2 development
+See [architecture](ARCHITECTURE.md), [AI instructions](AGENTS.md), [module contracts](docs/MODULE_CONTRACTS.md) and [parallel workflow](docs/PARALLEL_WORKFLOW.md). Run `npm test` with Node 22+ (no installation required). See [testing checklist](docs/TESTING.md). Main remains the deployment source.
