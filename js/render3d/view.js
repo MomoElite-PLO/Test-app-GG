@@ -15,7 +15,7 @@ export function create3DView({state,input,hud,canvas,events}){
  const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active)panel.style.display=panel.style.display==="none"?"flex":"none";else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
- const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D";title.style.cssText="font-size:24px;color:#82e9e4;";
+ const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V2.0.0";title.style.cssText="font-size:24px;color:#82e9e4;";
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
@@ -56,6 +56,7 @@ export function create3DView({state,input,hud,canvas,events}){
    if(!input.mobileDriving&&(keys||input.stickMove.id!==null)){
     const m=movementIntent(basis,input.moveX,input.moveY,yaw);basis=m.basis;input.moveX=m.x;input.moveY=m.y;
    }else basis=null;
+   if(!driving&&input.precisionAim&&input.stickAim?.id==null&&input.isTouch){input.aimX=Math.cos(yaw);input.aimY=Math.sin(yaw);}
    if(!input.isTouch&&!driving&&(input.mouseDown||input.keys.has(" "))){
     const p=state.player,point=scene.pick(input.mouseX,input.mouseY,canvas.getBoundingClientRect()),dx=point?point.x-p.x:Math.cos(yaw),dy=point?point.y-p.y:Math.sin(yaw),len=Math.hypot(dx,dy);
     if(len>.01){input.aimX=dx/len;input.aimY=dy/len;}
@@ -68,10 +69,11 @@ export function create3DView({state,input,hud,canvas,events}){
     const changed=vehicleId!==p.inVehicleId;vehicleId=p.inVehicleId;
     if(changed){previous={x:focus.x,y:focus.y};basis=null;if(auto){targetYaw=focus.angle;manualUntil=clock;}}
     const dx=previous?focus.x-previous.x:0,dy=previous?focus.y-previous.y:0;previous={x:focus.x,y:focus.y};
-    const manual=!!drag||touchLook||clock<manualUntil,aiming=!!input.mouseDown||input.keys.has(" ")||input.manualFiring||Math.hypot(input.aimX,input.aimY)>.14;
+    const manual=!!drag||touchLook||clock<manualUntil,aiming=!!input.precisionAim||!!input.mouseDown||input.keys.has(" ")||input.manualFiring||Math.hypot(input.aimX,input.aimY)>.14;
     if(!state.paused&&!state.gameOver&&!modal())targetYaw=followTarget({auto,manual,aiming,vehicleAngle:v?v.angle:null,dx,dy,target:targetYaw});
-    yaw=followAngle(yaw,targetYaw,dt,v?5:8);
-    scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0});return true;
+    yaw=followAngle(yaw,targetYaw,dt,v?5:8);input.cameraYaw=yaw;
+    scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v});
+    input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());return true;
    }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume.");return false;}
   }
  };

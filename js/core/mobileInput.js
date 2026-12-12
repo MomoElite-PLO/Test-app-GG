@@ -62,8 +62,8 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   };
   for(const type of ["pointerup","pointercancel","lostpointercapture"])target.addEventListener(type,end);
  }
- bind(canvas,e=>{const rect=canvas.getBoundingClientRect();if(e.pointerType==="mouse")return null;const left=e.clientX<rect.left+rect.width*.5;if(wasDriving)return left?"move":input.cameraLook?"look":null;if(left)return settings.tapMove?"tap":"move";return input.cameraLook?"look":"aim";});
- bind(move,()=>settings.tapMove&&!wasDriving?"tap":"move");bind(aim,()=>"aim");bind(fire,()=>settings.autoFire||wasDriving?null:"fire");bind(gas,()=>wasDriving?"gas":null);bind(brake,()=>wasDriving?"brake":null);bind(hand,()=>wasDriving?"hand":null);
+ bind(canvas,e=>{const rect=canvas.getBoundingClientRect();if(e.pointerType==="mouse")return null;const left=(e.clientX<rect.left+rect.width*.5)!==!!input.leftHand;if(wasDriving)return left?"move":input.cameraLook?"look":null;if(left)return settings.tapMove?"tap":"move";return input.cameraLook?"look":"aim";});
+ bind(move,()=>settings.tapMove&&!wasDriving?"tap":"move");bind(aim,()=>"aim");bind(fire,()=>wasDriving?null:"fire");bind(gas,()=>wasDriving?"gas":null);bind(brake,()=>wasDriving?"brake":null);bind(hand,()=>wasDriving?"hand":null);
  horn.addEventListener("click",()=>{if(wasDriving)audio.playTone(290,260,.24,"triangle",.1);});
  tapMode.addEventListener("click",()=>{settings.tapMove=!settings.tapMove;cancelPath();reset();});
  function interact(){if(!state||modalOpen()||state.gameOver)return;const a=contextAction(state);if(a.kind==="vehicle"){cancelPath();input.justPressedCar=true;}else if(a.target){routeTo(a.target,a.kind==="supply"?()=>callbacks.onSupply?.():null);}}
@@ -75,7 +75,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   if(blocked||driving!==wasDriving){if(!wasBlocked||driving!==wasDriving){reset();cancelPath();}}wasDriving=driving;wasBlocked=blocked;
   shell.classList.toggle("vg-touch-driving",driving);shell.classList.toggle("vg-tap-mode",settings.tapMove&&!driving);
   shell.style.setProperty("--vg-joystick-size",settings.joystickSize+"px");shell.style.setProperty("--vg-fire-inset",settings.fireInset+"px");shell.style.setProperty("--vg-fire-bottom",settings.fireBottom+"px");
-  fire.hidden=settings.autoFire||driving;for(const b of [gas,brake,hand,horn])b.hidden=!driving;tapMode.hidden=driving;
+  fire.hidden=driving||(!input.thirdPerson&&settings.autoFire);for(const b of [gas,brake,hand,horn])b.hidden=!driving;tapMode.hidden=driving;
   const label=settings.tapMove?"JOYSTICK":"TAP MOVE";if(tapMode.textContent!==label)tapMode.textContent=label;
   const a=contextAction(state);action.disabled=a.kind==="none";if(action.textContent!==a.label)action.textContent=a.label;action.setAttribute("aria-label",a.label);
   if(blocked){input.mobileDriving=false;input.steer=0;return;}

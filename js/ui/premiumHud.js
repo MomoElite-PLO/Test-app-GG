@@ -16,7 +16,7 @@ function icon(w){
 }
 export function premiumHud({state,events,hud,input}){
  if(typeof document==="undefined"||!hud||!input)return {};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css",import.meta.url).href;document.head.append(sheet);
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-2.0.0",import.meta.url).href;document.head.append(sheet);
  const shell=$("game-shell");shell.classList.add("vg-premium");
  const toast=el("div","vg-notice");toast.setAttribute("aria-live","polite");shell.append(toast);
  let timeout,priorCash=state.player.cash,priorHp=state.player.hp,priorArmor=state.player.armor,priorDistrict=getDistrictAt(state.player.x,state.player.y).name;
@@ -47,15 +47,15 @@ export function premiumHud({state,events,hud,input}){
   function range(label,min,max,step,value,onchange){const row=el("label"),caption=el("span","",label),r=el("input");r.type="range";r.min=min;r.max=max;r.step=step;r.value=value;r.addEventListener("input",()=>onchange(+r.value));row.append(caption,r);panel.append(row);}
   const ts=input.touchSettings;
   function toggle(label,key){const row=el("label"),c=el("input");c.type="checkbox";c.checked=ts[key];c.addEventListener("change",()=>{ts[key]=c.checked;input.mobileReset();});row.append(c,el("span","",label));panel.append(row);}
-  range("Joystick size (px)",110,150,5,ts.joystickSize,v=>ts.joystickSize=v);
+  range("Joystick size (px)",90,170,5,ts.joystickSize,v=>{ts.joystickSize=v;input.saveHudLayout?.();});
   toggle("Follow thumb beyond joystick range","followThumb");
   toggle("Automatic firing","autoFire");
   range("Auto-fire threshold",.18,.85,.01,ts.fireThreshold,v=>ts.fireThreshold=v);
   range("Aim assist",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
   toggle("Tap-to-move mode","tapMove");toggle("Automatic sprint","autoSprint");
   range("Sprint threshold",.8,1,.01,ts.sprintThreshold,v=>ts.sprintThreshold=v);
-  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>ts.fireInset=v);
-  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>ts.fireBottom=v);
+  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>{ts.fireInset=v;input.saveHudLayout?.();});
+  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>{ts.fireBottom=v;input.saveHudLayout?.();});
   range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
   range("Touch sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});

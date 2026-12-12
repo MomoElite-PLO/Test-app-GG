@@ -20,5 +20,5 @@ test("relative JS imports and reexports resolve; no cycles", () => {
 });
 test("feature lane ownership files and entry point exist",()=>{
   for(const l of ["map","player","weapons","vehicles","npcs","police","effects","physics","missions","economy","environment","audio","persistence","ui"]) assert.ok(existsSync(resolve(root,"js",l,"features.js")));
-  assert.match(readFileSync(resolve(root,"index.html"),"utf8"),/type="module" src="\.\/js\/main\.js"/);
+  assert.match(readFileSync(resolve(root,"index.html"),"utf8"),/type="module" src="\.\/js\/main\.js(?:\?v=[^"]+)?"/);
 });

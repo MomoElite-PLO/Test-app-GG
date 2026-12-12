@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {defaultHud,normalizeHud,loadHud,saveHud,pointInLayout,compassHeading,reticleGap} from "../js/ui/hudLayout.js";
+test("safe layout defaults and malformed data",()=>{assert.deepEqual(normalizeHud(null),defaultHud());const x=normalizeHud({opacity:5,scale:-1,joystickSize:999,positions:{portrait:{move:{x:-1,y:5},fire:{x:NaN,y:2}}}});assert.equal(x.opacity,1);assert.equal(x.scale,.7);assert.equal(x.joystickSize,170);assert.deepEqual(x.positions.portrait.move,{x:.04,y:.95});assert.equal(x.positions.portrait.fire,undefined);});
+test("orientation-specific layout persistence",()=>{const m=new Map(),storage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)},x=defaultHud();x.leftHand=true;x.positions.landscape.fire={x:.7,y:.4};saveHud(storage,x);assert.deepEqual(loadHud(storage),x);assert.deepEqual(loadHud(storage).positions.portrait,{});});
+test("control placement remains inside viewport",()=>{assert.deepEqual(pointInLayout(-20,500,300,400,40,35),{x:40,y:365});});
+test("compass follows world north east south west",()=>{assert.equal(compassHeading(-Math.PI/2).name,"N");assert.equal(compassHeading(0).name,"E");assert.equal(compassHeading(Math.PI/2).name,"S");assert.equal(compassHeading(Math.PI).name,"W");});
+test("reticle distinguishes aiming motion and firing",()=>{assert.ok(reticleGap({precision:true})<reticleGap({}));assert.ok(reticleGap({moving:1,firing:true})>reticleGap({}));});
