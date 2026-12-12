@@ -1,3 +1,4 @@
+import { markHit } from "./characterVisuals.js";
 import { CELL_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
@@ -13,6 +14,7 @@ export function damagePlayer(state, amount) {
     remaining -= absorbed;
   }
   p.hp = Math.max(0, p.hp - remaining);
+  markHit(p,state.time);
   state.damageFlash = 0.25;
   state.camera.shake = Math.min(18, state.camera.shake + 6);
 

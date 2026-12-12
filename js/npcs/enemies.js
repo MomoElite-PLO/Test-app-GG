@@ -1,5 +1,6 @@
 // Civilians, Little Havana rival gangs, Police & SWAT AI + 0-5 star Wanted System
 
+import { initNPCArt, animateMotion, markHit, markShot, deathPose, drawHumanoid, drawCorpses } from "../player/characterVisuals.js";
 import { WORLD_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
@@ -21,9 +22,11 @@ const ENEMY_TYPES = {
 export function damageEnemy(state, e, amount, loud = true) {
   if (!e.alive) return;
   e.hp -= amount;
+  markHit(e,state.time);
   e.aggro = true;
   if (e.hp <= 0) {
     e.alive = false;
+    deathPose(state,e);
     state.player.kills += 1;
     state.pickups.push({
       x: e.x,
@@ -51,7 +54,7 @@ function spawnEnemyNearPlayer(state, typeKey) {
     const x = Math.max(40, Math.min(WORLD_SIZE - 200, p.x + Math.cos(angle) * dist));
     const y = Math.max(40, Math.min(WORLD_SIZE - 40, p.y + Math.sin(angle) * dist));
     if (isMovementClear(state.world,x,y,"foot",20)) {
-      state.enemies.push({
+      const npc = {
         id: nextEnemyId++,
         type: typeKey,
         x,
@@ -73,7 +76,9 @@ function spawnEnemyNearPlayer(state, typeKey) {
         burnTimer: 0,
         aggro: typeKey === "police" || typeKey === "swat",
         alive: true,
-      });
+      };
+      initNPCArt(npc,getDistrictAt(x,y).id);
+      state.enemies.push(npc);
       return;
     }
   }
@@ -157,6 +162,7 @@ export function updateEnemies(state, dt) {
 
         e.fireTimer -= dt;
         if (e.fireTimer <= 0 && dist < 430) {
+          markShot(e,state.time);
           e.fireTimer = e.fireRate * (0.85 + Math.random() * 0.35);
           const spread = (Math.random() - 0.5) * 0.16;
           const a = e.angle + spread;
@@ -185,32 +191,18 @@ export function updateEnemies(state, dt) {
 
     resolveCircleBuildings(e, state.world.buildings);
     resolveFootTerrain(e,state.world,previous);
+    animateMotion(e,previous,dt,state.time,{panic:e.type==="civilian"&&(e.aggro||(p.wanted>=2&&dist<240)),aiming:e.type!=="civilian"&&(e.aggro||(e.type==="gang"&&dist<320))});
   }
 }
 
 export function renderEnemies(ctx, state, view) {
+  drawCorpses(ctx,state,view);
   for (const e of state.enemies) {
     if (!e.alive) continue;
     if (e.x < view.minX - 30 || e.x > view.maxX + 30 || e.y < view.minY - 30 || e.y > view.maxY + 30) continue;
 
-    ctx.save();
-    ctx.translate(e.x, e.y);
-    ctx.rotate(e.angle);
-
-    ctx.beginPath();
-    ctx.arc(0, 0, e.radius, 0, Math.PI * 2);
-    ctx.fillStyle = e.color;
-    ctx.fill();
-    ctx.lineWidth = 2.5;
-    ctx.strokeStyle = e.trim;
-    ctx.stroke();
-
-    // Facing indicator
-    ctx.fillStyle = "#0e0c1a";
-    ctx.beginPath();
-    ctx.arc(4, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    const gun=e.type==="civilian"?null:{id:e.type==="swat"?"m4":e.type==="gang"?"smg":"pistol"};
+    drawHumanoid(ctx,e,state.time,{weapon:gun});
 
     // Mini HP bar when damaged
     if (e.hp < e.maxHp) {

@@ -1,5 +1,6 @@
 // Player controller, appearance API (for future Character Customizer branch), pads, and rendering
 
+import { animateMotion, renderPlayerArt } from "./characterVisuals.js";
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
@@ -27,6 +28,7 @@ export function updatePlayer(state, input, dt, canvas) {
   const p = state.player;
   state.interactText = "";
 
+  const wasDriving = p.inVehicleId !== null;
   // Vehicle enter/exit
   if (input.consumeCarPress()) {
     tryToggleVehicle(state);
@@ -38,6 +40,7 @@ export function updatePlayer(state, input, dt, canvas) {
     p.x = activeCar.x;
     p.y = activeCar.y;
     p.angle = activeCar.angle;
+    animateMotion(p,p,dt,state.time,{enter:!wasDriving});
     state.interactText = "DRIVING — PRESS E OR TAP CAR TO EXIT";
   } else {
     // On-foot movement
@@ -60,6 +63,7 @@ export function updatePlayer(state, input, dt, canvas) {
       p.angle = Math.atan2(input.moveY, input.moveX);
     }
 
+    animateMotion(p,previous,dt,state.time,{aiming:Math.hypot(input.aimX,input.aimY)>.14,exit:wasDriving});
     // Check nearby car prompt
     for (const v of state.vehicles) {
       if (!v.wrecked && Math.hypot(v.x - p.x, v.y - p.y) < 58) {
@@ -97,51 +101,9 @@ export function updatePlayer(state, input, dt, canvas) {
 
 export function renderPlayer(ctx, state) {
   const p = state.player;
-  if (p.inVehicleId !== null || state.gameOver) return;
-
   const w = getActiveWeapon(state);
-  const app = p.appearance;
-
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  ctx.rotate(p.angle);
-
-  // Subtle shadow
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.beginPath();
-  ctx.arc(3, 4, p.radius + 1, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Weapon barrel silhouette
-  ctx.fillStyle = "#d9e4ff";
-  const barrelLen = w.id === "sniper" || w.id === "rpg" ? 28 : w.id === "minigun" ? 24 : 18;
-  const barrelW = w.id === "minigun" || w.id === "rpg" ? 7 : 4;
-  ctx.fillRect(6, 4, barrelLen, barrelW);
-
-  // Shoulders / body blob
-  ctx.beginPath();
-  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
-  ctx.fillStyle = app.bodyColor;
-  ctx.fill();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = app.trimColor;
-  ctx.stroke();
-
-  // Head / visor indicator
-  ctx.beginPath();
-  ctx.arc(4, 0, 6.5, 0, Math.PI * 2);
-  ctx.fillStyle = "#141226";
-  ctx.fill();
-
-  // Optional hat preview hook for future customizer
-  if (app.hat === "crown") {
-    ctx.fillStyle = "#ffcf33";
-    ctx.beginPath();
-    ctx.arc(0, 0, 5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.restore();
+  renderPlayerArt(ctx,state,w);
+  if (p.inVehicleId !== null || state.gameOver) return;
 
   // Minigun spin-up ring
   if (w.spinUpTime && p.spinUp > 0 && p.spinUp < w.spinUpTime) {
