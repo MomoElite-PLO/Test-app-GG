@@ -19,7 +19,7 @@ export function create3DView({state,input,hud,canvas,events}){
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
- function look(dx,dy){targetYaw+=dx*.007;pitch=clamp(pitch+dy*.0035,.10,.68);manualUntil=clock+1.8;}
+ function look(dx,dy){targetYaw-=dx*.007;pitch=clamp(pitch+dy*.0035,.10,.68);manualUntil=clock+1.8;}
  input.thirdPerson=true;
  function stop(reason){active=false;input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.mobileReset?.();input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";scene?.dispose();scene=null;overlay?.remove();overlay=null;status.style.display="flex";message.textContent=reason;retry.hidden=false;settings.textContent="RETRY";}
  async function start(){
@@ -54,8 +54,7 @@ export function create3DView({state,input,hud,canvas,events}){
    const keys=[...input.keys].some(k=>["w","a","s","d","arrowup","arrowdown","arrowleft","arrowright"].includes(k));
    const driving=state.player.inVehicleId!==null;
    if(!input.mobileDriving&&(keys||input.stickMove.id!==null)){
-    if(driving){const m=screenVector(input.moveX,input.moveY,yaw);input.moveX=m.x;input.moveY=m.y;basis=null;}
-    else{const m=movementIntent(basis,input.moveX,input.moveY,yaw);basis=m.basis;input.moveX=m.x;input.moveY=m.y;}
+    const m=movementIntent(basis,input.moveX,input.moveY,yaw);basis=m.basis;input.moveX=m.x;input.moveY=m.y;
    }else basis=null;
    if(!input.isTouch&&!driving&&(input.mouseDown||input.keys.has(" "))){
     const p=state.player,point=scene.pick(input.mouseX,input.mouseY,canvas.getBoundingClientRect()),dx=point?point.x-p.x:Math.cos(yaw),dy=point?point.y-p.y:Math.sin(yaw),len=Math.hypot(dx,dy);
