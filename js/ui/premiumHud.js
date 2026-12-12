@@ -16,7 +16,7 @@ function icon(w){
 }
 export function premiumHud({state,events,hud,input}){
  if(typeof document==="undefined"||!hud||!input)return {};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css",import.meta.url).href;document.head.append(sheet);
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-2.0.0",import.meta.url).href;document.head.append(sheet);
  const shell=$("game-shell");shell.classList.add("vg-premium");
  const toast=el("div","vg-notice");toast.setAttribute("aria-live","polite");shell.append(toast);
  let timeout,priorCash=state.player.cash,priorHp=state.player.hp,priorArmor=state.player.armor,priorDistrict=getDistrictAt(state.player.x,state.player.y).name;
@@ -27,15 +27,15 @@ export function premiumHud({state,events,hud,input}){
  let previous={index:state.player.weaponIndex},current={index:state.player.weaponIndex};
  const switchBack=()=>{const p=previous;if(p.id){if(!selectExperimentalWeapon(state,p.id))selectWeapon(state,p.index);}else selectWeapon(state,p.index);};
  const wheelBtn=btn("WEAPON WHEEL",()=>{$("weapon-drawer").classList.toggle("hidden");});quick.append(wheelBtn,btn("QUICK ↔",switchBack));
- const swipe=$("active-weapon-pill");swipe.classList.add("vg-swipe-weapon");swipe.title="Swipe to cycle equipped weapons";let swipeStart=null;swipe.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;swipe.setPointerCapture(e.pointerId);swipeStart={id:e.pointerId,x:e.clientX,y:e.clientY};});swipe.addEventListener("pointerup",e=>{if(!swipeStart||e.pointerId!==swipeStart.id)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.abs(dx)<30||Math.abs(dx)<Math.abs(dy)*1.3)return;const list=[...state.weapons,...(weaponSession(state).settings.experimental?EXPERIMENTAL_WEAPONS:[])],i=list.findIndex(w=>w.id===getActiveWeapon(state).id),j=(i+(dx<0?1:-1)+list.length)%list.length;if(j<state.weapons.length)selectWeapon(state,j);else selectExperimentalWeapon(state,list[j].id);});swipe.addEventListener("pointercancel",()=>swipeStart=null);
+ const swipe=$("active-weapon-pill");swipe.classList.add("vg-swipe-weapon");swipe.title="Swipe to cycle equipped weapons";let swipeStart=null,swipedAt=-Infinity;swipe.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse")return;swipe.setPointerCapture(e.pointerId);swipeStart={id:e.pointerId,x:e.clientX,y:e.clientY};});swipe.addEventListener("pointerup",e=>{if(!swipeStart||e.pointerId!==swipeStart.id)return;const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;if(Math.abs(dx)<30||Math.abs(dx)<Math.abs(dy)*1.3)return;swipedAt=performance.now();const list=[...state.weapons,...(weaponSession(state).settings.experimental?EXPERIMENTAL_WEAPONS:[])],i=list.findIndex(w=>w.id===getActiveWeapon(state).id),j=(i+(dx<0?1:-1)+list.length)%list.length;if(j<state.weapons.length)selectWeapon(state,j);else selectExperimentalWeapon(state,list[j].id);});swipe.addEventListener("pointercancel",()=>swipeStart=null);swipe.addEventListener("click",()=>{if(performance.now()-swipedAt>350)$("weapon-drawer").classList.toggle("hidden");});swipe.setAttribute("role","button");swipe.setAttribute("tabindex","0");swipe.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();$("weapon-drawer").classList.toggle("hidden");}});
  const drawer=$("weapon-drawer"),grid=$("weapon-grid"),title=drawer.querySelector("h2");title.textContent="WEAPON SELECT";
  const wheel=el("div","vg-wheel");grid.before(wheel);
  const middle=el("div","vg-wheel-center"),middleName=el("strong"),middleAmmo=el("small");middle.append(middleName,middleAmmo);wheel.append(middle);
  const fallback=btn("LIST VIEW",()=>{const list=grid.classList.toggle("vg-list");wheel.hidden=list;fallback.textContent=list?"WHEEL VIEW":"LIST VIEW";});wheel.after(fallback);
  let slots=[],lastExperimental=null;
  function buildWheel(){
-  for(const b of slots)b.remove();slots=[];const session=weaponSession(state),weapons=[...state.weapons,...(session.settings.experimental?EXPERIMENTAL_WEAPONS:[])];lastExperimental=session.settings.experimental;
-  weapons.forEach((w,i)=>{const b=btn("",()=>{if(i<state.weapons.length)selectWeapon(state,i);else selectExperimentalWeapon(state,w.id);drawer.classList.add("hidden");});b.classList.add("vg-wheel-slot");b.style.setProperty("--x",50+39*Math.sin(i*2*Math.PI/weapons.length)+"%");b.style.setProperty("--y",50-39*Math.cos(i*2*Math.PI/weapons.length)+"%");b.setAttribute("aria-label",w.name);b.append(icon(w),el("strong","",w.short),el("small","",w.role),el("span","vg-slot-ammo"));b.dataset.weapon=w.id;wheel.append(b);slots.push(b);});
+  for(const b of slots)b.remove();slots=[];for(const b of grid.querySelectorAll(".vg-experimental-list"))b.remove();const session=weaponSession(state),weapons=[...state.weapons,...(session.settings.experimental?EXPERIMENTAL_WEAPONS:[])];lastExperimental=session.settings.experimental;
+  weapons.forEach((w,i)=>{const b=btn("",()=>{if(i<state.weapons.length)selectWeapon(state,i);else selectExperimentalWeapon(state,w.id);drawer.classList.add("hidden");});b.classList.add("vg-wheel-slot");b.style.setProperty("--x",50+39*Math.sin(i*2*Math.PI/weapons.length)+"%");b.style.setProperty("--y",50-39*Math.cos(i*2*Math.PI/weapons.length)+"%");b.setAttribute("aria-label",w.name);b.append(icon(w),el("strong","",w.short),el("small","",w.role),el("span","vg-slot-ammo"));b.dataset.weapon=w.id;wheel.append(b);slots.push(b);if(w.energy){const card=btn(w.name,()=>{selectExperimentalWeapon(state,w.id);drawer.classList.add("hidden");});card.classList.add("weapon-card","vg-experimental-list");card.dataset.weapon=w.id;card.append(el("small","",w.role));grid.append(card);}});
  }
  buildWheel();
  const vehicle=el("section","vg-vehicle");vehicle.hidden=true;const carName=el("strong"),speed=el("div","vg-speed"),condition=el("div","vg-condition"),conditionFill=el("i");condition.append(conditionFill);
@@ -47,15 +47,15 @@ export function premiumHud({state,events,hud,input}){
   function range(label,min,max,step,value,onchange){const row=el("label"),caption=el("span","",label),r=el("input");r.type="range";r.min=min;r.max=max;r.step=step;r.value=value;r.addEventListener("input",()=>onchange(+r.value));row.append(caption,r);panel.append(row);}
   const ts=input.touchSettings;
   function toggle(label,key){const row=el("label"),c=el("input");c.type="checkbox";c.checked=ts[key];c.addEventListener("change",()=>{ts[key]=c.checked;input.mobileReset();});row.append(c,el("span","",label));panel.append(row);}
-  range("Joystick size (px)",110,150,5,ts.joystickSize,v=>ts.joystickSize=v);
+  range("Joystick size (px)",90,170,5,ts.joystickSize,v=>{ts.joystickSize=v;input.saveHudLayout?.();});
   toggle("Follow thumb beyond joystick range","followThumb");
   toggle("Automatic firing","autoFire");
   range("Auto-fire threshold",.18,.85,.01,ts.fireThreshold,v=>ts.fireThreshold=v);
   range("Aim assist",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
   toggle("Tap-to-move mode","tapMove");toggle("Automatic sprint","autoSprint");
   range("Sprint threshold",.8,1,.01,ts.sprintThreshold,v=>ts.sprintThreshold=v);
-  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>ts.fireInset=v);
-  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>ts.fireBottom=v);
+  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>{ts.fireInset=v;input.saveHudLayout?.();});
+  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>{ts.fireBottom=v;input.saveHudLayout?.();});
   range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
   range("Touch sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});
@@ -69,6 +69,7 @@ export function premiumHud({state,events,hud,input}){
  function update(){
   const p=state.player,w=getActiveWeapon(state),n=ammoRemaining(state,w.id),a=n===Infinity?"∞":String(n);
   set(ammo,a+" AMMO");set(middleName,w.name);set(middleAmmo,w.role+" · "+a);if(lastExperimental!==weaponSession(state).settings.experimental)buildWheel();
+  if(!drawer.classList.contains("hidden")){[...grid.children].forEach((b,i)=>b.classList.toggle("active",b.dataset.weapon?b.dataset.weapon===w.id:!w.energy&&i===state.player.weaponIndex));}
   if(!drawer.classList.contains("hidden"))for(const b of slots){b.classList.toggle("active",b.dataset.weapon===w.id);const count=ammoRemaining(state,b.dataset.weapon);set(b.querySelector(".vg-slot-ammo"),count===Infinity?"∞":String(count));}
   const delta=Math.floor(p.cash)-Math.floor(priorCash);if(delta)notify((delta>0?"+$":"−$")+Math.abs(delta).toLocaleString());priorCash=p.cash;
   const district=getDistrictAt(p.x,p.y).name;if(district!==priorDistrict){priorDistrict=district;notify(district);}

@@ -100,7 +100,7 @@ export function build3DScene(B,canvas,state){
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
- function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0}={}){
+ function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false}={}){
   const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,true);
@@ -110,20 +110,23 @@ export function build3DScene(B,canvas,state){
   sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);m.root.position.set(q.x,0,q.z);m.root.rotation.y=byKind.get(e)==="pickup"?state.time*2:0;});
-  const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:7.5)/Math.max(.75,Math.min(1.3,zoom));
+  const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:precision?4.8:7.5)/Math.max(.75,Math.min(1.3,zoom));
   const clearance=cameraClearDistance(car||p,yaw,desiredDistance,state.world.buildings);
   // Snap inward on obstruction, ease outward when clear. Avoid interpolating the
   // camera across buildings during large turns: angle smoothing is done by the controller.
   const dist=render.distance===undefined?clearance:Math.min(clearance,render.distance+(clearance-render.distance)*(1-Math.exp(-dt*6)));
   render.distance=dist;
-  const targetHeight=car?1.2:1.7,height=targetHeight+Math.tan(pitch)*dist;
+  const targetHeight=car?1.2:precision?1.55:1.7,height=targetHeight+Math.tan(pitch)*dist;
   const wobble=shake*.003*Math.sin(state.time*39);
   const desired=new B.Vector3(focus.x-Math.cos(yaw)*dist+Math.sin(yaw)*wobble,height+wobble,focus.z-Math.sin(yaw)*dist-Math.cos(yaw)*wobble);
   const lookAt=new B.Vector3(focus.x+Math.cos(yaw)*1.35,targetHeight,focus.z+Math.sin(yaw)*1.35);
+  const shoulder=precision&&dist>2?.72:0;desired.x+=Math.sin(yaw)*shoulder;desired.z-=Math.cos(yaw)*shoulder;lookAt.x+=Math.sin(yaw)*shoulder;lookAt.z-=Math.cos(yaw)*shoulder;
+  camera.fov=precision?.86:1.06;
   camera.position.copyFrom(desired);
   camera.setTarget(lookAt);scene.render();
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
- return {render,pick,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){scene.dispose();engine.dispose();}};
+ function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }
