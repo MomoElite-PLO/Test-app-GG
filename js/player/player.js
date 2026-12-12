@@ -55,7 +55,7 @@ export function updatePlayer(state, input, dt, canvas) {
     // Aiming (mobile right stick or desktop mouse)
     if (Math.hypot(input.aimX, input.aimY) > 0.14) {
       p.angle = Math.atan2(input.aimY, input.aimX);
-    } else if (!input.isTouch) {
+    } else if (!input.isTouch && !input.thirdPerson) {
       const worldMouseX = state.camera.x + (input.mouseX - canvas.width / 2) / state.camera.zoom;
       const worldMouseY = state.camera.y + (input.mouseY - canvas.height / 2) / state.camera.zoom;
       p.angle = Math.atan2(worldMouseY - p.y, worldMouseX - p.x);

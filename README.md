@@ -1,6 +1,6 @@
 # VICE GRID VI (Modular Web Game)
 
-A mobile-friendly, 2D top-down GTA-style neon city sandbox built with vanilla HTML, CSS, and native ES Modules — ready for **GitHub Pages** and **parallel AI development** across Git branches.
+A mobile-friendly third-person 3D neon city sandbox built with Babylon.js, vanilla HTML, CSS, and native ES Modules — ready for **GitHub Pages** and **parallel AI development** across Git branches.
 
 ## Quick Upload to GitHub Pages
 
@@ -22,8 +22,8 @@ Then open `http://localhost:8000` in your browser (or just open the folder in Go
 
 ## Controls
 
-- **Desktop:** `WASD` / Arrow keys to move & drive, Mouse to aim & click to shoot, `1-9` & `0` (or scroll wheel) to switch weapons, `E` to enter/exit cars, `M` for full city map.
-- **Mobile:** Left thumbstick to move/drive, right thumbstick to aim & fire, `CAR` button to enter/exit vehicles, tap minimap for full tactical view.
+- **Desktop:** `WASD` / Arrow keys to move & drive, right-drag or Q/R to orbit, mouse click to aim and shoot, `1-9` & `0` (or scroll wheel) to switch weapons, `E` to enter/exit cars, `M` for full city map.
+- **Mobile:** Left thumbstick to move/steer, right thumbstick to aim & fire, drag free right-side screen to orbit, CAM for camera settings, `CAR` button to enter/exit vehicles, tap minimap for full tactical view.
 
 ## Architecture v2 development
 See [architecture](ARCHITECTURE.md), [AI instructions](AGENTS.md), [module contracts](docs/MODULE_CONTRACTS.md) and [parallel workflow](docs/PARALLEL_WORKFLOW.md). Run `npm test` with Node 22+ (no installation required). See [testing checklist](docs/TESTING.md). Main remains the deployment source.
