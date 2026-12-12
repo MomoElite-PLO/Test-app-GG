@@ -11,13 +11,13 @@ function park(c,t){
   curve(c,"#d9c5a2",24,160,40,276,33,277,167,320,161);
   curve(c,"#d9c5a2",24,160,40,90,142,254,230,160,320);
   curve(c,"#bda985",12,0,254,78,262,75,190,161,192);
-  // A flush, walk-over splash plaza rather than a deep lake with missing physics.
-  oval(c,"#d8cbb0",161,144,49,45);fountain(c,161,144,26,t);
+  // Lake is drawn from the shared terrain geometry after the park ground.
+  oval(c,"#d8cbb0",160,62,31,25);fountain(c,160,62,17,t);
   flowers(c,26,28,48,19);flowers(c,244,28,48,19);flowers(c,26,281,58,15);flowers(c,237,281,58,15);
   for(const [x,y,r,k] of [[33,82,16,"flower"],[83,28,18,"tree"],[239,83,20,"tree"],[287,81,16,"flower"],[29,213,18,"tree"],[99,250,16,"tree"],[217,264,18,"flower"],[286,218,20,"tree"]])tree(c,x,y,r,k,t);
   for(const [x,y] of [[111,119],[212,119],[111,180],[212,180]])bench(c,x,y);
-  court(c,27,185,65,40,"basket");
-  rect(c,"#a4b88b",227,190,63,51);rect(c,"#dbba83",234,197,49,37);ring(c,"#ea836e",3,259,215,11);line(c,"#62a9bd",4,246,204,271,225);
+  court(c,26,245,65,29,"basket");
+  rect(c,"#a4b88b",227,245,63,34);rect(c,"#dbba83",234,250,49,24);ring(c,"#ea836e",3,259,262,9);line(c,"#62a9bd",4,246,251,271,273);
   for(let i=0;i<3;i++){rect(c,"#6b6043",111+i*15,277,11,20);for(let j=0;j<3;j++)oval(c,"#9abd72",116+i*15,281+j*6,2.7);}
   label(c,"VICE CENTRAL PARK",160,18,12);lamp(c,160,76);lamp(c,160,240);
 }

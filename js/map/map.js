@@ -20,6 +20,8 @@ import { applyRoadGeometry, drawRoadSite, isCircleMonument, drawRoadMonument } f
 import { drawOpenSite, drawLuxuryGround, drawNeighborhoodDetails } from "./sites.js";
 import { drawDistrictRoof } from "./buildings.js";
 import { drawCoastalDestinations, drawStreetLife } from "./coastal.js";
+import { curateWaterfront, canTraverse, PROPOSED_CLEAR_CELLS } from "./terrain.js";
+import { renderProposedWaterways, drawWaterfrontGround } from "./terrain-preview.js";
 
 function mulberry32(seed) {
   let a = seed;
@@ -199,10 +201,11 @@ export function generateWorld(state) {
     }
   }
 
-  state.world.buildings = applyRoadGeometry(curateBuildings(buildings));
+  state.world.buildings = curateWaterfront(applyRoadGeometry(curateBuildings(buildings)));
+  state.world.terrainEnabled = true;
   state.world.palms = palms;
   state.world.pads = pads;
-  state.world.barrels = barrels;
+  state.world.barrels = barrels.filter(b=>canTraverse(b.x,b.y,{radius:b.r}));
 }
 
 export function renderWorld(ctx, state, view) {
@@ -260,6 +263,7 @@ export function renderWorld(ctx, state, view) {
       ctx.strokeStyle = "rgba(255,255,255,0.09)";
       ctx.lineWidth = 3;
       ctx.strokeRect(bx + 1.5, by + 1.5, BLOCK_SIZE - 3, BLOCK_SIZE - 3);
+      if (PROPOSED_CLEAR_CELLS.includes(col+","+row)) { drawWaterfrontGround(ctx,bx,by,col,row,state.time); continue; }
       if (drawRoadSite(ctx, bx, by, col, row, state.time)) continue;
       if (drawOpenSite(ctx, bx, by, col, row, state.time)) continue;
       if (drawLuxuryGround(ctx, bx, by, col, row, state.time)) continue;
@@ -269,6 +273,7 @@ export function renderWorld(ctx, state, view) {
   }
 
   drawCoast(ctx, state.world, view, state.time);
+  renderProposedWaterways(ctx, view, state.time);
   drawCoastalDestinations(ctx, state.world, view, state.time);
 
   // Interactive Downtown Pads (Safe House & Ammu-Nation)
@@ -332,6 +337,6 @@ export function renderWorld(ctx, state, view) {
     if (p.x < minX - 30 || p.x > maxX + 30 || p.y < minY - 30 || p.y > maxY + 30) continue;
     // Keep the main amusement/marina deck free of overlaid palms.
     if (p.x > 9 * CELL_SIZE && ((p.y > 966 && p.y < 1117) || (p.y > 3000 && p.y < 3170))) continue;
-    drawPalm(ctx, p, state.world.oceanX, state.time);
+    if (canTraverse(p.x,p.y,{radius:5})) drawPalm(ctx, p, state.world.oceanX, state.time);
   }
 }

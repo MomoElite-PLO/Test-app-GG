@@ -114,7 +114,7 @@ export function drawCoast(ctx, world, view, time) {
     ellipse(ctx,"#c0a273",left+17+n*16,y+5,1.5,0.8);
   }
   // Layered, gently curved surf; world-space phase prevents camera flicker.
-  const shore = y => x + Math.sin(y/96)*5 + Math.sin(y/41)*2;
+  const shore = y => x; // collision edge stays fixed; animated foam supplies organic detail
   const seaEdge=Math.max(WORLD_SIZE,view.maxX+40);
   function waterBand(offset,color) {
     ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(seaEdge,y0);ctx.lineTo(seaEdge,y1);

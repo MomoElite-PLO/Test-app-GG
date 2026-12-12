@@ -4,7 +4,7 @@ import { WORLD_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
 import { getDistrictAt } from "../map/districts.js";
-import { pointInAnyBuilding, resolveCircleBuildings } from "../physics/collision.js";
+import { pointInAnyBuilding, resolveCircleBuildings, isMovementClear, resolveFootTerrain } from "../physics/collision.js";
 import { addWantedHeat, updateWanted } from "../police/wanted.js";
 export { addWantedHeat } from "../police/wanted.js";
 import { spawnFloatingText, spawnParticles } from "../effects/effects.js";
@@ -50,7 +50,7 @@ function spawnEnemyNearPlayer(state, typeKey) {
     const dist = 420 + Math.random() * 340;
     const x = Math.max(40, Math.min(WORLD_SIZE - 200, p.x + Math.cos(angle) * dist));
     const y = Math.max(40, Math.min(WORLD_SIZE - 40, p.y + Math.sin(angle) * dist));
-    if (!pointInAnyBuilding(x, y, state.world.buildings, 20)) {
+    if (isMovementClear(state.world,x,y,"foot",20)) {
       state.enemies.push({
         id: nextEnemyId++,
         type: typeKey,
@@ -125,6 +125,7 @@ export function updateEnemies(state, dt) {
       if (!e.alive) continue;
     }
 
+    const previous={x:e.x,y:e.y};
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const dist = Math.hypot(dx, dy) || 1;
@@ -183,6 +184,7 @@ export function updateEnemies(state, dt) {
     }
 
     resolveCircleBuildings(e, state.world.buildings);
+    resolveFootTerrain(e,state.world,previous);
   }
 }
 

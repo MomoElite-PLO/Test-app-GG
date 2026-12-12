@@ -3,7 +3,7 @@
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
-import { resolveCircleBuildings } from "../physics/collision.js";
+import { resolveCircleBuildings, resolveFootTerrain } from "../physics/collision.js";
 import { getActiveWeapon } from "../weapons/selection.js";
 import { spawnFloatingText } from "../effects/effects.js";
 import { tryToggleVehicle, getActiveVehicle } from "../vehicles/vehicles.js";
@@ -43,9 +43,11 @@ export function updatePlayer(state, input, dt, canvas) {
     // On-foot movement
     p.vx = input.moveX * p.speed;
     p.vy = input.moveY * p.speed;
+    const previous={x:p.x,y:p.y};
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     resolveCircleBuildings(p, state.world.buildings);
+    resolveFootTerrain(p,state.world,previous);
 
     // Aiming (mobile right stick or desktop mouse)
     if (Math.hypot(input.aimX, input.aimY) > 0.14) {
