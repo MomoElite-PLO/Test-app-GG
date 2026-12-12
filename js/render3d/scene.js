@@ -1,5 +1,6 @@
 import {WORLD_SIZE,CELL_SIZE} from "../core/config.js";
 import {renderWorld} from "../map/map.js";
+import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
@@ -34,9 +35,8 @@ export function build3DScene(B,canvas,state){
  const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);groundMat.freeze();
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
- const heights=[];
- state.world.buildings.forEach((b,i)=>{
-  const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i);heights.push(h);
+  state.world.buildings.forEach((b,i)=>{
+  const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i);
   const facade=b.districtId==="downtown"?"#5e7896":b.districtId==="docks"?"#7e8389":b.color||"#b8a09a";
   batch(box("facade",w,h,d,facade,x,h/2,z),b.x,b.y);
   batch(box("roof",w+.09,.17,d+.09,b.color||"#9c9896",x,h+.09,z),b.x,b.y);
@@ -60,7 +60,7 @@ export function build3DScene(B,canvas,state){
  staticMeshes.clear();
  // A small procedural humanoid rig; root remains at the original world position.
  function actor(e,isPlayer=false){
-  const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,undefined),root=new B.TransformNode("actor",scene);
+  const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),root=new B.TransformNode("actor",scene);
   const body=box("jacket",.76,.91,.43,look.shirt,0,1.42,0,root);
   const chest=box("accent",.65,.09,.055,look.accent,0,1.68,.24,root);
   const hips=box("hips",.66,.26,.38,look.pants,0,.87,0,root);
@@ -75,7 +75,7 @@ export function build3DScene(B,canvas,state){
   if(look.hat!=="none"){const hat=cylinder("headwear",.17,.49,.54,look.shirt,0,2.35,0,root);if(look.hat==="helmet")hat.material=material("#354556");}
   if(e.type==="swat"){body.scaling.x=1.25;box("armor",.84,.62,.13,"#283645",0,1.43,.28,root);}
   const gun=box("held-item",.12,.14,.63,"#303b4d",.30,1.32,.48,root);gun.setEnabled(isPlayer||e.hostile);
-  const shadow=B.MeshBuilder.CreateDisc("contact-shadow",{radius:.63,tessellation:14},scene);shadow.rotation.x=Math.PI/2;shadow.position.y=.018;const shadowMat=new B.StandardMaterial("actor-shadow",scene);shadowMat.diffuseColor=new B.Color3(.035,.043,.06);shadowMat.alpha=.30;shadowMat.disableLighting=true;shadow.material=shadowMat;shadow.parent=root;
+  const shadow=B.MeshBuilder.CreateDisc("contact-shadow",{radius:.63,tessellation:14},scene);shadow.rotation.x=Math.PI/2;shadow.position.y=.018;const shadowMat=new B.StandardMaterial("actor-shadow",scene);shadowMat.backFaceCulling=false;shadowMat.diffuseColor=new B.Color3(.035,.043,.06);shadowMat.alpha=.30;shadowMat.disableLighting=true;shadow.material=shadowMat;shadow.parent=root;
   return {root,legs,arms,body,chest,head,hair,gun,shadowMat,x:e.x,y:e.y,phase:0,appearance:isPlayer?JSON.stringify(e.appearance):""};
  }
  function vehicle(v){
@@ -116,7 +116,7 @@ export function build3DScene(B,canvas,state){
   if(!render.ready){camera.position.copyFrom(desired);render.ready=true;}else B.Vector3.LerpToRef(camera.position,desired,Math.min(1,dt*11),camera.position);
   camera.setTarget(lookAt);scene.render();
  }
- function pick(x,y,rect){const sx=(x-rect.left)*engine.getRenderWidth()/rect.width,sy=(y-rect.top)*engine.getRenderHeight()/rect.height;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
+ function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  return {render,pick,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }

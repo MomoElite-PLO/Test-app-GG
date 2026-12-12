@@ -13,7 +13,7 @@ export function create3DView({state,input,hud,canvas,events}){
  async function start(){if(active||loading)return;loading=true;toggle.disabled=true;toggle.textContent="3D…";try{
   const B=await loadBabylon();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
   overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-  scene=build3DScene(B,overlay,state);scene.setQuality(quality);yaw=state.player.angle;input.mobileReset?.();
+  scene=build3DScene(B,overlay,state);scene.setQuality(quality);yaw=state.player.angle;scene.render(.016,yaw,quality);input.mobileReset?.();
   input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
   active=true;panel.hidden=false;panel.style.display="flex";toggle.textContent="2D";overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();stop("3D context lost — classic view restored");},{once:true});
   toast("3D PROTOTYPE · Q/R OR VIEW BUTTONS TO ROTATE");
