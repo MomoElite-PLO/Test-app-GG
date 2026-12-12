@@ -1,7 +1,7 @@
 // Top-left 10x10 radar minimap + expandable full tactical map
 
 import { WORLD_SIZE, GRID_COLS, GRID_ROWS, CELL_SIZE } from "../core/config.js";
-import { getDistrictAt, getDistrictForCell, getGridLabelAt } from "../map/map.js";
+import { getDistrictAt, getDistrictForCell, getGridLabelAt } from "../map/districts.js";
 
 export function createMinimap() {
   const miniCanvas = document.getElementById("minimap-canvas");

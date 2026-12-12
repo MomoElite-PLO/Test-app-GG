@@ -1,14 +1,15 @@
 // Core bootstrap & game loop for VICE GRID VI
 
+import { createFeatureRuntime } from "./core/features.js";
 import { createInitialState } from "./core/state.js";
 import { createInput } from "./core/input.js";
 import { events } from "./core/events.js";
 import { generateWorld, renderWorld } from "./map/map.js";
 import { updatePlayer, renderPlayer, setPlayerAppearance } from "./player/player.js";
 import { updateWeapons, renderWeapons, selectWeapon } from "./weapons/weapons.js";
-import { spawnInitialVehicles, updateVehicles, renderVehicles } from "./entities/vehicles.js";
-import { updateEnemies, renderEnemies } from "./entities/enemies.js";
-import { updateEffects, renderGroundEffects, renderTopEffects } from "./entities/effects.js";
+import { spawnInitialVehicles, updateVehicles, renderVehicles } from "./vehicles/vehicles.js";
+import { updateEnemies, renderEnemies } from "./npcs/enemies.js";
+import { updateEffects, renderGroundEffects, renderTopEffects } from "./effects/effects.js";
 import { createMinimap } from "./ui/minimap.js";
 import { createHud } from "./ui/hud.js";
 
@@ -37,6 +38,8 @@ const input = createInput(canvas, {
   onCloseModals: () => hud.closeAllModals(),
 });
 
+const features = createFeatureRuntime({ state, events, hud, minimap, input, canvas });
+
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
   state,
@@ -64,6 +67,7 @@ function tick(now) {
   updateWeapons(state, input, dt);
   updateEnemies(state, dt);
   updateEffects(state, dt);
+  if (!state.paused && !state.gameOver) features.update(dt);
 
   // Smooth camera follow + screen shake
   const targetZoom = state.player.inVehicleId !== null ? 0.86 : 1.04;
@@ -113,6 +117,7 @@ function renderFrame() {
   renderPlayer(ctx, state);
   renderWeapons(ctx, state);
   renderTopEffects(ctx, state);
+  features.render(ctx, view);
 
   ctx.restore();
 

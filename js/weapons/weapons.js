@@ -1,71 +1,16 @@
 // Weapon firing, ballistics, explosions, flamethrower burn, and rendering
 
-import { audio } from "../core/audio.js";
+import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { pointInAnyBuilding } from "../map/map.js";
-import { spawnParticles, spawnShockwave, spawnScorch } from "../entities/effects.js";
-import { addWantedHeat, damageEnemy } from "../entities/enemies.js";
-import { damageVehicle } from "../entities/vehicles.js";
-import { damagePlayer } from "../player/player.js";
-
-export function getActiveWeapon(state) {
-  return state.weapons[state.player.weaponIndex] || state.weapons[0];
-}
-
-export function selectWeapon(state, index) {
-  const clamped = ((index % state.weapons.length) + state.weapons.length) % state.weapons.length;
-  state.player.weaponIndex = clamped;
-  state.player.spinUp = 0;
-  audio.playUiClick();
-  events.emit("weapon:changed", { index: clamped, weapon: state.weapons[clamped] });
-}
-
-export function triggerExplosion(state, x, y, radius = 120, maxDamage = 125) {
-  audio.playExplosion();
-  state.camera.shake = Math.min(26, state.camera.shake + 15);
-  spawnShockwave(state, x, y, radius, "#ff7b29");
-  spawnScorch(state, x, y, radius * 0.42);
-  spawnParticles(state, x, y, 28, "#ff9f43", 280);
-  spawnParticles(state, x, y, 16, "#ff2e63", 200);
-
-  // Damage enemies
-  for (const e of state.enemies) {
-    if (!e.alive) continue;
-    const d = Math.hypot(e.x - x, e.y - y);
-    if (d < radius) {
-      const falloff = 1 - d / radius;
-      damageEnemy(state, e, maxDamage * (0.4 + 0.6 * falloff), true);
-    }
-  }
-
-  // Damage vehicles
-  for (const v of state.vehicles) {
-    if (v.wrecked) continue;
-    const d = Math.hypot(v.x - x, v.y - y);
-    if (d < radius + 24) {
-      damageVehicle(state, v, maxDamage * 0.8);
-    }
-  }
-
-  // Chain-react barrels
-  for (const barrel of state.world.barrels) {
-    if (!barrel.alive) continue;
-    const d = Math.hypot(barrel.x - x, barrel.y - y);
-    if (d < radius) {
-      barrel.alive = false;
-      setTimeout(() => triggerExplosion(state, barrel.x, barrel.y, 130, 120), 60);
-    }
-  }
-
-  // Self splash if too close (reduced so player can still have fun)
-  const pd = Math.hypot(state.player.x - x, state.player.y - y);
-  if (pd < radius * 0.75) {
-    damagePlayer(state, (1 - pd / (radius * 0.75)) * 38);
-  }
-
-  addWantedHeat(state, 14);
-  events.emit("explosion", { x, y, radius });
-}
+import { pointInAnyBuilding } from "../physics/collision.js";
+import { spawnParticles } from "../effects/effects.js";
+import { damageEnemy } from "../npcs/enemies.js";
+import { addWantedHeat } from "../police/wanted.js";
+import { damageVehicle, triggerExplosion } from "../core/combat.js";
+import { getActiveWeapon } from "./selection.js";
+export { getActiveWeapon, selectWeapon } from "./selection.js";
+export { triggerExplosion } from "../core/combat.js";
+import { damagePlayer } from "../player/health.js";
 
 export function updateWeapons(state, input, dt) {
   const p = state.player;

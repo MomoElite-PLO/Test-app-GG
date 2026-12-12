@@ -1,58 +1,45 @@
-# VICE GRID VI — Modular Architecture & Parallel AI Rulebook
+# VICE GRID VI — Architecture v2
 
-This project uses native browser ES Modules (`<script type="module">`) with **zero build tools required**, so it deploys directly to **GitHub Pages** and can be worked on by multiple AI agents (e.g., Gemini in Antigravity + ChatGPT in Codex) on parallel Git branches without stepping on each other.
+Mobile-friendly 2D top-down Canvas game, native browser ES modules, zero-build GitHub Pages deployment. Root index.html loads js/main.js. Preserve the baseline; no engine migration or runtime dependencies are introduced.
 
----
+## Module ownership
+| Lane | Responsibility |
+| --- | --- |
+| js/core | Bootstrap, shared state/config, input, event bus, feature registry, cross-system combat |
+| js/map | Seeded world generation, districts, roads/buildings, renderer |
+| js/player | Movement, appearance, health, respawn, future inventory/progression |
+| js/weapons | Catalog, selection, projectile simulation/rendering, future attachments |
+| js/vehicles | Vehicle catalog, driving, entry/exit, renderer |
+| js/npcs | Civilians, gangs, NPC AI and spawning (including existing police NPC behavior) |
+| js/police | Wanted heat, escalation, decay; future pursuit AI |
+| js/effects | Particles, shockwaves, ground/top effects |
+| js/physics | Shared collision queries and resolution |
+| js/economy | Pickups, future purchases/rewards/shops |
+| js/missions | Future objectives and mission progression |
+| js/environment | Future atmosphere, weather and day/night |
+| js/audio | Procedural audio, future sound assets |
+| js/persistence | Save/load and compatibility |
+| js/ui | HUD, minimap, menus; CSS in css/ |
+| assets | Licensed static resources |
+| tests | Unit and regression tests |
 
-## Folder Lanes (Ownership Boundaries)
+Legacy js/entities/* and js/core/audio.js are compatibility exports. Selected public functions retain their former exports. New code should import the canonical owner. Police spawning and steering still live in NPCs; future extraction must preserve behavior. Shared state remains mutable; rules below are logical boundaries, not security isolation.
 
-When spinning up a parallel feature branch, assign each AI to a specific lane and instruct it **not** to edit files in another branch's lane.
+## Feature extensions
+Each lane exports an array named features from its features.js. Add an entry in your own lane rather than modifying main.js:
+```js
+export const features = [{
+  id: "map:landmarks",
+  init({ state, events, hud }) {
+    const off = events.on("hud:toast", message => { /* optional listener */ });
+    // hud.registerHudAction({ id: "map-landmarks", label: "MAP+", onClick() {} });
+    return { update(dt) {}, render(ctx, view) {}, dispose() { off(); } };
+  }
+}];
+```
+Init runs once after baseline world, HUD and input. Update hooks run after baseline simulation when not paused or game over; render hooks run in world coordinates after existing top effects with Canvas state saved/restored. Render must not mutate simulation. IDs are namespaced and unique. New layers, initialization order or shared interface changes require integration review. Use scoped CSS and dynamic HUD slots.
 
-| Lane / Folder | Responsibility | Safe to Sub-Modularize Later? |
-| :--- | :--- | :--- |
-| `js/core/` | Shared config, `state.js`, `events.js` (EventBus), `audio.js`, `input.js` | Keep edits minimal on feature branches |
-| `js/map/` | 10x10 city blocks, districts, landmarks, buildings, collision | Yes (e.g., `districts.js`, `interiors.js`, `weather.js`) |
-| `js/player/` | Player movement, stats, appearance/skins, perks, progression | Yes (e.g., `customizer.js`, `perks.js`, `inventory.js`) |
-| `js/weapons/` | Weapon catalog, firing, projectiles, attachments, gun workbench | Yes (e.g., `attachments.js`, `reload.js`, `workbenchUI.js`) |
-| `js/entities/` | Enemies (civilians/gangs/police/SWAT), vehicles, particles/FX | Yes (e.g., `policeAI.js`, `helicopters.js`, `missions.js`) |
-| `js/ui/` | HUD bars, minimap/full map, extensible plugin button/modal slots | Use `hud.registerHudAction()` instead of editing `index.html` |
+## Parallel development
+Read AGENTS.md and docs/MODULE_CONTRACTS.md. Work from an approved baseline, one short-lived branch and one assigned lane per task. Core, root HTML, global CSS, state/event schemas, asset manifest and contracts are integration-owned. Merge one PR at a time into an integration branch; rerun tests after each merge. Main is the approved deployment source. A clean Git merge does not prove compatibility.
 
----
-
-## How to Avoid Merge Conflicts Across Parallel Branches
-
-1. **Register new HUD buttons dynamically instead of editing `index.html`:**
-   ```js
-   // Inside your feature module (e.g., js/player/customizer.js or js/weapons/workbench.js):
-   hud.registerHudAction({
-     id: "customizer",
-     label: "STYLE",
-     onClick: () => hud.openPluginModal("CHARACTER CUSTOMIZER", buildCustomizerDom()),
-   });
-   ```
-2. **Communicate between features with `js/core/events.js`:**
-   Use `events.emit(...)` and `events.on(...)` instead of hard-wiring cross-module dependencies.
-   Built-in events:
-   - `player:shoot`
-   - `player:appearanceChanged`
-   - `player:wasted`
-   - `weapon:changed`
-   - `enemy:killed`
-   - `wanted:changed`
-   - `vehicle:toggle`
-   - `explosion`
-   - `hud:toast`
-3. **Keep `js/main.js` tiny:**
-   If you create a new feature module, export a single `initMyFeature({ state, events, hud })` function and add just **one import + one call** inside `js/main.js`.
-4. **Add new CSS in a separate file or cleanly scoped block:**
-   For large feature UIs, either add scoped class names (e.g., `.customizer-*`, `.workbench-*`) at the bottom of `css/style.css` or inject a feature `<link>` stylesheet.
-
----
-
-## Example Parallel Branch Prompts
-
-- **Branch 1 (`feature/gun-upgrades` — e.g. ChatGPT Codex):**
-  > Read `ARCHITECTURE.md`. Working strictly inside `js/weapons/` (plus one bootstrap call in `js/main.js`), add weapon attachments (`optic`, `barrel`, `mag`, `skin`), reload/magazine mechanics, and a Gun Workbench UI registered via `hud.registerHudAction()`. Do not edit `js/player/`.
-
-- **Branch 2 (`feature/character-customizer` — e.g. Gemini Antigravity):**
-  > Read `ARCHITECTURE.md`. Working strictly inside `js/player/` (plus one bootstrap call in `js/main.js`), add a Character Customizer modal using `setPlayerAppearance()` and `hud.registerHudAction()` with outfits, neon trims, hats, and passive perks. Do not edit `js/weapons/`.
+See docs/GAME_DESIGN.md, docs/VISUAL_STANDARDS.md, docs/TESTING.md, docs/PARALLEL_WORKFLOW.md and docs/ROADMAP.md.
