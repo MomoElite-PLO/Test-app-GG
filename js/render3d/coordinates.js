@@ -36,3 +36,16 @@ export function followTarget({auto=true,manual=false,aiming=false,vehicleAngle=n
  if(!aiming&&Math.hypot(dx,dy)>.12)return Math.atan2(dy,dx);
  return target;
 }
+
+export function swipeDelta(dx,dy,width,height,sensitivity=1,inverted=false){
+ const short=Math.max(180,Math.min(width||390,height||390)),factor=Math.max(.65,Math.min(1.7,390/short))*Math.max(.35,Math.min(2.5,sensitivity));
+ return {yaw:-dx*.008*factor,pitch:dy*.004*factor*(inverted?-1:1)};
+}
+// SMART preserves the camera while a direction is held. It can gently recenter
+// once the movement gesture ends, without steering feedback or forced orbit.
+export function mobileFollowTarget({mode="smart",manual=false,aiming=false,vehicleAngle=null,moving=false,released=false,lastHeading=null,target}){
+ if(mode==="free"||manual||aiming)return target;
+ if(Number.isFinite(vehicleAngle))return vehicleAngle;
+ if(mode==="smart"&&!moving&&released&&Number.isFinite(lastHeading))return lastHeading;
+ return target;
+}

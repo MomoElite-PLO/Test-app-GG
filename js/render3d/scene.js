@@ -4,7 +4,7 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
-import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance} from "./coordinates.js";
+import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle} from "./coordinates.js";
 
 export function build3DScene(B,canvas,state){
  const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,disableWebGL2Support:false});
@@ -76,7 +76,7 @@ export function build3DScene(B,canvas,state){
   if(e.type==="swat"){body.scaling.x=1.25;box("armor",.84,.62,.13,"#283645",0,1.43,.28,root);}
   const gun=box("held-item",.12,.14,.63,"#303b4d",.30,1.32,.48,root);gun.setEnabled(isPlayer||e.hostile);
   const shadow=B.MeshBuilder.CreateDisc("contact-shadow",{radius:.63,tessellation:14},scene);shadow.rotation.x=Math.PI/2;shadow.position.y=.018;const shadowMat=new B.StandardMaterial("actor-shadow",scene);shadowMat.backFaceCulling=false;shadowMat.diffuseColor=new B.Color3(.035,.043,.06);shadowMat.alpha=.30;shadowMat.disableLighting=true;shadow.material=shadowMat;shadow.parent=root;
-  return {root,legs,arms,body,chest,head,hair,gun,shadowMat,x:e.x,y:e.y,phase:0,appearance:isPlayer?JSON.stringify(e.appearance):""};
+  return {root,legs,arms,body,chest,head,hair,gun,shadowMat,x:e.x,y:e.y,phase:0,visualYaw:modelYaw(e.angle||0),stride:0,appearance:isPlayer?JSON.stringify(e.appearance):""};
  }
  function vehicle(v){
   const root=new B.TransformNode("car",scene),w=v.h*S,d=v.w*S;
@@ -94,16 +94,16 @@ export function build3DScene(B,canvas,state){
  function disposeRig(a){a.root.dispose(false,false);a.shadowMat?.dispose();}
  function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
  function animate(a,e,dt,armed){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
-  a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const walking=d>.04&&dt>0,step=walking?Math.sin(a.phase)*.55:0;
-  a.legs[0].rotation.x=step;a.legs[1].rotation.x=-step;a.arms[0].rotation.x=armed?-1.12:-step*.7;a.arms[1].rotation.x=armed?-1.12:step*.7;
-  place(a.root,e);
+  a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const speed=dt>0?d/dt:0,amp=Math.min(.72,speed/310*.72);a.stride+=(amp-a.stride)*(1-Math.exp(-dt*15));const step=Math.sin(a.phase)*a.stride;
+  a.legs[0].rotation.x=step;a.legs[1].rotation.x=-step;const arm0=armed?-1.12:-step*.7,arm1=armed?-1.12:step*.7;for(const [i,target] of [[0,arm0],[1,arm1]])a.arms[i].rotation.x+=(target-a.arms[i].rotation.x)*(1-Math.exp(-dt*18));
+  const pos=worldTo3D(e.x,e.y);a.root.position.set(pos.x,pos.y,pos.z);a.visualYaw=armed?modelYaw(e.angle||0):followAngle(a.visualYaw,modelYaw(e.angle||0),dt,17);a.root.rotation.y=a.visualYaw;
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
- function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false}={}){
+ function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false}={}){
   const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
-  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,true);
+  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,playerAiming||precision);
   const gun=getActiveWeapon(state);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   sync(actors,state.enemies.filter(e=>e.alive&&near(e)),e=>actor(e),(m,e)=>animate(m,e,dt,e.hostile));
@@ -121,7 +121,7 @@ export function build3DScene(B,canvas,state){
   const desired=new B.Vector3(focus.x-Math.cos(yaw)*dist+Math.sin(yaw)*wobble,height+wobble,focus.z-Math.sin(yaw)*dist-Math.cos(yaw)*wobble);
   const lookAt=new B.Vector3(focus.x+Math.cos(yaw)*1.35,targetHeight,focus.z+Math.sin(yaw)*1.35);
   const shoulder=precision&&dist>2?.72:0;desired.x+=Math.sin(yaw)*shoulder;desired.z-=Math.cos(yaw)*shoulder;lookAt.x+=Math.sin(yaw)*shoulder;lookAt.z-=Math.cos(yaw)*shoulder;
-  camera.fov=precision?.86:1.06;
+  camera.fov+=( (precision?.86:1.06)-camera.fov)*(1-Math.exp(-dt*13));
   camera.position.copyFrom(desired);
   camera.setTarget(lookAt);scene.render();
  }
