@@ -18,7 +18,10 @@ export function mountPremiumHud({state,events,input}){
   const style=node("link");style.rel="stylesheet";style.href=new URL("./premium.css",import.meta.url).href;document.head.append(style);
   shell.classList.add("vg-premium");
   const status=byId("hud-top-right"),wanted=byId("wanted-stars"),weaponWrap=byId("weapon-bar-wrap"),drawer=byId("weapon-drawer"),grid=byId("weapon-grid");
-  const cash=byId("cash-val"),hp=byId("hp-text"),armor=byId("armor-text"),carButton=byId("btn-mobile-car");
+  const carButton=byId("btn-mobile-car"),prompt=byId("interact-prompt");
+  function activateVehicle(){if(prompt.classList.contains("vg-interact-action"))input.justPressedCar=true;}
+  function keyActivate(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();activateVehicle();}}
+  prompt.addEventListener("click",activateVehicle);prompt.addEventListener("keydown",keyActivate);
   const heat=node("div","vg-heat","VCPD · CLEAR");heat.setAttribute("aria-live","polite");wanted.after(heat);
   const amount=node("div","vg-cash-change");amount.hidden=true;status.append(amount);
   const district=node("div","vg-district-entry");district.hidden=true;district.setAttribute("aria-live","polite");shell.append(district);
@@ -67,13 +70,15 @@ export function mountPremiumHud({state,events,input}){
       gauge.style.setProperty("--speed",Math.min(1,Math.abs(car.speed)/Math.max(1,car.maxSpeed))*100+"%");
       const pct=Math.max(0,Math.min(100,car.hp/Math.max(1,car.maxHp)*100));conditionFill.style.width=pct+"%";write(conditionText,"CONDITION "+Math.round(pct)+"%");
     }
+    const canInteract=!!car||state.vehicles.some(v=>!v.wrecked&&Math.hypot(v.x-p.x,v.y-p.y)<58);
+    prompt.classList.toggle("vg-interact-action",canInteract);if(canInteract){prompt.setAttribute("role","button");prompt.tabIndex=0;}else{prompt.removeAttribute("role");prompt.removeAttribute("tabindex");}
     write(carButton,car?"EXIT":"CAR");carButton.setAttribute("aria-label",car?"Exit vehicle":"Enter nearby vehicle");
     write(ammoLabel,ammo(state,w));write(centerName,w.name);write(centerRole,w.role);write(centerAmmo,"AMMO "+ammo(state,w));
     if(!drawer.classList.contains("hidden"))for(const {card,w:slot,count} of cardInfo){const selected=w.id===slot.id;card.classList.toggle("active",selected);card.setAttribute("aria-pressed",String(selected));write(count,ammo(state,slot));}
   }
   update();
   return {update,dispose(){
-    off();style.remove();shell.classList.remove("vg-premium","vg-driving");status.classList.remove("vg-damaged");wanted.classList.remove("vg-cooling");
+    off();prompt.removeEventListener("click",activateVehicle);prompt.removeEventListener("keydown",keyActivate);prompt.classList.remove("vg-interact-action");prompt.removeAttribute("role");prompt.removeAttribute("tabindex");style.remove();shell.classList.remove("vg-premium","vg-driving");status.classList.remove("vg-damaged");wanted.classList.remove("vg-cooling");
     for(const e of [heat,amount,district,vehicle,ammoLabel,quickRow,center])e.remove();
     grid.classList.remove("vg-wheel");
     for(const {card,w} of cardInfo){card.style.removeProperty("--wx");card.style.removeProperty("--wy");card.replaceChildren(node("h3","",w.key+". "+w.name),node("div","w-role",w.role),node("p","",w.description));}

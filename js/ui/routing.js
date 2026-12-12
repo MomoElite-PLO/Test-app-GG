@@ -28,7 +28,7 @@ export function createRouter(world, size=4160, cell=416, step=52) {
       const p=point(i),x=i%n,y=Math.floor(i/n);
       for(const j of [x>0?i-1:-1,x<n-1?i+1:-1,y>0?i-n:-1,y<n-1?i+n:-1]){
         if(j<0||blocked[j])continue;const q=point(j);
-        if(!clear((p.x+q.x)/2,(p.y+q.y)/2))continue;
+        if(world.buildings.some(b=>Math.max(p.x,q.x)>b.x-18&&Math.min(p.x,q.x)<b.x+b.w+18&&Math.max(p.y,q.y)>b.y-18&&Math.min(p.y,q.y)<b.y+b.h+18))continue;
         const rd=v=>Math.min(v%cell,cell-v%cell);
         const road=Math.min(rd(q.x),rd(q.y))<=step/2;
         const next=g+step*(road?1:1.65);

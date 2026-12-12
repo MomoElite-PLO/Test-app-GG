@@ -15,7 +15,7 @@ export function createMinimap(){
   const card=modal.querySelector(".map-card");
   const cache=document.createElement("canvas");cache.width=cache.height=1024;
   const c=cache.getContext("2d");
-  let state,worldRef,router,waypoint=null,route=[],lastRoute=-Infinity,lastPosition=null;
+  let state,worldRef,router,waypoint=null,route=[],lastRoute=-Infinity,lastPosition=null,arrivedUntil=-Infinity;
   let miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2};
   const controls=document.createElement("div");controls.className="vg-map-tools";
   controls.append(button("−","Zoom minimap out",()=>miniZoom=clamp(miniZoom-1,1,5)),
@@ -31,6 +31,7 @@ export function createMinimap(){
     button("CLEAR","Clear destination",clear));
   card.insertBefore(toolbar,full);full.after(detail);
   const legend=card.querySelector(".map-legend");
+  const routeLegend=document.createElement("span");routeLegend.textContent="◆ Waypoint · Cyan GPS";legend.append(routeLegend);
   function changeZoom(next,anchor=null){
     const old=zoom;zoom=clamp(next,1,8);
     if(anchor){center.x=anchor.x+(center.x-anchor.x)*old/zoom;center.y=anchor.y+(center.y-anchor.y)*old/zoom;}
@@ -107,7 +108,7 @@ export function createMinimap(){
     if(!state||!router)return;
     const p=worldAt(x,y);if(p.x<0||p.y<0||p.x>WORLD_SIZE||p.y>WORLD_SIZE)return;
     const near=state.world.pads.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<Math.max(45,WORLD_SIZE/zoom/30));
-    waypoint=router.snap(near||p);lastRoute=-Infinity;lastPosition=null;
+    waypoint=router.snap(near||p);route=[];lastRoute=-Infinity;lastPosition=null;arrivedUntil=-Infinity;
   }
   const pointers=new Map();let moved=false;
   full.style.touchAction="none";
@@ -140,14 +141,14 @@ export function createMinimap(){
       if(waypoint&&state.time-lastRoute>.45&&(!lastPosition||Math.hypot(p.x-lastPosition.x,p.y-lastPosition.y)>24||state.time-lastRoute>2)){
         route=router.route(p,waypoint);lastPosition={x:p.x,y:p.y};lastRoute=state.time;
       }
-      if(waypoint&&Math.hypot(p.x-waypoint.x,p.y-waypoint.y)<32){clear();status.textContent="DESTINATION REACHED";}
-      else if(waypoint){
+      if(waypoint&&Math.hypot(p.x-waypoint.x,p.y-waypoint.y)<32){clear();arrivedUntil=state.time+2.5;}
+      if(waypoint){
         const dist=route.reduce((a,q,i)=>a+(i?Math.hypot(q.x-route[i-1].x,q.y-route[i-1].y):Math.hypot(q.x-p.x,q.y-p.y)),0);
         const q=route.find(q=>Math.hypot(q.x-p.x,q.y-p.y)>35)||waypoint;
         const compass=["E","SE","S","SW","W","NW","N","NE"][(Math.round(Math.atan2(q.y-p.y,q.x-p.x)/(Math.PI/4))+8)%8];
         status.textContent=route.length?"GPS "+compass+" · "+Math.round(dist)+" u":"NO ROUTE";
         detail.textContent=getDistrictAt(waypoint.x,waypoint.y).name+" · "+status.textContent+" · Tap to replace";
-      }else{status.textContent="N ↑ · TAP FOR MAP";detail.textContent="Tap a location to set a waypoint · Drag / pinch to explore";}
+      }else{status.textContent=state.time<arrivedUntil?"DESTINATION REACHED":"N ↑ · TAP FOR MAP";detail.textContent="Tap a location to set a waypoint · Drag / pinch to explore";}
       draw(miniCtx,mini,miniZoom,p,false);
       if(!modal.classList.contains("hidden"))draw(fullCtx,full,zoom,center,true);
     },

@@ -121,3 +121,14 @@
   #game-shell.vg-premium .vg-map-toolbar,#game-shell.vg-premium .vg-map-detail,#game-shell.vg-premium .map-legend{grid-column:2;flex-wrap:wrap;}
 }
 @media(prefers-reduced-motion:reduce){#game-shell.vg-premium .star,#game-shell.vg-premium .bar-fill{animation:none!important;transition:none!important;}}
+
+#game-shell.vg-premium #interact-prompt.vg-interact-action{pointer-events:auto;cursor:pointer;min-height:36px;display:flex;align-items:center;justify-content:center;}
+@media(max-width:500px) and (max-height:690px){
+  #game-shell.vg-premium{--vg-map:clamp(102px,31vw,126px);--vg-status:clamp(128px,43vw,162px);}
+  #game-shell.vg-premium #hud-top-right{padding:5px;gap:4px;}
+  #game-shell.vg-premium .bar-track{height:16px;}
+  #game-shell.vg-premium .stick-zone{bottom:calc(var(--vg-bottom) + 66px);}
+  #game-shell.vg-premium #btn-mobile-car{bottom:calc(var(--vg-bottom) + 187px);}
+  #game-shell.vg-premium:has(#mobile-controls:not(.hidden)) .vg-vehicle-hud{right:calc(var(--vg-right) + 60px);bottom:calc(var(--vg-bottom) + 190px);width:96px;}
+  #game-shell.vg-premium #toast-banner{top:calc(var(--vg-top) + var(--vg-map) + 52px);}
+}
