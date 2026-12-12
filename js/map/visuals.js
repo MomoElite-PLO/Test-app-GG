@@ -13,6 +13,9 @@ const landmarks = {
   "4,3": ["VICE TOWER", "tower"], "5,5": ["STAR ARENA", "arena"],
   "1,2": ["SOL MARKET", "market"], "1,7": ["PORT TERMINAL", "port"],
   "8,3": ["OCEAN PALACE", "hotel"], "7,7": ["PALM CLUB", "club"],
+  "3,3": ["VICE POLICE HQ", "police"], "6,6": ["VICE GENERAL HOSPITAL", "hospital"],
+  "5,3": ["DIAMOND CASINO", "casino"], "6,7": ["VICE CITY MALL", "mall"],
+  "0,7": ["PORT FUEL TERMINAL", "fuel"], "8,4": ["NEON ARCADE", "arcade"],
 };
 function hash(x, y, n = 0) {
   const v = Math.sin(x * 12.9898 + y * 78.233 + n * 37.719) * 43758.5453;
@@ -233,14 +236,14 @@ export function drawRoofDetails(ctx,b,landmark) {
   rect(ctx,"rgba(11,17,27,.87)",cx-nameWidth/2,cy+r+7,nameWidth,17);
   label(ctx,name,cx,cy+r+15,"#fff1c9",Math.min(11,Math.floor((nameWidth-8)/name.length*1.65)));
 }
-export function drawPalm(ctx,p,oceanX) {
+export function drawPalm(ctx,p,oceanX,time=0) {
   const x=p.x>=9*CELL_SIZE+ROAD_WIDTH/2?Math.min(p.x,oceanX-15):p.x;
   const y=p.y,r=p.r,rotation=hash(p.x,p.y)*TAU;
   ctx.save();ctx.translate(x,y);
   ellipse(ctx,"rgba(0,0,0,.28)",r*.48,r*.5,r*1.0,r*.63,.35);
   ctx.rotate(rotation);
   for(let i=0;i<8;i++){
-    ctx.rotate(TAU/8);
+    ctx.rotate(TAU/8 + Math.sin(time*.8+i+p.x*.017)*.012);
     ctx.beginPath();ctx.moveTo(0,0);
     ctx.bezierCurveTo(r*.45,-r*.55,r*1.13,-r*.3,r*1.32,0);
     ctx.bezierCurveTo(r*.8,r*.36,r*.35,r*.22,0,0);
