@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {swipeDelta,mobileFollowTarget,angleDelta,followAngle,movementIntent,followTarget,worldTo3D,screenVector,modelYaw,buildingHeight,cameraClearDistance,WORLD_SCALE} from "../js/render3d/coordinates.js";
+import {lockedCameraPose,lockedShoulder,lockedLookDelta,AIM_PLANE,swipeDelta,mobileFollowTarget,angleDelta,followAngle,movementIntent,followTarget,worldTo3D,screenVector,modelYaw,buildingHeight,cameraClearDistance,WORLD_SCALE} from "../js/render3d/coordinates.js";
 import {BABYLON_URL} from "../js/render3d/loader.js";
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-9);
 test("world axes preserve existing coordinates",()=>assert.deepEqual(worldTo3D(160,320,2),{x:10,y:2,z:20}));
@@ -16,3 +16,7 @@ test("camera follows actual movement and vehicle heading; aim and look can hold"
 
 test("swipe delta is direct, scalable and optionally inverted",()=>{const a=swipeDelta(100,40,844,390);close(a.yaw,-.8);close(a.pitch,.16);close(swipeDelta(100,40,390,844,2,true).pitch,-.32);close(swipeDelta(50,20,844,390).yaw,a.yaw/2);});
 test("smart camera holds while moving, recenters on release, respects aim and free look",()=>{const a={mode:"smart",moving:true,lastHeading:1,target:0};assert.equal(mobileFollowTarget(a),0);assert.equal(mobileFollowTarget({...a,moving:false,released:true}),1);assert.equal(mobileFollowTarget({...a,moving:false,released:true,manual:true}),0);assert.equal(mobileFollowTarget({...a,moving:false,released:true,aiming:true}),0);assert.equal(mobileFollowTarget({...a,mode:"free",vehicleAngle:2}),0);assert.equal(mobileFollowTarget({...a,vehicleAngle:2}),2);});
+
+test("center ray meets planar shot axis from every heading and pitch",()=>{for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2,.78])for(const pitch of [.045,.12,.26]){const pose=lockedCameraPose(10,20,yaw,6,pitch,1.5);close(pose.target.y,AIM_PLANE);close(pose.target.x,10+9*Math.cos(yaw));close(pose.target.z,20+9*Math.sin(yaw));close(pose.aim.x,Math.cos(yaw));close(pose.aim.y,Math.sin(yaw));assert.ok(pose.position.y>pose.target.y);}});
+test("locked camera shoulder clips before wall",()=>{assert.equal(lockedShoulder({x:100,y:100},0,4,1.5,[]),1.5);assert.ok(lockedShoulder({x:100,y:100},0,4,1.5,[{x:30,y:70,w:35,h:16}])<1.5);});
+test("locked look precise aim is slower without axis reversal",()=>{const a=lockedLookDelta(100,20,844,390),b=lockedLookDelta(100,20,844,390,1,false,true);close(a.yaw,-.58);close(b.yaw,a.yaw*.62);close(lockedLookDelta(100,20,844,390,1,true).pitch,-a.pitch);});

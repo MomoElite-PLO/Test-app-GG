@@ -27,3 +27,6 @@ Then open `http://localhost:8000` in your browser (or just open the folder in Go
 
 ## Architecture v2 development
 See [architecture](ARCHITECTURE.md), [AI instructions](AGENTS.md), [module contracts](docs/MODULE_CONTRACTS.md) and [parallel workflow](docs/PARALLEL_WORKFLOW.md). Run `npm test` with Node 22+ (no installation required). See [testing checklist](docs/TESTING.md). Main remains the deployment source.
+
+### Mobile V2.2
+LOCKED camera is the default: swipe to turn the character and center aim together, left stick to strafe or backpedal, hold/drag the large FIRE pad, tap AIM for closer view. CAM can select legacy modes. LAYOUT repositions buttons.

@@ -61,3 +61,15 @@ export function smoothMotion(previous,target,dt){
  return Math.hypot(x,y)<.012?{x:0,y:0}:{x,y};
 }
 export function thumbPixels(vector){return {x:vector.dx,y:vector.dy};}
+
+// Open camera area extends into the upper movement half; an already-held
+// movement pointer never changes role when it crosses the screen.
+export function touchRegion(x,y,width,height,{leftHand=false,moving=false,driving=false,tapMove=false,locked=true}={}){
+ const movementSide=(x<width*.48)!==leftHand;
+ // Mirrored left-handed divider is exactly symmetric.
+ const side=leftHand?x>width*.52:movementSide;
+ if(driving)return side?"move":"look";
+ if(!locked)return side?(tapMove?"tap":"move"):"look";
+ if(side&&y>height*.43&&!moving)return tapMove?"tap":"move";
+ return "look";
+}

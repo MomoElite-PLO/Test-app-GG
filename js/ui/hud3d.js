@@ -12,11 +12,11 @@ function weaponThumbnail(w){
 }
 export function hud3d({state,input,hud,events}){
  if(typeof document==="undefined"||!input||!hud)return {};
- const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-2.1.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
+ const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-2.2.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
  let cfg;try{cfg=loadHud(localStorage);}catch{cfg=defaultHud();}input.touchSettings.joystickSize=cfg.joystickSize;for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];
  input.precisionAim=false;
  const aim=button("AIM",()=>{if(state.player.inVehicleId!==null)return;input.precisionAim=!input.precisionAim;aim.setAttribute("aria-pressed",String(input.precisionAim));});aim.className="vg3-precision";aim.setAttribute("aria-pressed","false");root.append(aim);
- const compass=el("div","vg3-compass"),build=el("div","vg3-build","3D · V2.1.0"),reticle=el("div","vg3-reticle");reticle.setAttribute("aria-hidden","true");
+ const compass=el("div","vg3-compass"),build=el("div","vg3-build","3D · V2.2.0"),reticle=el("div","vg3-reticle");reticle.setAttribute("aria-hidden","true");
  for(let i=0;i<4;i++)reticle.append(el("i","vg3-line vg3-line-"+i));reticle.append(el("b","vg3-dot"));
  shell.append(compass,build,reticle);
  const controls={move:$("stick-move"),aim:$("stick-aim"),fire:root.querySelector(".vg-touch-fire"),action:$("btn-mobile-car"),precision:aim};
@@ -38,10 +38,10 @@ export function hud3d({state,input,hud,events}){
  }
  const resize=()=>apply();window.addEventListener("resize",resize);apply();
  const edit=hud.registerHudAction({id:"ui-layout3d",label:"LAYOUT",onClick(){
-  const panel=el("div","vg3-editor"),description=el("p","","Drag controls on the preview. Portrait and landscape layouts save separately.");panel.append(description);
+  const panel=el("div","vg3-editor"),description=el("p","","Drag controls on the preview. The larger FIRE pad also lets you drag to aim. Portrait and landscape save separately.");panel.append(description);
   const screen=el("div","vg3-editor-screen");panel.append(screen);
-  let orientation=mode();const defaults={move:{x:.17,y:.79},aim:{x:.83,y:.79},fire:{x:.85,y:.49},action:{x:.62,y:.76},precision:{x:.65,y:.53}},dots={};
-  function refresh(){screen.dataset.orientation=orientation;for(const id of CONTROL_IDS){const d=dots[id],p=cfg.positions[orientation][id]||{x:cfg.leftHand?1-defaults[id].x:defaults[id].x,y:defaults[id].y};d.style.left=p.x*100+"%";d.style.top=p.y*100+"%";d.style.opacity=id==="aim"&&cfg.swipeLook?.3:cfg.opacity;d.style.width=(id==="move"||id==="aim"?42*cfg.joystickSize/130:34*cfg.scale)+"px";d.style.height=d.style.width;}}
+  let orientation=mode();const defaults={move:{x:.17,y:.79},aim:{x:.83,y:.79},fire:{x:.83,y:.69},action:{x:.65,y:.8},precision:{x:.84,y:.91}},dots={};
+  function refresh(){screen.dataset.orientation=orientation;for(const id of CONTROL_IDS){const d=dots[id],p=cfg.positions[orientation][id]||{x:cfg.leftHand?1-defaults[id].x:defaults[id].x,y:defaults[id].y};d.style.left=p.x*100+"%";d.style.top=p.y*100+"%";d.style.opacity=id==="aim"&&cfg.swipeLook?.3:cfg.opacity;d.style.width=(id==="move"||id==="aim"?42*cfg.joystickSize/130:(id==="fire"?52:34)*cfg.scale)+"px";d.style.height=d.style.width;}}
   for(const id of CONTROL_IDS){const d=button(id.toUpperCase(),()=>{});d.className="vg3-editor-dot";if(id==="aim")d.title="Optional twin-stick mode";screen.append(d);dots[id]=d;let held=null;
    d.addEventListener("pointerdown",e=>{held=e.pointerId;d.setPointerCapture(held);e.preventDefault();});
    d.addEventListener("pointermove",e=>{if(e.pointerId!==held)return;const r=screen.getBoundingClientRect();cfg.positions[orientation][id]={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};cfg=normalizeHud(cfg);refresh();apply();persist();});
@@ -60,9 +60,9 @@ export function hud3d({state,input,hud,events}){
   aim.hidden=driving;aim.setAttribute("aria-pressed",String(input.precisionAim));
   const heading=compassHeading(input.cameraYaw??p.angle);compass.textContent=heading.name+"  "+String(heading.deg).padStart(3,"0")+"°";
   const firing=input.isFiring(),precise=!!input.precisionAim;reticle.hidden=driving||blocked;reticle.classList.toggle("precise",precise);reticle.classList.toggle("firing",firing);
-  reticle.style.setProperty("--gap",reticleGap({moving:Math.hypot(input.moveX,input.moveY),firing,precision:precise})+"px");
-  const pos=input.reticlePoint;reticle.style.left=pos&&Number.isFinite(pos.x)?pos.x+"px":"50%";reticle.style.top=pos&&Number.isFinite(pos.y)?pos.y+"px":"50%";
-  if(pos?.visible===false)reticle.hidden=true;
+  reticle.style.setProperty("--gap",reticleGap({moving:input.touchSettings.cameraMode==="locked"?0:Math.hypot(input.moveX,input.moveY),firing,precision:precise})+"px");
+  const locked=input.isTouch&&input.touchSettings.swipeLook&&input.touchSettings.cameraMode==="locked";reticle.classList.toggle("vg3-fixed",locked);const pos=locked?null:input.reticlePoint;reticle.style.left=pos&&Number.isFinite(pos.x)?pos.x+"px":"50%";reticle.style.top=pos&&Number.isFinite(pos.y)?pos.y+"px":"50%";
+  if(!locked&&pos?.visible===false)reticle.hidden=true;
   if(weaponIcon.dataset.weapon!==w.id){weaponIcon.dataset.weapon=w.id;weaponIcon.replaceChildren(weaponThumbnail(w));}status.textContent=(w.spinUpTime&&p.spinUp>0&&p.spinUp<w.spinUpTime)?"CHARGE "+Math.round(p.spinUp/w.spinUpTime*100)+"%":n===0?"EMPTY · RESUPPLY":n===Infinity?"UNLIMITED":"TOTAL AMMO";
   hint.hidden=blocked||a.kind==="none";hint.textContent=a.kind==="vehicle"?(driving?"EXIT VEHICLE":"ENTER NEARBY VEHICLE"):a.kind==="pickup"?"COLLECT NEARBY ITEM":a.kind==="safehouse"?"SAFE HOUSE · HEAL / SAVE":"AMMU-NATION · RESUPPLY";
   controls.action.hidden=a.kind==="none";controls.action.setAttribute("aria-label",hint.textContent||"Context action");hint.classList.toggle("vg3-desktop-action",!input.isTouch);

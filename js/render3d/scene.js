@@ -4,7 +4,7 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
-import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle} from "./coordinates.js";
+import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle,lockedCameraPose,lockedShoulder} from "./coordinates.js";
 
 export function build3DScene(B,canvas,state){
  const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,disableWebGL2Support:false});
@@ -93,29 +93,34 @@ export function build3DScene(B,canvas,state){
  const actors=new Map(),cars=new Map(),objects=new Map();let playerModel=actor(state.player,true);
  function disposeRig(a){a.root.dispose(false,false);a.shadowMat?.dispose();}
  function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
- function animate(a,e,dt,armed){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
+ function animate(a,e,dt,armed,locked=false){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
   a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const speed=dt>0?d/dt:0,amp=Math.min(.72,speed/310*.72);a.stride+=(amp-a.stride)*(1-Math.exp(-dt*15));const step=Math.sin(a.phase)*a.stride;
   a.legs[0].rotation.x=step;a.legs[1].rotation.x=-step;const arm0=armed?-1.12:-step*.7,arm1=armed?-1.12:step*.7;for(const [i,target] of [[0,arm0],[1,arm1]])a.arms[i].rotation.x+=(target-a.arms[i].rotation.x)*(1-Math.exp(-dt*18));
-  const pos=worldTo3D(e.x,e.y);a.root.position.set(pos.x,pos.y,pos.z);a.visualYaw=armed?modelYaw(e.angle||0):followAngle(a.visualYaw,modelYaw(e.angle||0),dt,17);a.root.rotation.y=a.visualYaw;
+  const pos=worldTo3D(e.x,e.y);a.root.position.set(pos.x,pos.y,pos.z);a.visualYaw=(armed||locked)?modelYaw(e.angle||0):followAngle(a.visualYaw,modelYaw(e.angle||0),dt,17);a.root.rotation.y=a.visualYaw;
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
- function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false}={}){
+ function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false}={}){
   const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
-  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,playerAiming||precision);
+  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,playerAiming||precision,locked);
   const gun=getActiveWeapon(state);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   sync(actors,state.enemies.filter(e=>e.alive&&near(e)),e=>actor(e),(m,e)=>animate(m,e,dt,e.hostile));
   sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);m.root.position.set(q.x,0,q.z);m.root.rotation.y=byKind.get(e)==="pickup"?state.time*2:0;});
-  const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:precision?4.8:7.5)/Math.max(.75,Math.min(1.3,zoom));
+  const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:locked?(precision?4.2:6.1):precision?4.8:7.5)/Math.max(.75,Math.min(1.3,zoom));
   const clearance=cameraClearDistance(car||p,yaw,desiredDistance,state.world.buildings);
   // Snap inward on obstruction, ease outward when clear. Avoid interpolating the
   // camera across buildings during large turns: angle smoothing is done by the controller.
   const dist=render.distance===undefined?clearance:Math.min(clearance,render.distance+(clearance-render.distance)*(1-Math.exp(-dt*6)));
   render.distance=dist;
+  if(locked&&!car){
+   const shoulder=lockedShoulder(p,yaw,dist,Math.min(precision?1.35:1.65,dist*.35),state.world.buildings),pose=lockedCameraPose(focus.x,focus.z,yaw,dist,pitch,shoulder);
+   camera.fov+=((precision?.78:1.04)-camera.fov)*(1-Math.exp(-dt*15));
+   camera.position.set(pose.position.x,pose.position.y,pose.position.z);camera.setTarget(new B.Vector3(pose.target.x,pose.target.y,pose.target.z));scene.render();return;
+  }
   const targetHeight=car?1.2:precision?1.55:1.7,height=targetHeight+Math.tan(pitch)*dist;
   const wobble=shake*.003*Math.sin(state.time*39);
   const desired=new B.Vector3(focus.x-Math.cos(yaw)*dist+Math.sin(yaw)*wobble,height+wobble,focus.z-Math.sin(yaw)*dist-Math.cos(yaw)*wobble);

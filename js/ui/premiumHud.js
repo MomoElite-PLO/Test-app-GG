@@ -16,7 +16,7 @@ function icon(w){
 }
 export function premiumHud({state,events,hud,input}){
  if(typeof document==="undefined"||!hud||!input)return {};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-2.1.0",import.meta.url).href;document.head.append(sheet);
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-2.2.0",import.meta.url).href;document.head.append(sheet);
  const shell=$("game-shell");shell.classList.add("vg-premium");
  const toast=el("div","vg-notice");toast.setAttribute("aria-live","polite");shell.append(toast);
  let timeout,priorCash=state.player.cash,priorHp=state.player.hp,priorArmor=state.player.armor,priorDistrict=getDistrictAt(state.player.x,state.player.y).name;
@@ -54,18 +54,18 @@ export function premiumHud({state,events,hud,input}){
   toggle("Move joystick base beyond thumb range","followThumb");
   toggle("Automatic firing (twin-stick mode)","autoFire");
   range("Auto-fire threshold",.18,.85,.01,ts.fireThreshold,v=>ts.fireThreshold=v);
-  range("Aim assist",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
+  range("Aim assist (legacy modes only)",0,1,.05,ts.aimAssist,v=>ts.aimAssist=v);
   toggle("Tap-to-move mode","tapMove");toggle("Automatic sprint","autoSprint");
   range("Sprint threshold",.8,1,.01,ts.sprintThreshold,v=>ts.sprintThreshold=v);
-  range("Fire button horizontal inset",8,120,4,ts.fireInset,v=>{ts.fireInset=v;input.saveHudLayout?.();});
-  range("Fire button bottom offset",100,300,5,ts.fireBottom,v=>{ts.fireBottom=v;input.saveHudLayout?.();});
+  
+  
   range("Camera zoom",.75,1.3,.05,input.cameraScale||1,v=>input.cameraScale=v);
   range("Movement sensitivity",0.55,1.5,.05,input.touchSensitivity||1,v=>input.touchSensitivity=v);
   range("Control horizontal inset",8,46,2,Number(shell.dataset.inset||16),v=>{shell.dataset.inset=v;shell.style.setProperty("--vg-stick-inset",v+"px");});
   range("Control vertical offset",0,70,5,Number(shell.dataset.offset||0),v=>{shell.dataset.offset=v;shell.style.setProperty("--vg-stick-offset",v+"px");});
   const haptic=el("label"),check=el("input");check.type="checkbox";check.checked=!!input.haptic;check.addEventListener("change",()=>input.haptic=check.checked);haptic.append(check,el("span","","Haptic feedback (supported devices only)"));panel.append(haptic);
   const shake=el("label"),shakeCheck=el("input");shakeCheck.type="checkbox";shakeCheck.checked=input.cameraShake!==false;shakeCheck.addEventListener("change",()=>input.cameraShake=shakeCheck.checked);shake.append(shakeCheck,el("span","","Camera shake"));panel.append(shake);
-  const reset=btn("RESET CONTROLS",()=>{Object.assign(input.touchSettings,TOUCH_DEFAULTS,{cameraMode:"smart"});input.mobileReset();input.saveHudLayout?.();input.cameraScale=1;input.cameraShake=true;input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
+  const reset=btn("RESET CONTROLS",()=>{Object.assign(input.touchSettings,TOUCH_DEFAULTS,{cameraMode:"locked"});input.mobileReset();input.saveHudLayout?.();input.cameraScale=1;input.cameraShake=true;input.touchSensitivity=1;input.haptic=false;delete shell.dataset.inset;delete shell.dataset.offset;shell.style.removeProperty("--vg-stick-inset");shell.style.removeProperty("--vg-stick-offset");hud.closePluginModal();});panel.append(reset);hud.openPluginModal("HUD & TOUCH CONTROLS",panel);
  }});
  const offWeapon=events.on("weapon:changed",({index,weapon})=>{const next=weapon?.energy?{index,id:weapon.id}:{index};if(next.id!==current.id||next.index!==current.index){previous=current;current=next;}});
  const offVehicle=events.on("vehicle:toggle",({inVehicle,vehicle})=>{notify(inVehicle?vehicle.name:"ON FOOT");});
