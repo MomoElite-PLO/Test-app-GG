@@ -1,5 +1,5 @@
 import test from "node:test";import assert from "node:assert/strict";
-import {worldTo3D,screenVector,modelYaw,buildingHeight,cameraClearDistance,WORLD_SCALE} from "../js/render3d/coordinates.js";
+import {angleDelta,followAngle,movementIntent,followTarget,worldTo3D,screenVector,modelYaw,buildingHeight,cameraClearDistance,WORLD_SCALE} from "../js/render3d/coordinates.js";
 import {BABYLON_URL} from "../js/render3d/loader.js";
 const close=(x,y)=>assert.ok(Math.abs(x-y)<1e-9);
 test("world axes preserve existing coordinates",()=>assert.deepEqual(worldTo3D(160,320,2),{x:10,y:2,z:20}));
@@ -8,3 +8,8 @@ test("model forward matches world angle",()=>{for(const a of [0,Math.PI/2,Math.P
 test("district height contrast is deterministic",()=>{assert.ok(buildingHeight({districtId:"downtown"},5)>buildingHeight({districtId:"suburbs"},5));assert.equal(buildingHeight({districtId:"docks"},3),buildingHeight({districtId:"docks"},3));});
 test("camera obstruction reduces distance but not simulation position",()=>{const p={x:100,y:100};assert.equal(cameraClearDistance(p,0,7,[]),7);assert.ok(cameraClearDistance(p,0,7,[{x:52,y:80,w:15,h:40}])<7);assert.deepEqual(p,{x:100,y:100});});
 test("engine is lazy and pinned",()=>assert.ok(BABYLON_URL.includes("babylonjs@9.39.0")));
+
+test("shortest-path camera smoothing wraps across pi",()=>{close(angleDelta(-Math.PI+.1,Math.PI-.1),.2);assert.ok(followAngle(Math.PI-.1,-Math.PI+.1,.1)>Math.PI-.1);});
+test("held lateral joystick keeps stable world movement during camera follow",()=>{let yaw=0,basis=null;for(let i=0;i<120;i++){const m=movementIntent(basis,1,0,yaw);basis=m.basis;close(m.x,0);close(m.y,-1);yaw=followAngle(yaw,Math.atan2(m.y,m.x),1/60,8);}assert.ok(Math.abs(angleDelta(-Math.PI/2,yaw))<.001);});
+test("movement release and direction change rebase to current camera",()=>{let m=movementIntent(null,1,0,0);m=movementIntent(m.basis,0,-1,-Math.PI/2);close(m.x,0);close(m.y,-1);assert.equal(movementIntent(m.basis,0,0,0).basis,null);});
+test("camera follows actual movement and vehicle heading; aim and look can hold",()=>{assert.equal(followTarget({dx:0,dy:5,target:0}),Math.PI/2);assert.equal(followTarget({dx:0,dy:5,aiming:true,target:0}),0);assert.equal(followTarget({vehicleAngle:2,aiming:true,target:0}),2);assert.equal(followTarget({vehicleAngle:2,manual:true,target:0}),0);assert.equal(followTarget({auto:false,dx:0,dy:5,target:0}),0);});

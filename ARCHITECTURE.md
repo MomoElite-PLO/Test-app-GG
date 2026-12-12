@@ -1,10 +1,11 @@
 # VICE GRID VI — Architecture v2
 
-Mobile-friendly 2D top-down Canvas game, native browser ES modules, zero-build GitHub Pages deployment. Root index.html loads js/main.js. Preserve the baseline; no engine migration or runtime dependencies are introduced.
+Mobile-friendly third-person Babylon.js game with planar world simulation, native browser ES modules and zero-build GitHub Pages deployment. Root index.html loads js/main.js. Babylon.js is version-pinned and loaded at startup; Canvas helpers remain for ground atlas, minimap and previews.
 
 ## Module ownership
 | Lane | Responsibility |
 | --- | --- |
+| js/render3d | Babylon scene, camera, coordinate mapping, engine loading and 3D presentation |
 | js/core | Bootstrap, shared state/config, input, event bus, feature registry, cross-system combat |
 | js/map | Seeded world generation, districts, roads/buildings, renderer |
 | js/player | Movement, appearance, health, respawn, future inventory/progression |
@@ -37,7 +38,7 @@ export const features = [{
   }
 }];
 ```
-Init runs once after baseline world, HUD and input. Update hooks run after baseline simulation when not paused or game over; render hooks run in world coordinates after existing top effects with Canvas state saved/restored. Render must not mutate simulation. IDs are namespaced and unique. New layers, initialization order or shared interface changes require integration review. Use scoped CSS and dynamic HUD slots.
+Init runs once after baseline world, HUD and input. Update hooks run after baseline simulation when not paused or game over; legacy Canvas render hooks are retained for compatibility but are not invoked by the 3D-only game loop; 3D effects require scene integration. Render must not mutate simulation. IDs are namespaced and unique. New layers, initialization order or shared interface changes require integration review. Use scoped CSS and dynamic HUD slots.
 
 ## Parallel development
 Read AGENTS.md and docs/MODULE_CONTRACTS.md. Work from an approved baseline, one short-lived branch and one assigned lane per task. Core, root HTML, global CSS, state/event schemas, asset manifest and contracts are integration-owned. Merge one PR at a time into an integration branch; rerun tests after each merge. Main is the approved deployment source. A clean Git merge does not prove compatibility.

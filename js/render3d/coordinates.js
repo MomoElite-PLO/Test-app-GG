@@ -16,3 +16,23 @@ export function cameraClearDistance(player,yaw,distance,buildings){
  }
  return distance;
 }
+
+// Camera state is visual-only. Shortest-angle smoothing never spins the long way around.
+export function angleDelta(target,current){return Math.atan2(Math.sin(target-current),Math.cos(target-current));}
+export function followAngle(current,target,dt,rate=7){
+ return current+angleDelta(target,current)*(1-Math.exp(-Math.max(0,dt)*rate));
+}
+export function movementIntent(previous,x,y,yaw){
+ if(Math.hypot(x,y)<.10)return {basis:null,x:0,y:0};
+ const direction=Math.atan2(y,x);
+ // Anchor a held direction to the camera at gesture start. Rebase on a deliberate
+ // direction change or release, avoiding circular motion as auto-follow catches up.
+ const basis=!previous||Math.abs(angleDelta(direction,previous.direction))>.95?{yaw,direction}:previous;
+ return {basis,...screenVector(x,y,basis.yaw)};
+}
+export function followTarget({auto=true,manual=false,aiming=false,vehicleAngle=null,dx=0,dy=0,target}){
+ if(!auto||manual)return target;
+ if(Number.isFinite(vehicleAngle))return vehicleAngle;
+ if(!aiming&&Math.hypot(dx,dy)>.12)return Math.atan2(dy,dx);
+ return target;
+}
