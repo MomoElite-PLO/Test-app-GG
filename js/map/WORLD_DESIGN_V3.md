@@ -1,0 +1,14 @@
+# V3 — Geography and functional navigation
+## Active map features
+Three dry-road sites are carved from suburban blocks (5,1; 5,2; 6,1). Palm Crescent is a curved west-to-south connector, Sunrise Crossing is a diagonal west-to-east shortcut, and Vice Garden Circle has four approaches to a roundabout. The central raised monument and four compact buildings use existing rectangular building collision footprints. Roads do not alter world dimensions, primary grid roads, pads, district IDs, seed, barrel or palm data. Existing GPS can find paths through the open area; it still uses orthogonal sampling and does not follow the painted curves exactly. No one-way rules are enforced.
+## Proposed water geography (not active)
+terrain.js exports seven overlapping rectangular water bands, three road crossings and two foot-only crossings, proposed clear cells, a surface classifier, clearance queries and swept-segment queries. terrain-preview.js renders the proposed water and crossings, independently of the live renderer. This avoids misusing world.buildings for water (which would block weapon projectiles and conflict with building art).
+## Integration proposal for owner approval
+1. Map: clear and redesign canal-side building footprints in proposed cells; rework park around the lake; connect canal visually to the ocean through a planned separate eastward spur or marina outlet; add waterfront sites and art. Preserve existing landmarks and validate all intersections.
+2. Physics/player: import canTraverseSegment for movement in addition to existing building collision; resolve failed segments with axis sliding, ensure safe car exit/respawn, enforce the full shoreline boundary except designated dry decks.
+3. Vehicles: call canTraverseSegment with mode vehicle and radius consistent with current vehicle collision; keep foot-only bridges unavailable and reject invalid exits/spawns. No changes to weapons wall queries.
+4. NPCs: reject water spawn and movement; allow foot bridges, keep navigation compatible with current behaviors.
+5. UI: render same water and crossings with terrain-aware GPS clearance, distinguish on-foot and driving modes, use road centerlines for route preference. Do not route through proposed water unless permitted by bridge type.
+6. After coordinated changes, activate terrain preview in renderWorld and verify visual edges match movement; integrate actual ocean outlet, harbor, parks and bridge art, test movement, combat, GPS and performance on desktop/mobile. Current preview uses stepped banks rather than the finished curved canal; park water is an overlapping-rectangle approximation.
+## Tests
+Run npm test and node --test js/map/tests/*.test.js on Node 22+. The new test file is map-owned, outside root npm test glob. Actual device and browser tests required before merge.
