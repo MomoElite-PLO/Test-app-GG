@@ -20,11 +20,11 @@ export function buildVehicleGeometry(v,lod=0){
   const quads=[[[a,c,g],[b,c,g],[a,e,g],[b,e,g]],[[b,c,f],[a,c,f],[b,e,f],[a,e,f]],[[b,c,g],[b,c,f],[b,e,g],[b,e,f]],[[a,c,f],[a,c,g],[a,e,f],[a,e,g]],[[a,e,g],[b,e,g],[a,e,f],[b,e,f]],[[a,c,f],[b,c,f],[a,c,g],[b,c,g]]];
   for(const q of quads)surface(part,mat,1,1,(u,t)=>q[(t?2:0)+(u?1:0)]);
  }
- function ell(part,mat,x,y,z,rx,ry,rz,n=12,k=6){surface(part,mat,k,n,(u,t)=>{const a=u*Math.PI*2,b=t*Math.PI;return [x+rx*Math.sin(b)*Math.cos(a),y+ry*Math.cos(b),z+rz*Math.sin(b)*Math.sin(a)];},true);}
+ function ell(part,mat,x,y,z,rx,ry,rz,n=12,k=6){surface(part,mat,k,n,(u,t)=>{const a=u*Math.PI*2,b=t*Math.PI;return [x+rx*Math.sin(b)*Math.cos(a),y+ry*Math.cos(b),z+rz*Math.sin(b)*Math.sin(a)];},false);}
  const detail=lod===0,mid=lod<2,steps=detail?36:lod===1?20:10,cross=detail?16:lod===1?10:6;
  const endShape=z=>{const t=Math.abs(z/L)*2;return 1-.17*Math.pow(t,8)-(m.kind==="hyper"?.045:0)*Math.cos(z/L*Math.PI*2);};
  const width=z=>X*endShape(z);
- const belt=z=>{const t=clamp((z-c1)/(L*.5-c1),0,1),b=clamp((c0-z)/(L*.5+c0),0,1);return m.belt+(m.hood-m.belt)*t+(m.tail-m.belt)*b-.065*Math.pow(Math.abs(z/L)*2,12);};
+ const belt=z=>{const t=clamp((z-c1)/(L*.5-c1),0,1),b=clamp((c0-z)/(L*.5+c0),0,1);return Math.max(m.belt+(m.hood-m.belt)*t+(m.tail-m.belt)*b-.065*Math.pow(Math.abs(z/L)*2,12),arch(z)+.065);};
  const arch=z=>{const dz=Math.min(...ax.map(a=>Math.abs(z-a))),r=R*1.10;return dz<r?R+Math.sqrt(Math.max(0,r*r-dz*dz))*.95:.16;};
  function top(u,z){return [u*width(z)*.95,belt(z)+.045*(1-u*u),z];}
  // Side body panels, subdivided at the door seams. Arches use analytic
@@ -84,7 +84,7 @@ export function buildVehicleGeometry(v,lod=0){
   if(mid){ell("door"+s,"paint",side*(X+.09),m.belt+.09,front-.10,.13,.065,.105,detail?16:8,6);box("door"+s,"mirror",side*(X+.16),m.belt+.09,front-.16,.018,.080,.11);}
  }
  // Interior visible through glass; separate dashboard, seats and steering.
- box("body","leather",0,.27,(back+front)/2,W*.78,.075,front-back);
+ box("body","leather",0,.27,(back+front)/2,W*.78,.075,front-back);box("body","trim",0,(m.belt+.27)/2,back+.02,W*.78,m.belt-.27,.07);box("body","trim",0,(m.belt+.27)/2,front-.02,W*.78,m.belt-.27,.07);
  box("body","trim",0,m.belt-.055,front-.09,W*.78,.18,.26);
  box("body","console",0,.47,(back+front)/2,.19,.26,(front-back)*.69);
  for(const side of [-1,1]){
@@ -93,14 +93,14 @@ export function buildVehicleGeometry(v,lod=0){
   if(m.doors===4){ell("body","leather",x,.40,back+.12,.23,.11,.19,10,5);ell("body","leather",x,.61,back+.02,.23,.25,.08,10,5);}
  }
  pivots.steering=[-W*.22,m.belt+.025,front-.25];
- function torus(part,mat,x,y,z,r,t,axis="x",segments=24,sides=8){surface(part,mat,segments,sides,(u,v)=>{const a=v*Math.PI*2,b=u*Math.PI*2,rr=r+t*Math.cos(b);return axis==="x"?[x+t*Math.sin(b),y+rr*Math.cos(a),z+rr*Math.sin(a)]:[x+rr*Math.cos(a),y+rr*Math.sin(a),z+t*Math.sin(b)];});}
+ function torus(part,mat,x,y,z,r,t,axis="x",segments=24,sides=8,wide=t){surface(part,mat,segments,sides,(u,v)=>{const a=v*Math.PI*2,b=u*Math.PI*2,rr=r+t*Math.cos(b);return axis==="x"?[x+wide*Math.sin(b),y+rr*Math.cos(a),z+rr*Math.sin(a)]:[x+rr*Math.cos(a),y+rr*Math.sin(a),z+t*Math.sin(b)];},true);}
  torus("steering","trim",...pivots.steering,.125,.018,"z",mid?20:10,6);box("steering","chrome",...pivots.steering,.20,.025,.025);box("steering","console",...pivots.steering,.08,.07,.05);
  if(detail){for(let j=0;j<3;j++)box("body","dash",-.40+j*.10,m.belt+.051,front-.15,.069,.016,.073);box("body","chrome",0,.62,(back+front)/2,.035,.15,.035);}
  // Tires, sidewalls, visible brake rotors/calipers and class-specific spokes.
  for(const side of [-1,1])for(let j=0;j<2;j++){
   const part="wheel"+(side<0?"L":"R")+(j?"F":"B"),x=side*(X-.065),z=ax[j],tw=m.kind==="suv"||m.kind==="pickup"||m.kind==="tactical"?.25:.21;
   pivots[part]=[x,R,z];const n=detail?40:lod===1?24:12,k=detail?12:lod===1?8:5;
-  torus(part,"rubber",x,R,z,R*.79,R*.21,"x",n,k);
+  torus(part,"rubber",x,R,z,R*.79,R*.21,"x",n,k,tw*.51);
   for(const s of [-1,1]){const xx=x+s*tw*.46;surface(part,"rubber",n,3,(u,t)=>{const a=t*Math.PI*2,rr=mix(R*.60,R*.91,u);return [xx,y0(R,rr,a),z+rr*Math.sin(a)];},s<0);}
   const out=x+side*tw*.53;
   torus(part,"chrome",out,R,z,R*.64,.018,"x",n,6);
