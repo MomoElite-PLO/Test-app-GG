@@ -4,6 +4,8 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
+import {characterFactory} from "./characters/runtime.js";
+import {events} from "../core/events.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
 import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle,lockedCameraPose,lockedShoulder,localStride} from "./coordinates.js";
 
@@ -59,8 +61,14 @@ export function build3DScene(B,canvas,state){
  for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
  staticMeshes.clear();
- // A small procedural humanoid rig; root remains at the original world position.
- function actor(e,isPlayer=false){
+ // Keep the previous rig as a renderer-only compatibility fallback.
+ const hd=characterFactory(B,scene);let hdUnavailable=false,shotQueued=false;
+ const offShot=events.on("player:shoot",()=>{shotQueued=true;});
+ function actor(e,isPlayer=false,lod=0){
+  if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
+  return legacyActor(e,isPlayer);
+ }
+ function legacyActor(e,isPlayer=false){
   const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),root=new B.TransformNode("actor",scene);
   const body=box("jacket",.76,.91,.43,look.shirt,0,1.42,0,root);
   const chest=box("accent",.65,.09,.055,look.accent,0,1.68,.24,root);
@@ -92,7 +100,7 @@ export function build3DScene(B,canvas,state){
   return {root};
  }
  const actors=new Map(),cars=new Map(),objects=new Map(),energyMeshes=new Map();let playerModel=actor(state.player,true);
- function disposeRig(a){a.root.dispose(false,false);a.shadowMat?.dispose();}
+ function disposeRig(a){if(a.hd){a.dispose();return;}a.root.dispose(false,false);a.shadowMat?.dispose();}
  function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
  function animate(a,e,dt,armed,locked=false){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
   a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const speed=dt>0?d/dt:0,amp=Math.min(.72,speed/310*.72);a.stride+=(amp-a.stride)*(1-Math.exp(-dt*15));const step=Math.sin(a.phase)*a.stride;
@@ -105,12 +113,19 @@ export function build3DScene(B,canvas,state){
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
   const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
-  playerModel.root.setEnabled(!car&&!state.gameOver);animate(playerModel,p,dt,playerAiming||precision,locked);
-  const gun=getActiveWeapon(state);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;
-  const dir=aim3d?.direction;const elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;
-  if(dir&&(playerAiming||precision)){for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
+  const gun=getActiveWeapon(state),dir=aim3d?.direction,elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;
+  playerModel.root.setEnabled(!car&&(playerModel.hd||!state.gameOver));
+  if(playerModel.hd){try{playerModel.animate(p,dt,{armed:true,aiming:playerAiming||precision,locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
+  if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
+  shotQueued=false;
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
-  sync(actors,state.enemies.filter(e=>e.alive&&near(e)),e=>actor(e),(m,e)=>animate(m,e,dt,e.hostile));
+  // Existing NPC AI owns movement and life state; renderer owns short collapse poses.
+  const living=state.enemies.filter(e=>e.alive&&near(e)),visible=new Set(living);
+  for(const [e,m] of actors)if(!visible.has(e)){
+   if(m.hd&&!e.alive&&near(e)){m.deadSince??=state.time;if(state.time-m.deadSince<1.0){m.animate(e,dt,{dead:true,quality,distance:Math.hypot(e.x-p.x,e.y-p.y)*S});continue;}}
+   disposeRig(m);actors.delete(e);
+  }
+  for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<20?0:distance<44?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
   sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);const kind=byKind.get(e);m.root.position.set(q.x,Number.isFinite(e.z)&&(kind==="bullet"||kind==="flame")?e.z*S-1.27:0,q.z);m.root.rotation.y=kind==="pickup"?state.time*2:0;});
@@ -142,6 +157,6 @@ export function build3DScene(B,canvas,state){
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }
