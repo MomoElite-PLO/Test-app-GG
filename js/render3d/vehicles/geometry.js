@@ -131,3 +131,18 @@ export function buildVehicleGeometry(v,lod=0){
  return {groups:[...groups.values()],pivots,dimensions:{length:L,width:W,height:m.height,wheel:R,seat:[-W*.22,.18,mix(back,front,.42)]}};
 }
 export function geometryStats(g){return {vertices:g.groups.reduce((n,x)=>n+x.positions.length/3,0),triangles:g.groups.reduce((n,x)=>n+x.indices.length/3,0),groups:g.groups.length};}
+
+// Fixed damage shapes, computed only when crossing a health band. Rest pose
+// arrays stay immutable and are reused by other cars of the same model.
+export function damagedPanel(group,pivot,dimensions,stage){
+ const pos=group.positions.slice();if(!stage)return {positions:pos,normals:group.normals.slice()};
+ const [px,py,pz]=pivot||[0,0,0],L=dimensions.length,W=dimensions.width;
+ for(let i=0;i<pos.length;i+=3){
+  const x=pos[i]+px,y=pos[i+1]+py,z=pos[i+2]+pz,side=Math.sign(x),strength=[0,.018,.052,.095,.16][stage]||.16;
+  const dent=Math.exp(-(((z-L*.32)/(.22*L))**2+((y-.43)/.25)**2))*Math.min(1,Math.abs(x)/(W*.42));
+  const rear=Math.exp(-(((z+L*.44)/(.14*L))**2+((y-.45)/.28)**2));
+  pos[i]-=side*strength*dent;pos[i+1]-=strength*.50*rear;pos[i+2]-=strength*.55*Math.sign(z)*Math.max(0,(Math.abs(z)/L-.34)/.16);
+ }
+ const normals=new Array(pos.length).fill(0);for(let j=0;j<group.indices.length;j+=3){const a=group.indices[j]*3,b=group.indices[j+1]*3,c=group.indices[j+2]*3,u=[pos[b]-pos[a],pos[b+1]-pos[a+1],pos[b+2]-pos[a+2]],v=[pos[c]-pos[a],pos[c+1]-pos[a+1],pos[c+2]-pos[a+2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];for(const k of [a,b,c])for(let t=0;t<3;t++)normals[k+t]+=n[t];}
+ for(let i=0;i<normals.length;i+=3){const n=norm(normals.slice(i,i+3));normals.splice(i,3,...(Math.hypot(...n)<.1?group.normals.slice(i,i+3):n));}return {positions:pos,normals};
+}

@@ -1,4 +1,4 @@
-import {buildVehicleGeometry} from "./geometry.js";
+import {buildVehicleGeometry,damagedPanel} from "./geometry.js";
 import {createAutomotiveMaterials} from "./materials.js";
 import {createVehicleMotion,updateVehicleMotion,selectVehicleLOD,damageStage} from "./motion.js";
 import {vehicleSpec} from "../../vehicles/vehicleCatalog.js";
@@ -14,7 +14,7 @@ export function vehicleFactory(B,scene){
    const d=data(v,level),nodes={},meshes=[],holder=new B.TransformNode("car-lod-"+level,scene);holder.parent=body;
    try{
     for(const [part,p] of Object.entries(d.pivots)){const n=new B.TransformNode(part,scene);n.position.set(...p);n.parent=holder;nodes[part]=n;if(part.startsWith("wheel")){const spin=new B.TransformNode("axle-spin",scene);spin.parent=n;nodes[part+"Spin"]=spin;}}
-    for(const g of d.groups){const m=new B.Mesh("car-"+g.part+"-"+g.mat,scene);meshes.push({m,g});m.parent=(g.mat==="caliper"?nodes[g.part]:nodes[g.part+"Spin"])||nodes[g.part]||holder;const vd=new B.VertexData();vd.positions=g.positions;vd.normals=g.normals;vd.uvs=g.uvs;vd.indices=g.indices;vd.applyToMesh(m,false);m.material=mats.get(g.mat,v,spec,damageStage(v),level);m.isPickable=false;m.receiveShadows=true;}
+    for(const g of d.groups){const m=new B.Mesh("car-"+g.part+"-"+g.mat,scene);meshes.push({m,g});m.parent=(g.mat==="caliper"?nodes[g.part]:nodes[g.part+"Spin"])||nodes[g.part]||holder;const vd=new B.VertexData();vd.positions=g.positions;vd.normals=g.normals;vd.uvs=g.uvs;vd.indices=g.indices;vd.applyToMesh(m,g.mat==="paint"&&level<2);m.material=mats.get(g.mat,v,spec,damageStage(v),level);m.isPickable=false;m.receiveShadows=true;}
     const shadow=B.MeshBuilder.CreateDisc("car-contact-shadow",{radius:1,tessellation:20},scene);shadow.parent=holder;shadow.rotation.x=Math.PI/2;shadow.position.y=.015;shadow.scaling.set(d.dimensions.width*.58,d.dimensions.length*.53,1);shadow.material=shadowMat;shadow.isPickable=false;
     return {holder,nodes,meshes,d,dispose(){holder.dispose(false,false);}};
    }catch(e){holder.dispose(false,false);throw e;}
@@ -22,7 +22,7 @@ export function vehicleFactory(B,scene){
   function setLod(level){const next=makeRig(level),old=rig;rig=next;a.rig=rig;a.dimensions=rig.d.dimensions;a.lod=level;a.stage=-1;old?.dispose();}
   function setDamage(stage){
    if(a.stage===stage)return;a.stage=stage;
-   for(const {m,g} of rig.meshes)m.material=mats.get(g.mat,v,spec,stage,a.lod);
+   for(const {m,g} of rig.meshes){m.material=mats.get(g.mat,v,spec,stage,a.lod);if(g.mat==="paint"&&a.lod<2&&m.updateVerticesData&&B.VertexBuffer){const shape=damagedPanel(g,rig.d.pivots[g.part],rig.d.dimensions,stage);m.updateVerticesData(B.VertexBuffer.PositionKind,shape.positions,true);m.updateVerticesData(B.VertexBuffer.NormalKind,shape.normals);}}
    // Panel displacement and scratches/cracks are state-based, never change collision.
    if(rig.nodes.hood){rig.nodes.hood.rotation.x=stage>=3?-.15:stage>=2?-.055:0;rig.nodes.hood.rotation.z=stage>=2?.025:0;}
    if(rig.nodes.trunk)rig.nodes.trunk.rotation.x=stage>=3?.12:0;

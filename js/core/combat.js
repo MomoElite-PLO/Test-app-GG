@@ -1,4 +1,5 @@
 // Shared combat orchestration.
+import {WORLD_SCALE} from "../render3d/coordinates.js";
 import {verticalGap,HEIGHTS} from "../physics/spatialAim.js";
 import { audio } from "../audio/audio.js";
 import { events } from "./events.js";
@@ -41,7 +42,7 @@ export function triggerExplosion(state, x, y, radius = 120, maxDamage = 125, hei
   // Damage vehicles
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
-    const d = Math.hypot(v.x - x, v.y - y,height===null?0:verticalGap(height,HEIGHTS.vehicle));
+    const d = Math.hypot(v.x - x, v.y - y,height===null?0:verticalGap(height,v.height?v.height/WORLD_SCALE:HEIGHTS.vehicle));
     if (d < radius + 24) {
       damageVehicle(state, v, maxDamage * 0.8);
     }

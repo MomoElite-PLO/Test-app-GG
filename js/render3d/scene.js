@@ -8,7 +8,7 @@ import {createStreets} from "./environment/streets.js";
 import {premiumLighting} from "./environment/premiumLighting.js";
 import {createCityArt} from "./environment/cityArt.js";
 import {vehicleFactory} from "./vehicles/runtime.js";
-import {transitionPose,localToWorld} from "./vehicles/motion.js";
+import {transitionPose,localToWorld,selectVehicleLOD} from "./vehicles/motion.js";
 import {vehicleSpec} from "../vehicles/vehicleCatalog.js";
 import {samplePose,previewMotion} from "./characters/animation.js";
 import {characterFactory} from "./characters/runtime.js";
@@ -104,7 +104,7 @@ export function build3DScene(B,canvas,state){
  }
  const automotive=vehicleFactory(B,scene);let vehicleFallback=false,transition=null;const wreckTimes=new WeakMap();
  const offVehicle=events.on("vehicle:toggle",e=>{if(!e.vehicle||e.vehicle.wrecked){transition=null;return;}const v=e.vehicle,from=e.inVehicle?e.from:e.exit,side=from?((from.x-v.x)*Math.sin(v.angle)-(from.y-v.y)*Math.cos(v.angle)<0?"L":"R"):"L";transition={v,kind:e.inVehicle?"enter":"exit",from:from||{x:v.x,y:v.y},side,start:state.time};});
- function vehicle(v){if(!vehicleFallback)try{return automotive.create(v,2);}catch(e){console.warn("Vehicle art fallback",e);vehicleFallback=true;}return legacyVehicle(v);}
+ function vehicle(v){if(!vehicleFallback)try{return automotive.create(v,selectVehicleLOD(Math.hypot(v.x-state.player.x,v.y-state.player.y)*S,lighting.quality,2,v.id===state.player.inVehicleId));}catch(e){console.warn("Vehicle art fallback",e);vehicleFallback=true;}return legacyVehicle(v);}
  function legacyVehicle(v){
   const root=new B.TransformNode("car",scene),w=v.h*S,d=v.w*S;
   box("chassis",w,.45,d,v.color,0,.43,0,root);box("hood",w*.91,.24,d*.30,v.color,0,.74,d*.26,root);

@@ -12,6 +12,11 @@ import { VEHICLE_CATALOG, vehicleClearance, ENTRY_SECONDS, EXIT_SECONDS } from "
 const CAR_MODELS = VEHICLE_CATALOG;
 
 let nextVehicleId = 1;
+// Three swept circles approximate the oriented chassis conservatively while
+// preserving the original terrain and wall query contracts.
+export function vehicleFootprint(v,x=v.x,y=v.y,angle=v.angle||0){const radius=vehicleClearance(v),offset=Math.max(0,(v.w||52)/2-radius);return [-offset,0,offset].map(t=>({x:x+Math.cos(angle)*t,y:y+Math.sin(angle)*t,radius}));}
+function footprintClear(world,v,x,y,angle,previous=null){const now=vehicleFootprint(v,x,y,angle),old=previous&&vehicleFootprint(v,previous.x,previous.y,previous.angle);return now.every((p,i)=>p.x>=24&&p.x<=WORLD_SIZE-180&&p.y>=24&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"vehicle",p.radius)&&(!old||isTerrainSegmentClear(world,old[i],p,"vehicle",p.radius)));}
+function boardingClear(world,p,v){if(!isTerrainSegmentClear(world,p,v,"foot",p.radius))return false;const d=Math.hypot(v.x-p.x,v.y-p.y),n=Math.max(1,Math.ceil(d/5));for(let i=1;i<=n;i++)if(pointInAnyBuilding(p.x+(v.x-p.x)*i/n,p.y+(v.y-p.y)*i/n,world.buildings,p.radius))return false;return true;}
 
 export function spawnInitialVehicles(state) {
   state.vehicles = [];
@@ -21,21 +26,15 @@ export function spawnInitialVehicles(state) {
     const row = 1 + (Math.floor(i / 2) % (GRID_ROWS - 2));
     let x = col * CELL_SIZE;
     let y = row * CELL_SIZE + (i % 2 === 0 ? -18 : 18);
-    const clearance=vehicleClearance(model);
-    if(!isMovementClear(state.world,x,y,"vehicle",clearance)){
-      let found=false;
-      for(let d=26;d<=208&&!found;d+=26)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){
-        if(isMovementClear(state.world,x+dx,y+dy,"vehicle",clearance)){x+=dx;y+=dy;found=true;break;}
-      }
-      if(!found)continue;
-    }
+    const angle=i%2===0?0:Math.PI/2,valid=(a,b)=>footprintClear(state.world,model,a,b,angle)&&state.vehicles.every(v=>Math.hypot(a-v.x,b-v.y)>(model.w+v.w)*.50+4);
+    if(!valid(x,y)){let found=false;for(let d=26;d<=260&&!found;d+=26)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]]){if(valid(x+dx,y+dy)){x+=dx;y+=dy;found=true;break;}}if(!found)continue;}
     state.vehicles.push({
       ...model,
       modelId:model.id,
       id:nextVehicleId++,
       x,
       y,
-      angle: i % 2 === 0 ? 0 : Math.PI / 2,
+      angle,
       speed: 0,
       w: model.w,
       h: model.h,
@@ -71,7 +70,7 @@ export function tryToggleVehicle(state) {
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const d = Math.hypot(v.x - p.x, v.y - p.y);
-    if (d < bestDist && isTerrainSegmentClear(state.world,p,v,"foot",p.radius) && !pointInAnyBuilding((p.x+v.x)/2,(p.y+v.y)/2,state.world.buildings,p.radius)) {
+    if (d < bestDist && boardingClear(state.world,p,v)) {
       bestDist = d;
       closest = v;
     }
@@ -91,7 +90,7 @@ export function updateVehicles(state, input, dt) {
 
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
-    const clearance=vehicleClearance(v);
+    const previous={x:v.x,y:v.y,angle:v.angle};
     if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;continue;}
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
@@ -119,17 +118,12 @@ export function updateVehicles(state, input, dt) {
       v.speed *= Math.max(0, 1 - dt * 4.0);
     }
 
+    if(!footprintClear(state.world,v,v.x,v.y,v.angle,previous))v.angle=previous.angle;
     if (Math.abs(v.speed) > 4) {
       const nx = v.x + Math.cos(v.angle) * v.speed * dt;
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;
 
-      if (
-        pointInAnyBuilding(nx, ny, buildings, clearance) ||
-        !isTerrainSegmentClear(state.world,v,{x:nx,y:ny},"vehicle",clearance) ||
-        nx < 24 ||
-        nx > WORLD_SIZE - 180 ||
-        ny < 24 ||
-        ny > WORLD_SIZE - 24
+      if (!footprintClear(state.world,v,nx,ny,v.angle,previous)
       ) {
         v.speed *= -0.25;
         state.camera.shake = Math.min(10, state.camera.shake + 4);
