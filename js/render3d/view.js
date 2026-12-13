@@ -1,3 +1,4 @@
+import {configureEnvironment,getSettings} from "../environment/climate.js";
 import {loadBabylon} from "./loader.js";
 import {build3DScene} from "./scene.js";
 import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,lockedShoulder,cameraClearDistance,WORLD_SCALE} from "./coordinates.js";
@@ -17,9 +18,9 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  button("CENTER",recenter);
  const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();pitch=mode==="locked"?.12:.28;targetYaw=yaw;input.resetTouchMotion();});
  follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
- const q=button("3D MED",()=>{quality=(quality+1)%3;scene?.setQuality(quality);q.textContent=["3D LOW","3D MED","3D HIGH"][quality];});
+ const modes=["auto","low","medium","high"];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+mode.toUpperCase();});
  shell.append(panel);
- const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active)panel.style.display=panel.style.display==="none"?"flex":"none";else start();}});
+ const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+getSettings(state).quality.toUpperCase();if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
  const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V3.4.0";title.style.cssText="font-size:24px;color:#82e9e4;";

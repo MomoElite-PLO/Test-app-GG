@@ -4,6 +4,8 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
+import {createStreets} from "./environment/streets.js";
+import {premiumLighting} from "./environment/premiumLighting.js";
 import {createCityArt} from "./environment/cityArt.js";
 import {characterFactory} from "./characters/runtime.js";
 import {events} from "../core/events.js";
@@ -24,7 +26,7 @@ export function build3DScene(B,canvas,state){
  engine.setHardwareScalingLevel(1.3);
  const mats=new Map(),staticMeshes=new Map();
  const rgb=c=>B.Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(c||"")?c:"#778899");
- function material(color,glow=false){const key=color+":"+glow;if(mats.has(key))return mats.get(key);const m=new B.StandardMaterial(key,scene);m.diffuseColor=rgb(color);m.specularColor=new B.Color3(.13,.13,.15);if(glow)m.emissiveColor=rgb(color).scale(.62);m.freeze();mats.set(key,m);return m;}
+ function material(color,glow=false){const key=color+":"+glow;if(mats.has(key))return mats.get(key);const m=new B.StandardMaterial(key,scene);m.diffuseColor=rgb(color);m.specularColor=new B.Color3(.13,.13,.15);if(glow)m.emissiveColor=rgb(color).scale(.62);mats.set(key,m);return m;}
  function box(name,w,h,d,color,x,y,z,parent=null,glow=false){const m=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);m.material=material(color,glow);if(parent)m.parent=parent;return m;}
  function sphere(name,diameter,color,x,y,z,parent){const m=B.MeshBuilder.CreateSphere(name,{diameter,segments:8},scene);m.position.set(x,y,z);m.material=material(color);m.parent=parent;return m;}
  function cylinder(name,height,top,bottom,color,x,y,z,parent=null){const m=B.MeshBuilder.CreateCylinder(name,{height,diameterTop:top,diameterBottom:bottom,tessellation:8},scene);m.position.set(x,y,z);m.material=material(color);if(parent)m.parent=parent;return m;}
@@ -36,7 +38,7 @@ export function build3DScene(B,canvas,state){
  // Exclude raised objects from the baked atlas where the original renderer supports empty arrays.
  const groundState={...state,world:{...state.world,buildings:[],palms:[],barrels:[]}};
  renderWorld(c,groundState,{minX:0,minY:0,maxX:WORLD_SIZE,maxY:WORLD_SIZE});c.restore();groundTex.update(true);
- const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);groundMat.freeze();
+ const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
  let cityArt=null;try{cityArt=createCityArt(B,scene,state.world);}catch(error){console.warn("HD city renderer fallback",error);}
@@ -67,6 +69,8 @@ export function build3DScene(B,canvas,state){
  for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
  staticMeshes.clear();
+ let streets=null;try{streets=createStreets(B,scene,state.world);}catch(e){console.warn("Street art fallback",e);}
+ const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets});
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene);let hdUnavailable=false,shotQueued=false;
  const npcLooks=new WeakMap();function stableLook(e){let look=npcLooks.get(e);if(!look){look=npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id);npcLooks.set(e,look);}return look;}
@@ -118,7 +122,7 @@ export function build3DScene(B,canvas,state){
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
-  const p=state.player,app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const p=state.player;quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),[playerModel.root,...[...actors.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<24).map(m=>m.root),...[...cars.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<30).map(m=>m.root)]);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   const gun=getActiveWeapon(state),dir=aim3d?.direction,elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;
   playerModel.root.setEnabled(!car&&(playerModel.hd||!state.gameOver));
@@ -164,6 +168,6 @@ export function build3DScene(B,canvas,state){
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{},dispose(){lighting.dispose();streets?.dispose();offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }
