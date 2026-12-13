@@ -51,7 +51,7 @@ export function buildCharacterMesh(look,lod=0){
   // Connected trousers with blended knee weights, taper and cuff.
   const bottom=short?.58:.145;
   rings("cloth",[[bottom,.089,.09,x,0,weights("shin"+s)],[short?.64:.22,.105,.104,x,0,weights("shin"+s)],[.49,.111,.112,x,0,weights("shin"+s)],[.59,.113,.118,x,0,weights("thigh"+s,"shin"+s,.5)],[.70,.124,.129,x,0,weights("thigh"+s)],[.91,.142*width,.139,x,-.008,weights("thigh"+s)],[1.095,.145*width,.15,x,0,weights("pelvis","thigh"+s,.5)]].sort((a,b)=>a[0]-b[0]).filter(q=>!short||q[0]>=.58),pants,"thigh"+s,n);
-  if(short)rings("skin",[[.13,.072,.078,x,0,weights("shin"+s)],[.31,.089,.091,x,0,weights("shin"+s)],[.50,.102,.10,x,0,weights("shin"+s)],[.60,.104,.104,x,0,weights("thigh"+s,"shin"+s,.5)]],skin,"shin"+s",n);
+  if(short)rings("skin",[[.13,.072,.078,x,0,weights("shin"+s)],[.31,.089,.091,x,0,weights("shin"+s)],[.50,.102,.10,x,0,weights("shin"+s)],[.60,.104,.104,x,0,weights("thigh"+s,"shin"+s,.5)]],skin,"shin"+s,n);
   ell("trim",x,.075,.073,.119,.073,.212,shoe,"foot"+s,n,8);
   ell("trim",x,.033,.073,.123,.028,.218,look.footwear===5?"#33383d":"#e0e3d9","foot"+s,n,5);
   if(mid)for(let j=0;j<3;j++)ell("trim",x,.126-j*.006,.08+j*.037,.069,.008,.009,tintHex(shoe,.68),"foot"+s,10,4);
