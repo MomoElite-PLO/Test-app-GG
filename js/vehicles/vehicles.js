@@ -71,7 +71,7 @@ export function tryToggleVehicle(state) {
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const d = Math.hypot(v.x - p.x, v.y - p.y);
-    if (d < bestDist && isTerrainSegmentClear(state.world,p,v,"foot",p.radius)) {
+    if (d < bestDist && isTerrainSegmentClear(state.world,p,v,"foot",p.radius) && !pointInAnyBuilding((p.x+v.x)/2,(p.y+v.y)/2,state.world.buildings,p.radius)) {
       bestDist = d;
       closest = v;
     }

@@ -2,7 +2,7 @@
 // than duplicating their callbacks; late plugins appear on the next menu open.
 export const MENU_GROUPS=Object.freeze([
  {name:"Explore",items:[["btn-map","City map & GPS","Navigate to landmarks"],["plugin-btn-environment-living-city","World & graphics","Time, weather and rendering quality"]]},
- {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
+ {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-vehicles-motor-studio","Motor Studio","Inspect twelve vehicle models and damage stages"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
  {name:"Settings",items:[["plugin-btn-render3d","Camera & graphics","Camera mode and quality"],["plugin-btn-ui-controls","Touch controls","Sensitivity, joystick and camera"],["plugin-btn-ui-layout3d","Control layout","Position, size and handedness"],["btn-mute","Sound effects","Toggle game audio"]]}
 ]);
 export function menuSections(actions){

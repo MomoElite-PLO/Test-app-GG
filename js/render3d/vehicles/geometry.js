@@ -22,10 +22,10 @@ export function buildVehicleGeometry(v,lod=0){
  }
  function ell(part,mat,x,y,z,rx,ry,rz,n=12,k=6){surface(part,mat,k,n,(u,t)=>{const a=u*Math.PI*2,b=t*Math.PI;return [x+rx*Math.sin(b)*Math.cos(a),y+ry*Math.cos(b),z+rz*Math.sin(b)*Math.sin(a)];},false);}
  const detail=lod===0,mid=lod<2,steps=detail?36:lod===1?17:8,cross=detail?16:lod===1?8:4;
- const endShape=z=>{const t=Math.abs(z/L)*2;return 1-.17*Math.pow(t,8)-(m.kind==="hyper"?.045:0)*Math.cos(z/L*Math.PI*2);};
+ const endShape=z=>{const t=Math.abs(z/L)*2,round=({exotic:.25,hyper:.22,gt:.18,convertible:.23,compact:.20,muscle:.09,suv:.08,tactical:.055,pickup:.07,sedan:.15}[m.kind]||.15),waist=["hyper","exotic","gt","tuner"].includes(m.kind)?.075:0;return 1-round*Math.pow(t,8)-waist*Math.exp(-Math.pow(z/L*5,2));};
  const width=z=>X*endShape(z);
  const belt=z=>{const t=clamp((z-c1)/(L*.5-c1),0,1),b=clamp((c0-z)/(L*.5+c0),0,1);return Math.max(m.belt+(m.hood-m.belt)*t+(m.tail-m.belt)*b-.065*Math.pow(Math.abs(z/L)*2,12),arch(z)+.065);};
- const arch=z=>{const dz=Math.min(...ax.map(a=>Math.abs(z-a))),r=R*1.10;return dz<r?R+Math.sqrt(Math.max(0,r*r-dz*dz))*.95:.16;};
+ const arch=z=>{const dz=Math.min(...ax.map(a=>Math.abs(z-a))),r=R*1.10;if(dz>=r+.025)return .16;const y=R+Math.sqrt(Math.max(0,r*r-dz*dz))*.95;return mix(y,.16,clamp((dz-r+.025)/.05,0,1));};
  function top(u,z){return [u*width(z)*.95,belt(z)+.045*(1-u*u),z];}
  // Side body panels, subdivided at the door seams. Arches use analytic
  // semicircle cuts instead of tires embedded in a rectangular shell.
@@ -41,6 +41,8 @@ export function buildVehicleGeometry(v,lod=0){
   for(let j=0;j<bounds.length-1;j++){const a=bounds[j],b=bounds[j+1],door=j>0&&j<bounds.length-2,part=door?"door"+(side<0?"L":"R")+(m.doors===4&&j===1?"Rear":""):"body";
    surface(part,"paint",Math.max(3,Math.ceil(steps*(b-a)/L)),4,(u,t)=>{const z=mix(a+.003,b-.003,t);return [side*width(z)*mix(.94,.79,u),belt(z)+Math.sin(u*Math.PI*.5)*.04,z];},side<0);}
  }
+ // Raised wheel-arch edging and dark inset wells.
+ if(mid)for(const side of [-1,1])for(const z0 of ax){surface("body","trim",detail?28:14,3,(u,t)=>{const a=Math.PI*t,z=z0+Math.cos(a)*R*1.10,y=R+Math.sin(a)*R*1.05;return [side*(width(z)*.965+.012+Math.sin(u*Math.PI)*.012),y+u*.035,z];},side<0);}
  // Hood and rear deck, curved transverse and longitudinal profiles. Cabin
  // opening stays clear so a seated player and moving doors can be visible.
  for(const [part,a,b] of [["hood",c1,L*.5],["trunk",-L*.5,c0]]){
@@ -58,7 +60,7 @@ export function buildVehicleGeometry(v,lod=0){
   for(const side of [-1,1]){
    const x=side*W*.34,y=belt(z)-.13,mat=sign===1?"head":"tail";
    if(m.lights==="round"){ell("body","trim",x,y,z+sign*.008,.145,.13,.035,mid?16:8,mid?8:4);ell("body",mat,x,y,z+sign*.033,.111,.10,.027,mid?16:8,mid?8:4);}
-   else{const h=m.lights==="blade"?.065:m.lights==="slim"?.082:.13;surface("body",mat,3,detail?12:6,(u,t)=>[x+(u-.5)*W*.24,y+(t-.5)*h+Math.sin(u*Math.PI)*.026,z+sign*(.025-.042*Math.abs(u-.5))],sign<0);if(mid)box("body","chrome",x,y-h*.65,z+sign*.009,W*.245,.018,.028);}
+   else{const h=m.lights==="blade"?.065:m.lights==="slim"?.082:.13;surface("body",mat,3,detail?12:6,(u,t)=>[x+(u-.5)*W*.24,y+(t-.5)*h+Math.sin(u*Math.PI)*.026,z+sign*(.025-.042*Math.abs(u-.5))],sign<0);if(mid){box("body","chrome",x,y-h*.65,z+sign*.009,W*.245,.018,.028);if(detail)for(let k=0;k<4;k++)box("body",sign===1?"head":"tail",x+(k-1.5)*W*.049,y+.015,z+sign*.042,.032,h*.42,.012);}}
    if(sign===-1&&mid){ell("body","chrome",side*W*.29,.22,z+.01,.08,.062,.105,12,6);ell("body","grille",side*W*.29,.22,z-.082,.056,.042,.018,12,6);}
   }
   surface("body","plate",1,1,(u,t)=>[(u-.5)*.36*(sign===1?1:-1),.31+(t-.5)*.115,z+sign*.065]);if(mid)surface("body","badge",1,1,(u,t)=>[(u-.5)*.22*(sign===1?1:-1),belt(z)-.04+(t-.5)*.055,z+sign*.009]);
@@ -114,6 +116,8 @@ export function buildVehicleGeometry(v,lod=0){
  // Distinct model signatures, not recolors.
  if(m.kind==="hyper"||m.kind==="tuner"){for(const side of [-1,1])box("body","trim",side*X*.58,m.tail+.14,-L*.40,.075,.28,.10);surface("body","trim",4,10,(u,t)=>[(u-.5)*W*.95,m.tail+.30+.018*Math.sin(u*Math.PI),-L*.43+t*.21],true);}
  if(m.kind==="exotic"||m.kind==="hyper"){for(const side of [-1,1]){box("hood","grille",side*X*.38,m.hood+.025,L*.30,.19,.018,.28);box("body","grille",side*X*.97,m.belt-.18,-L*.23,.024,.15,.36);}}
+ if(m.kind==="gt"||m.kind==="sedan"){for(const side of [-1,1])box("body","chrome",side*X*.965,m.belt-.24,0,.025,.026,L*.70);}
+ if(m.kind==="compact"){box("body","trim",0,m.tail-.03,-L*.49,W*.76,.07,.10);}
  if(m.kind==="muscle"){box("hood","trim",0,m.hood+.075,L*.30,W*.34,.13,.34);for(const side of [-1,1])box("hood","accent",side*.11,m.hood+.055,L*.34,.15,.016,.65);}
  if(m.kind==="suv"||m.kind==="tactical"){for(const side of [-1,1])box("body","chrome",side*roofW*.89,m.roof+.055,(roofB+roofF)/2,.065,.09,(roofF-roofB)*.86);}
  if(m.bed){for(const side of [-1,1])box("body","trim",side*X*.86,m.tail+.015,(back-L*.5)/2,.10,.07,back+L*.5);box("body","paint",0,.68,-L*.48,W*.81,.35,.08);}
