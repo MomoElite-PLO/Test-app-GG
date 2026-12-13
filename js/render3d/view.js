@@ -9,7 +9,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function create3DView({state,input,hud,canvas,events},adapters={}){
  const loadEngine=adapters.loadEngine||loadBabylon,makeScene=adapters.makeScene||build3DScene;
  let scene=null,overlay=null,active=false,loading=false,yaw=state.player.angle,targetYaw=yaw,pitch=.28,quality=1,drag=null,basis=null,manualUntil=0,clock=0,auto=true,previous=null,vehicleId=null,touchLook=false;
- let lockedPose=null,boomDistance=null,boomShoulder=null;
+ let lockedPose=null,boomDistance=null,boomShoulder=null,compatibility=false,lastError=null,previousRecoveries=[];
  let smoothed={x:0,y:0},wasDirect=false,heldDirect=false,lastHeading=null,releasePending=false,releaseAt=0,mode=input.touchSettings?.cameraMode||"locked";
  const shell=document.getElementById("game-shell"),toast=t=>events.emit("hud:toast",t);
  const panel=document.createElement("div");panel.style.cssText="position:fixed;z-index:21;left:50%;top:max(58px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:5px;align-items:center;pointer-events:auto;white-space:nowrap;";
@@ -23,28 +23,28 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+getSettings(state).quality.toUpperCase();if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
- const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V4.1.0";title.style.cssText="font-size:24px;color:#82e9e4;";
+ const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V4.1.1";title.style.cssText="font-size:24px;color:#82e9e4;";
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
  function look(dx,dy){targetYaw=yaw;const r=canvas.getBoundingClientRect(),locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook&&state.player.inVehicleId===null,delta=locked?lockedLookDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook,!!input.precisionAim):swipeDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook);targetYaw+=delta.yaw;pitch=clamp(pitch+delta.pitch,locked?AIM_PITCH_MIN:.10,locked?AIM_PITCH_MAX:.68);yaw=targetYaw;basis=null;releasePending=false;manualUntil=clock+1.8;}
  input.thirdPerson=true;
  input.resetTouchMotion=()=>{smoothed={x:0,y:0};wasDirect=false;heldDirect=false;basis=null;releasePending=false;};
- function stop(reason){active=false;input.mobileReset?.();input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";scene?.dispose();scene=null;overlay?.remove();overlay=null;status.style.display="flex";message.textContent=reason;retry.hidden=false;settings.textContent="RETRY";}
+ function stop(reason,error=null){if(error){lastError=String(error?.message||error).slice(0,180);compatibility=true;}active=false;input.mobileReset?.();input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";const oldScene=scene,oldOverlay=overlay;scene=null;overlay=null;try{previousRecoveries=oldScene?.diagnostics?.()||previousRecoveries;oldScene?.dispose();}catch(err){console.warn("3D cleanup failed",err);}finally{oldOverlay?.remove();}status.style.display="flex";message.textContent=reason+(lastError?" ("+lastError+")":"");retry.textContent=compatibility?"RETRY · SAFE GRAPHICS":"RETRY 3D";retry.hidden=false;settings.textContent="RETRY";}
  async function start(){
   if(active||loading)return;loading=true;settings.disabled=true;retry.hidden=true;status.style.display="flex";message.textContent="Loading 3D city…";
   try{
    const B=await loadEngine();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
    overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-   scene=makeScene(B,overlay,state);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
+   scene=makeScene(B,overlay,state,{compatibility});targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
    input.mobileReset?.();input.keys.clear();input.mouseDown=false;
    input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};
    previous={x:state.player.x,y:state.player.y};vehicleId=state.player.inVehicleId;
    active=true;status.style.display="none";settings.textContent="CAM";
-   overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();stop("3D graphics context lost. Retry to resume.");},{once:true});
+   const currentOverlay=overlay;overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();if(overlay!==currentOverlay)return;stop("3D graphics context lost. Retry to resume with safer graphics.",new Error("WebGL context lost"));},{once:true});
    toast("MOVE LEFT · SWIPE TO AIM · HOLD BIG FIRE PAD");
-  }catch(e){console.warn("VICE GRID 3D",e);stop("Unable to load 3D. Check your connection or graphics support and retry.");}
+  }catch(e){console.warn("VICE GRID 3D",e);stop("Unable to load 3D. Retry with safer graphics.",e);}
   finally{loading=false;settings.disabled=false;}
  }
  const modal=()=>[...document.querySelectorAll(".modal-backdrop")].some(e=>!e.classList.contains("hidden"));
@@ -56,6 +56,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  start();
  return {
   ready:()=>active,
+  diagnostics:()=>({compatibility,lastError,recoveries:[...previousRecoveries,...(scene?.diagnostics?.()||[])].slice(-12)}),
   prepareInput(dt){
    clock+=dt;input.aim3d=null;lockedPose=null;
    if(!active||state.paused||state.gameOver||modal()){input.resetTouchMotion();drag=null;touchLook=false;return;}
@@ -115,7 +116,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
     yaw=followAngle(yaw,targetYaw,dt,v?5:mode==="smart"?3.8:8);input.cameraYaw=yaw;
     scene.render(dt,yaw,quality,{pitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v,playerAiming:aiming&&!v,locked,lockedPose,aim3d:input.aim3d});
     if(locked)input.reticlePoint=null;else try{input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());}catch(e){input.reticlePoint={visible:false};}return true;
-   }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume.");return false;}
+   }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume with safer graphics.",e);return false;}
   }
  };
 }

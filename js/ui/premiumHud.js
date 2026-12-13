@@ -16,7 +16,7 @@ function icon(w){
 }
 export function premiumHud({state,events,hud,input}){
  if(typeof document==="undefined"||!hud||!input)return {};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-4.1.0",import.meta.url).href;document.head.append(sheet);
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-4.1.1",import.meta.url).href;document.head.append(sheet);
  const shell=$("game-shell");shell.classList.add("vg-premium");
  const toast=el("div","vg-notice");toast.setAttribute("aria-live","polite");shell.append(toast);
  let timeout,priorCash=state.player.cash,priorHp=state.player.hp,priorArmor=state.player.armor,priorDistrict=getDistrictAt(state.player.x,state.player.y).name;

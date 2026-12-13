@@ -44,8 +44,9 @@ const view3d = create3DView({state,input,hud,canvas,events});
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 4.1.0",
+  build: "3D 4.1.1",
   state,
+  graphicsDiagnostics:()=>view3d.diagnostics(),
   events,
   hud,
   minimap,
