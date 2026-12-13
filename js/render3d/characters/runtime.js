@@ -31,6 +31,7 @@ export function characterFactory(B,scene){
  }
  function create(entity,{player=false,npcLook=null,lod=0,preview=false}={}){
   const look=appearanceHD(entity.appearance,npcLook),root=new B.TransformNode("vice-person-"+(++serial),scene),id=serial;
+  if(!player&&!preview){const scale=Number.isFinite(look.heightScale)?look.heightScale:1;root.scaling.set(scale,scale,scale);}
   let skin;
   try{skin=makeSkin(root,look,lod,id);}catch(e){root.dispose();throw e;}
   try{
@@ -55,12 +56,12 @@ export function characterFactory(B,scene){
    const hit=Number.isFinite(a.hp)&&e.hp<a.hp;a.hp=e.hp;shot=shot||(!a.player&&Number.isFinite(a.fireTimer)&&e.fireTimer>a.fireTimer+.08);a.fireTimer=e.fireTimer;
    const enter=driving&&!a.lastVehicle,exit=!driving&&a.lastVehicle;a.lastVehicle=driving;
    if(weapon?.id!==a.weaponId){a.weaponId=weapon?.id;a.switchTime=.22;}a.switchTime=Math.max(0,a.switchTime-dt);
-   updateMotion(a.motion,{dx,dy,yaw:angle,dt,aiming:aiming||armed&&!a.player,elevation,shot,hit,dead,turn,enter,exit,seated:driving});
+   updateMotion(a.motion,{dx,dy,yaw:angle,dt,aiming:aiming||armed&&!a.player,elevation,shot,hit,dead,turn,enter,exit,seated:driving,gait:look.gait||1});
    const kind=weapon?.role==="SIDEARM"||weapon?.id==="pistol"?"sidearm":"long";
    const ready=Math.max(.25,a.motion.aim),pitch=a.motion.pitch*ready,localYaw=direction?angleDelta(modelYaw(Math.atan2(direction.y,direction.x)),modelYaw(angle)):0,rotation=euler(-pitch,localYaw),scale=kind==="sidearm"?.55:weapon?.energy?1.3:1;
    const muzzle=[.30,1.32-.14*(1-ready)-a.switchTime*.28,.60-.12*(1-ready)-a.motion.recoil*.035],center=add(muzzle,rotate(rotation,[0,0,-.275*scale]));
    const gripTargets=armed?[add(center,rotate(rotation,[-.17,-.07,.06])),add(center,rotate(rotation,[0,-.10,-.15]))]:null;
-   const pose=samplePose(a.motion,{armed,weapon:kind,gripTargets});apply(pose);
+   const pose=samplePose(a.motion,{armed,weapon:kind,gripTargets,personality:!a.player&&!armed?look.personality||0:0});apply(pose);
    const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);a.visualYaw=(armed||locked)?modelYaw(angle):followAngle(a.visualYaw,modelYaw(angle),dt,17);root.rotation.y=a.visualYaw;
    item.setEnabled(armed&&!dead&&!driving);item.position.set(...center);
    item.rotationQuaternion=Q(rotation);barrel.scaling.z=1;barrel.scaling.y=scale;shadow.scaling.set(dead?1.45:1,1.18,1);

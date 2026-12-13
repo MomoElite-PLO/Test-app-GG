@@ -63,13 +63,14 @@ export function build3DScene(B,canvas,state){
  staticMeshes.clear();
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene);let hdUnavailable=false,shotQueued=false;
+ const npcLooks=new WeakMap();function stableLook(e){let look=npcLooks.get(e);if(!look){look=npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id);npcLooks.set(e,look);}return look;}
  const offShot=events.on("player:shoot",()=>{shotQueued=true;});
  function actor(e,isPlayer=false,lod=0){
-  if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
+  if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:stableLook(e),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
   return legacyActor(e,isPlayer);
  }
  function legacyActor(e,isPlayer=false){
-  const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),root=new B.TransformNode("actor",scene);
+  const look=isPlayer?playerLook(e.appearance):stableLook(e),root=new B.TransformNode("actor",scene);
   const body=box("jacket",.76,.91,.43,look.shirt,0,1.42,0,root);
   const chest=box("accent",.65,.09,.055,look.accent,0,1.68,.24,root);
   const hips=box("hips",.66,.26,.38,look.pants,0,.87,0,root);

@@ -20,7 +20,7 @@ export function buildCharacterMesh(look,lod=0){
   if(lod===1){segments=Math.min(segments,10);steps=Math.min(steps,6);}else if(lod===2){segments=Math.min(segments,8);steps=Math.min(steps,4);}
   const p=[];for(let i=0;i<=steps;i++){const a=-Math.PI/2+.001+(Math.PI-.002)*i/steps;p.push([y+Math.sin(a)*ry,Math.cos(a)*rx,Math.cos(a)*rz,x,z]);}rings(group,p,color,bone,segments);
  }
- const shirt=look.shirt,pants=look.pants,skin=look.skin,accent=look.accent,hair=look.hair,shoe=look.shoe,short=look.style==="tropical",sleeveless=look.style==="vest",long= !short&&!sleeveless;
+ const shirt=look.shirt,pants=look.pants,skin=look.skin,accent=look.accent,hair=look.hair,shoe=look.shoe,skirt=["dress","skirt"].includes(look.style),short=look.style==="tropical"||skirt||look.style==="tank",sleeveless=look.style==="vest"||look.style==="tank"||look.style==="dress",long= !short&&!sleeveless;
  // Sculpted continuous pelvis, chest and shoulders; spine weight transitions.
  rings("cloth",[[.98,.245*width,.154,0,0,weights("pelvis")],[1.08,.29*width,.18,0,0,weights("pelvis")],[1.23,.245*width,.166,0,0,weights("pelvis","spine",.45)],[1.38,.254*width,.177,0,.015,weights("spine")],[1.54,.303*width,.19,0,.012,weights("spine","chest",.68)],[1.70,.344*width,.177,0,0,weights("chest")],[1.79,.318*width,.147,0,0,weights("chest")],[1.85,.18,.106,0,0,weights("chest")]],shirt,"chest");
  rings("cloth",[[.98,.259*width,.156],[1.035,.277*width,.173],[1.075,.27*width,.168]],look.style==="bomber"||look.style==="varsity"?accent:pants,"pelvis",n);
@@ -52,9 +52,9 @@ export function buildCharacterMesh(look,lod=0){
  for(const side of [-1,1]){
   const s=side<0?"L":"R",x=side*.17,armX=side*.34;
   // Connected trousers with blended knee weights, taper and cuff.
-  const bottom=short?.58:.145;
-  rings("cloth",[[bottom,.089,.09,x,0,weights("shin"+s)],[short?.64:.22,.105,.104,x,0,weights("shin"+s)],[.49,.111,.112,x,0,weights("shin"+s)],[.59,.113,.118,x,0,weights("thigh"+s,"shin"+s,.5)],[.70,.124,.129,x,0,weights("thigh"+s)],[.91,.142*width,.139,x,-.008,weights("thigh"+s)],[1.095,.145*width,.15,x,0,weights("pelvis","thigh"+s,.5)]].sort((a,b)=>a[0]-b[0]).filter(q=>!short||q[0]>=.58),pants,"thigh"+s,n);
-  if(short)rings("skin",[[.13,.072,.078,x,0,weights("shin"+s)],[.31,.089,.091,x,0,weights("shin"+s)],[.50,.102,.10,x,0,weights("shin"+s)],[.60,.104,.104,x,0,weights("thigh"+s,"shin"+s,.5)]],skin,"shin"+s,n);
+  const bottom=skirt?.87:short?.58:.145;
+  rings("cloth",[[bottom,.089,.09,x,0,weights("shin"+s)],[short?.64:.22,.105,.104,x,0,weights("shin"+s)],[.49,.111,.112,x,0,weights("shin"+s)],[.59,.113,.118,x,0,weights("thigh"+s,"shin"+s,.5)],[.70,.124,.129,x,0,weights("thigh"+s)],[.91,.142*width,.139,x,-.008,weights("thigh"+s)],[1.095,.145*width,.15,x,0,weights("pelvis","thigh"+s,.5)]].sort((a,b)=>a[0]-b[0]).filter(q=>q[0]>=bottom),pants,"thigh"+s,n);
+  if(short)rings("skin",[[.13,.072,.078,x,0,weights("shin"+s)],[.31,.089,.091,x,0,weights("shin"+s)],[.50,.102,.10,x,0,weights("shin"+s)],[.60,.104,.104,x,0,weights("thigh"+s,"shin"+s,.5)],...(skirt?[[.88,.127,.128,x,0,weights("thigh"+s)]]:[])],skin,"shin"+s,n);
   ell("trim",x,.075,.073,.119,.073,.212,shoe,"foot"+s,n,8);
   ell("trim",x,.033,.073,.123,.028,.218,look.footwear===5?"#33383d":"#e0e3d9","foot"+s,n,5);
   if(detail)for(let j=0;j<4;j++)ell("trim",x,.126-j*.006,.065+j*.037,.069,.008,.009,tintHex(shoe,.68),"foot"+s,10,4);
@@ -69,6 +69,21 @@ export function buildCharacterMesh(look,lod=0){
   if(detail)for(let j=0;j<4;j++)ell("skin",armX+(j-1.5)*.025,.975,.017,.016,.038,.022,skin,"hand"+s,8,5);
   if(detail){ell("cloth",side*.202,.958,.145,.086,.049,.014,tintHex(pants,.81),"pelvis",12,5);ell("cloth",x,.79,-.133,.084,.075,.009,tintHex(pants,.86),"thigh"+s,12,5);}
  }
+ // Skirt/dress silhouette: weighted skirt hem blends both hip joints.
+ if(skirt){const color=look.style==="dress"?shirt:pants;const profile=[[.73,.31*width,.22,0,0,weights("thighL","thighR",.5)],[.85,.285*width,.195,0,0,weights("pelvis","thighL",.14)],[1.04,.259*width,.172,0,0,weights("pelvis")],[1.15,.245*width,.17,0,0,weights("pelvis","spine",.2)]];rings("cloth",profile,color,"pelvis",n,(c,s,y,rx,rz)=>[rx*c*(1+.035*Math.cos(8*Math.atan2(s,c))),rz*s]);}
+ // Distinct occupation silhouettes and accessories attached to existing joints.
+ if(look.style==="apron"){ell("cloth",0,1.52,.164,.225,.29,.048,accent,"chest",n,8);ell("cloth",0,1.08,.165,.255,.22,.034,accent,"pelvis",n,8);if(mid)ell("cloth",0,1.13,.194,.115,.07,.012,tintHex(accent,.8),"pelvis",12,5);}
+ if(look.style==="coverall"||look.style==="uniform"||look.style==="armor"){rings("trim",[[1.04,.275,.181],[1.08,.282,.185],[1.12,.27,.176]],"#303943","pelvis",n);if(mid){ell("trim",0,1.08,.191,.052,.034,.014,"#A6AEB4","pelvis",12,5);for(const side of [-1,1])ell("cloth",side*.175,.93,.05,.115,.14,.115,tintHex(pants,.76),"thigh"+(side<0?"L":"R"),12,6);}}
+ if(look.style==="vest"||look.style==="armor"){for(const side of [-1,1])ell("trim",side*.16,1.59,.181,.034,.225,.021,look.style==="vest"?"#EDE6BA":"#788591","chest",12,6);}
+ if(look.style==="coat")rings("cloth",[[.91,.275*width,.18,0,0,weights("pelvis")],[1.04,.29*width,.19,0,0,weights("pelvis")],[1.21,.265*width,.18,0,0,weights("pelvis","spine",.5)]],shirt,"pelvis",n);
+ const acc=look.accessory;
+ if(acc==="pack"){ell("cloth",0,1.45,-.233,.235,.29,.14,tintHex(pants,.85),"chest",n,8);for(const side of [-1,1])ell("trim",side*.17,1.64,.155,.032,.19,.025,accent,"chest",10,5);}
+ if(acc==="bag"||acc==="sling"){ell("cloth",.27,1.09,.075,.12,.18,.10,tintHex(accent,.78),"pelvis",n,7);if(mid)for(let i=0;i<6;i++)ell("trim",-.18+i*.065,1.76-i*.095,.184,.022,.06,.018,tintHex(pants,.65),"chest",8,4);}
+ if(acc==="case")ell("trim",.34,.93,.015,.15,.15,.055,"#55493F","handR",n,7);
+ if(acc==="camera")ell("trim",0,1.39,.216,.11,.07,.068,"#344454","chest",n,6);
+ if(acc==="radio"||acc==="tools")ell("trim",.24,1.12,.095,.055,.105,.045,"#343B42","pelvis",12,6);
+ if(acc==="chain"&&mid)for(let i=0;i<7;i++)ell("trim",(i-3)*.025,1.77-.07*Math.sin(i*Math.PI/6),.17,.017,.018,.009,"#D8B66F","chest",8,4);
+ if(acc==="watch"&&mid)ell("trim",-.34,1.13,.04,.067,.025,.045,"#ABB8BC","forearmL",12,5);
  // Tailoring: collar, undershirt, zip, pocket piping, cuffs and back emblem.
  ell("cloth",0,1.74,.154,.145,.105,.027,accent,"chest",n,8);
  if(look.style==="hoodie"||look.hat==="hood")ell("cloth",0,1.87,-.111,.19,.15,.13,shirt,"chest",n,10);

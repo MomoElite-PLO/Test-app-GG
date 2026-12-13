@@ -27,7 +27,7 @@ export function appearanceHD(a={},npc=null){
  // Preserve deliberate old custom colors. Migrate only the legacy factory defaults.
  const shirt=(!modern&&i===0&&["#00f0ff","#00cbdc"].includes(String(a.bodyColor).toLowerCase()))?base.shirt:hex(a.bodyColor,base.shirt);
  const accent=(!modern&&i===0&&String(a.trimColor).toLowerCase()==="#ff4fd8")?base.accent:hex(a.trimColor,base.accent);
- if(npc){return {...base,...npc,style:({jacket:"bomber",coat:"hoodie",shirt:"tropical",tank:"sport",vest:"vest",uniform:"uniform",armor:"armor",dress:"tropical",suit:"suit",hoodie:"hoodie"})[npc.style]||"bomber",shoe:"#343943",body:idx(npc.body,4,1),face:idx(npc.face,8),hairStyle:idx(npc.hairStyle,12),beard:0,glasses:npc.accessory==="case"?3:0,footwear:0,hat:npc.hat||"none"};}
+ if(npc){const footwear=idx(npc.footwear,8,1);return {...base,...npc,style:({jacket:"bomber",coat:"coat",shirt:"casual",tank:"tank",vest:"vest",uniform:"uniform",armor:"armor",dress:"dress",skirt:"skirt",suit:"suit",hoodie:"hoodie",apron:"apron",coverall:"coverall",sport:"sport",varsity:"varsity"})[npc.style]||"bomber",shoe:["#343943","#e8e3d6","#303b50","#4c8ca5","#594338","#393e43","#d5b999","#eee1c8"][footwear],body:idx(npc.body,4,1),face:idx(npc.face,8),hairStyle:idx(npc.hairStyle,12),beard:idx(npc.beard,6),glasses:idx(npc.glasses,5),footwear,hat:HATS.includes(npc.hat)?npc.hat:"none"};}
  return {...base,shirt,accent,skin:SKINS[skin],hair:HAIRS[hair],body,face,hairStyle,beard:idx(a.beard,6),glasses:idx(a.glasses,5),footwear:foot,shoe:foot?["", "#f4eee2","#303b50","#4c8ca5","#594338","#393e43","#d5b999","#eee1c8"][foot]:base.shoe,hat:HATS.includes(a.hat)?a.hat:"none"};
 }
 export function lodFor(distance,quality,previous=0){
