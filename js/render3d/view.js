@@ -22,7 +22,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active)panel.style.display=panel.style.display==="none"?"flex":"none";else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
- const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V2.3.0";title.style.cssText="font-size:24px;color:#82e9e4;";
+ const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V3.1.0";title.style.cssText="font-size:24px;color:#82e9e4;";
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
