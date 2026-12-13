@@ -15,7 +15,7 @@ export function startMenu({state,hud,input}){
  if(typeof document==="undefined")return {};
  const $=id=>document.getElementById(id),shell=$("game-shell"),status=$("hud-top-right"),radar=$("minimap-wrap"),actions=$("hud-actions"),registry=$("hud-plugin-actions");
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-4.1.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-4.1.1",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
  const dock=el("nav","vg35-dock");dock.setAttribute("aria-label","Game quick actions");
  const start=el("button","vg35-start");start.type="button";start.setAttribute("aria-label","Open start menu");start.append(el("span","vg35-menu-icon","☰"),el("span","","START"));
  const weapon=$("active-weapon-pill"),weaponHome=weapon.parentNode;weapon.classList.add("vg35-weapon");weapon.setAttribute("aria-label","Open weapon wheel; swipe to change weapon");const weaponLabel=el("span","vg35-weapon-label","◉ WEAPONS");weapon.prepend(weaponLabel);

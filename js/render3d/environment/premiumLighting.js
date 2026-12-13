@@ -18,7 +18,7 @@ export function adaptiveStep(a,ms,seconds,mode="auto"){
  if(a.slow>2.5&&a.quality>0){a.quality--;a.slow=a.fast=0;}else if(a.fast>9&&a.quality<2){a.quality++;a.fast=a.slow=0;}return a.quality;
 }
 export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets}){
- let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",quality=1;const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>m.material?.name==="vice-city-solid")||[];
+ let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>m.material?.name==="vice-city-solid")||[];
  const color=v=>new B.Color3(...v);
  let sea=null,seaTex=null,seaMat=null,rainMesh=null,rainCount=0,rainAt=-1,lampAt=-1,near=[],skyDome=null,skyTex=null,skyMat=null,skyAt=-1;
  // Offshore moving ripples beyond the existing harbor/deck art; never cover
@@ -37,12 +37,28 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
  // Bounded reusable point lights near the player. No per-lamp light allocation.
  try{for(let i=0;i<4;i++){const l=new B.PointLight("local-streetlight-"+i,new B.Vector3(0,3,0),scene);l.diffuse=new B.Color3(1,.76,.43);l.range=8;l.intensity=0;l.setEnabled(false);lights.push(l);}}catch(e){for(const l of lights)l.dispose();lights.length=0;}
  const lamps=[...(streets?.lamps||[]),...(cityArt?.props||[]).filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.2,y:3.59,z:p.y*S}))];
- function disableShadow(){shadow?.dispose();shadow=null;ground.receiveShadows=false;for(const m of staticCasters)m.receiveShadows=false;for(const m of streets?.meshes||[])m.receiveShadows=false;}
+ function disableShadow(){shadow?.dispose();shadow=null;staticShadowList=[];ground.receiveShadows=false;for(const m of staticCasters)m.receiveShadows=false;for(const m of streets?.meshes||[])m.receiveShadows=false;}
  function setTier(q){
   if(lastTier===q)return;lastTier=q;engine.setHardwareScalingLevel([1.85,1.35,1.0][q]);disableShadow();for(const m of new Set([ground.material,...(cityArt?.meshes||[]).map(x=>x.material),...(streets?.meshes||[]).map(x=>x.material)]))if(m)m.maxSimultaneousLights=q===2?6:4;
   if(q===0||shadowDisabled||!B.ShadowGenerator)return;
   try{sun.shadowMinZ=1;sun.shadowMaxZ=100;sun.shadowFrustumSize=q===2?76:55;shadow=new B.ShadowGenerator(q===2?1024:512,sun);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=q===2?1:0;shadow.bias=.0015;shadow.normalBias=.035;shadow.darkness=.30;const sm=shadow.getShadowMap();if(sm)sm.refreshRate=q===2?1:2;ground.receiveShadows=true;for(const m of staticCasters)m.receiveShadows=true;for(const m of streets?.meshes||[])m.receiveShadows=true;refresh=1;}
   catch(e){disableShadow();shadowDisabled=true;console.warn("Dynamic shadows unavailable",e);}
+ }
+ // Always collect live dynamic casters immediately before rendering. Only the
+ // expensive static distance query is throttled; disposed LOD meshes cannot
+ // survive in the shadow map render list across a frame.
+ function syncCasters(focus,roots=[]){
+  if(!shadow)return;
+  try{
+   if(refresh>.32||!lastPosition||Math.hypot(focus.x-lastPosition.x,focus.z-lastPosition.z)>5){
+    refresh=0;lastPosition={...focus};staticShadowList=staticCasters.filter(m=>{if(m.isDisposed?.())return false;const q=m.getBoundingInfo().boundingBox.centerWorld;return Math.hypot(q.x-focus.x,q.z-focus.z)<(quality===2?72:53);});
+   }
+   const map=shadow.getShadowMap(),cas=staticShadowList.filter(m=>!m.isDisposed?.());
+   for(const root of roots)if(root&&!root.isDisposed?.()&&root.isEnabled?.()!==false&&Math.hypot(root.position.x-focus.x,root.position.z-focus.z)<30){
+    for(const m of root.getChildMeshes?.()||[])if(!m.name.includes("shadow")&&!m.name.includes("contact")&&!m.isDisposed?.()&&m.isEnabled?.()!==false)cas.push(m);
+   }
+   if(map)map.renderList=[...new Set(cas)];
+  }catch(e){disableShadow();shadowDisabled=true;console.warn("Shadow caster fallback",e);}
  }
  function update(dt,requested,focus,roots=[]){
   const now=typeof performance!=="undefined"?performance.now():0,ms=lastTime?now-lastTime:16.7;lastTime=now;clock+=dt;refresh+=dt;
@@ -60,11 +76,7 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   if(shadow){
    sun.position.set(focus.x-p.sunDirection[0]*35,Math.max(30,-p.sunDirection[1]*45),focus.z-p.sunDirection[2]*35);
    shadow.darkness=mix(.52,.24,c.day);
-   if(refresh>.32||!lastPosition||Math.hypot(focus.x-lastPosition.x,focus.z-lastPosition.z)>5){refresh=0;lastPosition={...focus};try{
-    const map=shadow.getShadowMap(),cas=staticCasters.filter(m=>{const q=m.getBoundingInfo().boundingBox.centerWorld;return Math.hypot(q.x-focus.x,q.z-focus.z)<(quality===2?72:53);});
-    for(const root of roots)if(root?.isEnabled?.()!==false){for(const m of root?.getChildMeshes?.()||[])if(!m.name.includes("shadow")&&!m.name.includes("contact")&&!m.isDisposed?.())cas.push(m);}
-    if(map)map.renderList=[...new Set(cas)];
-   }catch(e){disableShadow();shadowDisabled=true;}}
+   if(roots!==null)syncCasters(focus,roots);
   }
   // Light rain uses a single camera-local line mesh, updated at 12 Hz.
   if(c.rain>.10&&quality>0&&(!rainMesh||clock-rainAt>.083)){
@@ -72,5 +84,5 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   }else if((c.rain<=.10||quality===0)&&rainMesh){rainMesh.dispose();rainMesh=null;}
   return quality;
  }
- return {update,setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){disableShadow();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
+ return {update,syncCasters,disableDynamicShadows(){disableShadow();shadowDisabled=true;},setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){disableShadow();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
 }

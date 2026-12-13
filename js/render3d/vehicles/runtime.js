@@ -36,8 +36,8 @@ export function vehicleFactory(B,scene){
     rig.smoke=[];if(stage>=3){for(let i=0;i<3;i++){const smoke=B.MeshBuilder.CreateSphere("engine-smoke",{diameter:.23,segments:8},scene);smoke.parent=node;smoke.position.set(0,spec.hood+.16,d.length*.31);smoke.material=mats.get("smoke",v,spec,stage);smoke.isPickable=false;rig.smoke.push(smoke);}if(stage===4){const ember=B.MeshBuilder.CreateSphere("wreck-ember",{diameter:.15,segments:6},scene);ember.parent=node;ember.position.set(.08,spec.hood+.06,d.length*.28);ember.material=mats.get("ember",v,spec,stage);ember.isPickable=false;}}
    }
   }
-  a.update=(e,dt,{active=false,quality=1,distance=0,door=null,hood=0,trunk=0,preview=false}={})=>{
-   const level=preview?0:selectVehicleLOD(distance,quality,a.lod,active);if(level!==a.lod)setLod(level);
+  a.update=(e,dt,{active=false,quality=1,distance=0,door=null,hood=0,trunk=0,preview=false,minimumLOD=0}={})=>{
+   const level=preview?0:Math.max(minimumLOD,selectVehicleLOD(distance,quality,a.lod,active));if(level!==a.lod)setLod(level);
    updateVehicleMotion(motion,e,dt,a.dimensions.wheel,active);setDamage(motion.stage);
    const pos=worldTo3D(e.x,e.y);root.position.set(pos.x,pos.y,pos.z);root.rotation.y=modelYaw(e.angle||0);body.rotation.x=motion.pitch;body.rotation.z=motion.roll;body.position.y=motion.bob;
    for(const [k,n] of Object.entries(rig.nodes))if(k.startsWith("wheel")&&!k.endsWith("Spin")){n.rotation.y=k.endsWith("F")?motion.steer:0;n.position.y=rig.d.pivots[k][1]-motion.bob;n.rotation.z=-motion.roll;rig.nodes[k+"Spin"].rotation.x=motion.spin;}
