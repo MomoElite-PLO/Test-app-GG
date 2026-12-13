@@ -1,0 +1,9 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {generateWorld} from "../js/map/map.js";
+import {canTraverse} from "../js/map/terrain.js";
+import {planShowcase,propPlan,OCEAN_DRIVE,SHOPS} from "../js/render3d/environment/showcase.js";
+import {buildCityGeometry} from "../js/render3d/environment/cityArt.js";
+const world=()=>{const s={world:{}};generateWorld(s);return s.world;};
+test("all twelve original shops occupy existing buildings; six Ocean Drive bays",()=>{const w=world(),p=planShowcase(w);assert.equal(p.shops.length,12);assert.equal(p.shops.filter(s=>s.showcase).length,6);assert.equal(new Set(p.shops.map(s=>s.shopIndex)).size,SHOPS.length);for(const s of p.shops){assert.ok(Math.abs(s.u)+s.width/2<=s.face.width/2);assert.ok(w.buildings[s.i]);}assert.ok(canTraverse(OCEAN_DRIVE.x,OCEAN_DRIVE.y));});
+test("coastal props respect terrain, original building rectangles and other props",()=>{const w=world(),p=propPlan(w);assert.ok(p.length>=30);assert.ok(p.some(x=>x.kind==="bench"));for(const a of p){assert.ok(canTraverse(a.x,a.y,{radius:a.r}));assert.ok(!w.buildings.some(b=>a.x+a.r>b.x&&a.x-a.r<b.x+b.w&&a.y+a.r>b.y&&a.y-a.r<b.y+b.h));for(const b of p)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=a.r+b.r+3-1e-6);}});
+test("HD geometry is deterministic, finite, chunked and does not mutate world",()=>{const w=world(),before=JSON.stringify(w),d=buildCityGeometry(w);assert.equal(JSON.stringify(w),before);assert.ok(d.chunks.length<100);let tris=0;for(const g of d.chunks){const n=g.positions.length/3;assert.ok(n>0&&n<65536);assert.equal(g.normals.length,n*3);assert.equal(g.colors.length,n*4);assert.equal(g.uvs.length,n*2);assert.ok(g.positions.every(Number.isFinite)&&g.normals.every(Number.isFinite)&&g.uvs.every(Number.isFinite));assert.ok(g.indices.every(i=>Number.isInteger(i)&&i>=0&&i<n));tris+=g.indices.length/3;}assert.ok(tris<180000);assert.deepEqual(d.plan.shops,planShowcase(w).shops);});
