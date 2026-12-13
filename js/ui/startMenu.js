@@ -18,7 +18,7 @@ export function startMenu({state,hud,input}){
  const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-3.5.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
  const dock=el("nav","vg35-dock");dock.setAttribute("aria-label","Game quick actions");
  const start=el("button","vg35-start");start.type="button";start.setAttribute("aria-label","Open start menu");start.append(el("span","vg35-menu-icon","☰"),el("span","","START"));
- const weapon=el("button","vg35-weapon");weapon.type="button";weapon.setAttribute("aria-label","Open weapon wheel");weapon.append(el("span","vg35-wheel-icon","◉"),el("span","","WEAPONS"));
+ const weapon=$("active-weapon-pill"),weaponHome=weapon.parentNode;weapon.classList.add("vg35-weapon");weapon.setAttribute("aria-label","Open weapon wheel; swipe to change weapon");const weaponLabel=el("span","vg35-weapon-label","◉ WEAPONS");weapon.prepend(weaponLabel);
  dock.append(start,weapon);shell.append(dock);
  // Place status in normal layout immediately below the minimap, so varying
  // safe areas, GPS strings and orientation never require guessed offsets.
@@ -34,8 +34,8 @@ export function startMenu({state,hud,input}){
    for(const item of g.entries){const b=el("button","vg35-menu-entry");b.type="button";b.append(el("strong","",item.title),el("small","",item.subtitle));b.addEventListener("click",()=>{const target=$(item.id);if(!target||target.disabled)return;hud.closePluginModal();target.click();if(item.id==="btn-mute")open();});grid.append(b);}section.append(grid);panel.append(section);}
   hud.openPluginModal("START MENU",panel);
  }
- start.addEventListener("click",open);weapon.addEventListener("click",()=>{clearInput();hud.closeAllModals();$("btn-weapons").click();});
+ start.addEventListener("click",open);
  // Registry and original actions stay in the DOM for keyboard/context supply.
  actions.setAttribute("aria-hidden","true");
- return {dispose(){sheet.remove();shell.append(radar,status);left.remove();dock.remove();actions.removeAttribute("aria-hidden");shell.classList.remove("vg35");}};
+ return {dispose(){sheet.remove();weaponLabel.remove();weapon.classList.remove("vg35-weapon");weaponHome.prepend(weapon);shell.append(radar,status);left.remove();dock.remove();actions.removeAttribute("aria-hidden");shell.classList.remove("vg35");}};
 }

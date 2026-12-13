@@ -26,3 +26,13 @@
 
 #game-shell.vg35 .vg-touch-mode{display:none!important}
 @media(max-height:320px) and (orientation:landscape){#game-shell.vg35 .vg35-left{width:76px}#game-shell.vg35 .vg35-left #wanted-stars{font-size:12px}#game-shell.vg35 .vg35-left #minimap-meta{display:none}}
+
+/* The original swipe-capable weapon pill becomes the sole quick wheel control. */
+#game-shell.vg35 #weapon-bar-wrap{display:none!important}
+#game-shell.vg35 .vg35-dock #active-weapon-pill{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:54px;width:114px;max-width:114px;box-sizing:border-box;padding:7px 6px;background:#193f46eb;border:1px solid #78c9bf80;border-radius:12px;color:#e6fbfa;touch-action:none;text-align:center;cursor:pointer}
+#game-shell.vg35 .vg35-weapon-label{display:block;flex:0 0 100%;font:800 11px system-ui;letter-spacing:.06em;color:#bcfff0}
+#game-shell.vg35 .vg35-dock #active-weapon-name{font:700 10px/1.2 system-ui;max-width:100%;overflow-wrap:anywhere}
+#game-shell.vg35 .vg35-dock .vg-ammo{font-size:9px}
+#game-shell.vg35 .vg35-dock .vg3-weapon-icon svg{width:26px;height:11px}
+#game-shell.vg35 .vg35-dock .vg-swipe-weapon::before,#game-shell.vg35 .vg35-dock .vg-swipe-weapon::after{display:none}
+@media(max-height:480px) and (orientation:landscape){#game-shell.vg35 .vg35-dock #active-weapon-pill{width:92px;max-width:92px;min-height:42px;padding:4px}#game-shell.vg35 .vg35-weapon-label{font-size:9px}#game-shell.vg35 .vg35-dock #active-weapon-name{font-size:9px}}

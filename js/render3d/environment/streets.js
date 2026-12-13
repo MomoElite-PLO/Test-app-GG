@@ -84,6 +84,6 @@ export function createStreets(B,scene,world){
  for(const p of plan.props){const x=p.x*S,z=p.y*S;if(p.kind==="lamp"){part(p,B.MeshBuilder.CreateCylinder("lamp-pole",{height:3.8,diameterTop:.075,diameterBottom:.14,tessellation:8},scene),metal,x,1.9,z);part(p,B.MeshBuilder.CreateBox("lamp-arm",{width:.52,height:.10,depth:.12},scene),metal,x+.18,3.74,z);part(p,B.MeshBuilder.CreateBox("lamp-lens",{width:.27,height:.075,depth:.18},scene),lampMaterial,x+.39,3.66,z);}
  else{const h=p.kind==="bin"?.65:.55;part(p,B.MeshBuilder.CreateCylinder(p.kind,{height:h,diameterTop:p.kind==="bin"?.30:.12,diameterBottom:p.kind==="bin"?.34:.15,tessellation:10},scene),metal,x,h/2,z);}}
  for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}else for(const m of list){m.freezeWorldMatrix();meshes.push(m);}}
- return {plan,meshes,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
+ return {plan,meshes,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
  }catch(e){for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }
