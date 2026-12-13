@@ -1,0 +1,2 @@
+import {writeFileSync,mkdirSync} from "node:fs";import {VEHICLE_CATALOG} from "../js/vehicles/vehicleCatalog.js";import {buildVehicleGLB} from "./vehicle-glb.mjs";
+mkdirSync("assets/models/vehicles",{recursive:true});const ids=process.argv.includes("--all")?VEHICLE_CATALOG.map(x=>x.id):[process.argv[2]||"cheetah"];for(const id of ids){const {bytes,stats}=buildVehicleGLB(id);writeFileSync("assets/models/vehicles/"+id+".glb",bytes);console.log(id,stats);}

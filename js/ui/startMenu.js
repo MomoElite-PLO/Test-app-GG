@@ -2,7 +2,7 @@
 // than duplicating their callbacks; late plugins appear on the next menu open.
 export const MENU_GROUPS=Object.freeze([
  {name:"Explore",items:[["btn-map","City map & GPS","Navigate to landmarks"],["plugin-btn-environment-living-city","World & graphics","Time, weather and rendering quality"]]},
- {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
+ {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-vehicles-motor-studio","Motor Studio","Inspect twelve vehicle models and damage stages"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
  {name:"Settings",items:[["plugin-btn-render3d","Camera & graphics","Camera mode and quality"],["plugin-btn-ui-controls","Touch controls","Sensitivity, joystick and camera"],["plugin-btn-ui-layout3d","Control layout","Position, size and handedness"],["btn-mute","Sound effects","Toggle game audio"]]}
 ]);
 export function menuSections(actions){
@@ -15,7 +15,7 @@ export function startMenu({state,hud,input}){
  if(typeof document==="undefined")return {};
  const $=id=>document.getElementById(id),shell=$("game-shell"),status=$("hud-top-right"),radar=$("minimap-wrap"),actions=$("hud-actions"),registry=$("hud-plugin-actions");
  const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-3.5.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-4.1.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
  const dock=el("nav","vg35-dock");dock.setAttribute("aria-label","Game quick actions");
  const start=el("button","vg35-start");start.type="button";start.setAttribute("aria-label","Open start menu");start.append(el("span","vg35-menu-icon","☰"),el("span","","START"));
  const weapon=$("active-weapon-pill"),weaponHome=weapon.parentNode;weapon.classList.add("vg35-weapon");weapon.setAttribute("aria-label","Open weapon wheel; swipe to change weapon");const weaponLabel=el("span","vg35-weapon-label","◉ WEAPONS");weapon.prepend(weaponLabel);
@@ -26,7 +26,7 @@ export function startMenu({state,hud,input}){
  const clearInput=()=>{input.mobileReset?.();input.resetTouchMotion?.();input.keys?.clear();input.mouseDown=false;input.manualFiring=false;};
  function open(){
   clearInput();hud.closeAllModals();const panel=el("section","vg35-menu"),hero=el("div","vg35-menu-hero");
-  hero.append(el("span","vg35-kicker","VICE GRID VI"),el("strong","","OCEAN CITY"),el("small","","V3.5 · Free roam"));panel.append(hero);
+  hero.append(el("span","vg35-kicker","VICE GRID VI"),el("strong","","MOTOR CITY"),el("small","","V4.1 · Free roam"));panel.append(hero);
   const stats=el("div","vg35-menu-stats");for(const [label,value] of [["CASH","$"+Math.floor(state.player.cash).toLocaleString()],["HEALTH",Math.ceil(state.player.hp)],["ARMOR",Math.ceil(state.player.armor)],["KO",state.player.kills]]){const stat=el("div");stat.append(el("small","",label),el("strong","",String(value)));stats.append(stat);}panel.append(stats);
   const resume=el("button","vg35-resume","RESUME GAME");resume.type="button";resume.addEventListener("click",()=>hud.closePluginModal());panel.append(resume);
   const original=[$("btn-map"),$("btn-mute"),...registry.querySelectorAll("button")].filter(Boolean);

@@ -20,7 +20,7 @@ export function footCycle(phase,reach,lift){
  if(p<.62)return {travel:reach*(1-2*p/.62),lift:0};
  const t=(p-.62)/.38;return {travel:reach*(-1+2*(t*t*(3-2*t))),lift:lift*Math.sin(Math.PI*t)};
 }
-export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets=null,personality=0}={}){
+export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets=null,personality=0,driverGrip=null}={}){
  const q=RIG.map(()=>QID.slice()),speed=m.speed,amount=clamp(speed/2,0,1),stride=clamp(speed*.029,.08,.43)*amount,phase=m.phase,aim=m.aim;
  const breathing=Math.sin(m.time*Math.PI*.65)*.009,lean=clamp(speed/23,0,1)*.13*m.forward;
  const pose={q,offset:[0,breathing-(.025+stride*.30)*amount+.014*Math.cos(phase*2)*amount,0],rootTilt:0};
@@ -39,6 +39,7 @@ export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets
  if(m.hit>0){q[JOINT.chest]=euler(-m.hit*.23,0,m.hit*.12);q[JOINT.head]=euler(-m.hit*.15);}
  if(m.death){pose.rootTilt=m.death*Math.PI*.48;pose.offset[1]-=m.death*.79;q[JOINT.spine]=euler(.15*m.death);}
  if(m.state==="seated"||preview==="seated"){pose.offset[1]=-.52;for(const s of ["L","R"]){q[JOINT["thigh"+s]]=euler(-1.25);q[JOINT["shin"+s]]=euler(1.6);q[JOINT["foot"+s]]=euler(-.35);}}
+ if(driverGrip&&m.state==="seated"){for(const [i,s] of ["L","R"].entries())solveLimb(pose,JOINT["upperArm"+s],JOINT["forearm"+s],JOINT["hand"+s],driverGrip[i],[i?.6:-.6,-.4,-.2],euler(-.8));}
  if(m.entry||m.exit){const k=Math.max(m.entry,m.exit);pose.offset[1]-=.12*k;q[JOINT.spine]=euler(.22*k, .35*k);}
  if(preview==="crouch"){pose.offset[1]=-.29;q[JOINT.spine]=euler(.25);for(const s of ["L","R"])solveLimb(pose,JOINT["thigh"+s],JOINT["shin"+s],JOINT["foot"+s],[s==="L"?-.2:.2,.12,.08],[0,0,1]);}
  if(preview==="jump"||preview==="land"||preview==="vault"){const t=clamp(m.time/CLIPS[preview],0,1);pose.offset[1]+=(preview==="land"?0:.42)*Math.sin(t*Math.PI);for(const s of ["L","R"]){q[JOINT["thigh"+s]]=euler(-.4*Math.sin(t*Math.PI));q[JOINT["shin"+s]]=euler(.7*Math.sin(t*Math.PI));}}

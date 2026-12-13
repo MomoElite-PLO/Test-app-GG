@@ -7,6 +7,10 @@ import {getActiveWeapon} from "../weapons/selection.js";
 import {createStreets} from "./environment/streets.js";
 import {premiumLighting} from "./environment/premiumLighting.js";
 import {createCityArt} from "./environment/cityArt.js";
+import {vehicleFactory} from "./vehicles/runtime.js";
+import {transitionPose,localToWorld,selectVehicleLOD} from "./vehicles/motion.js";
+import {vehicleSpec} from "../vehicles/vehicleCatalog.js";
+import {samplePose,previewMotion} from "./characters/animation.js";
 import {characterFactory} from "./characters/runtime.js";
 import {events} from "../core/events.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
@@ -98,7 +102,10 @@ export function build3DScene(B,canvas,state){
   const shadow=B.MeshBuilder.CreateDisc("contact-shadow",{radius:.63,tessellation:14},scene);shadow.rotation.x=Math.PI/2;shadow.position.y=.018;const shadowMat=new B.StandardMaterial("actor-shadow",scene);shadowMat.backFaceCulling=false;shadowMat.diffuseColor=new B.Color3(.035,.043,.06);shadowMat.alpha=.30;shadowMat.disableLighting=true;shadow.material=shadowMat;shadow.parent=root;
   return {root,legs,arms,body,chest,head,hair,gun,shadowMat,x:e.x,y:e.y,phase:0,visualYaw:modelYaw(e.angle||0),stride:0,localForward:1,localSide:0,appearance:isPlayer?JSON.stringify(e.appearance):""};
  }
- function vehicle(v){
+ const automotive=vehicleFactory(B,scene);let vehicleFallback=false,transition=null;const wreckTimes=new WeakMap();
+ const offVehicle=events.on("vehicle:toggle",e=>{if(!e.vehicle||e.vehicle.wrecked){transition=null;return;}const v=e.vehicle,from=e.inVehicle?e.from:e.exit,side=from?((from.x-v.x)*Math.sin(v.angle)-(from.y-v.y)*Math.cos(v.angle)<0?"L":"R"):"L";transition={v,kind:e.inVehicle?"enter":"exit",from:from||{x:v.x,y:v.y},side,start:state.time};});
+ function vehicle(v){if(!vehicleFallback)try{return automotive.create(v,selectVehicleLOD(Math.hypot(v.x-state.player.x,v.y-state.player.y)*S,lighting.quality,2,v.id===state.player.inVehicleId));}catch(e){console.warn("Vehicle art fallback",e);vehicleFallback=true;}return legacyVehicle(v);}
+ function legacyVehicle(v){
   const root=new B.TransformNode("car",scene),w=v.h*S,d=v.w*S;
   box("chassis",w,.45,d,v.color,0,.43,0,root);box("hood",w*.91,.24,d*.30,v.color,0,.74,d*.26,root);
   box("cabin",w*.79,.48,d*.45,"#344d64",0,.91,-d*.04,root);box("roof",w*.75,.13,d*.36,v.color,0,1.18,-d*.04,root);
@@ -111,7 +118,7 @@ export function build3DScene(B,canvas,state){
   return {root};
  }
  const actors=new Map(),cars=new Map(),objects=new Map(),energyMeshes=new Map();let playerModel=actor(state.player,true);
- function disposeRig(a){if(a.hd){a.dispose();return;}a.root.dispose(false,false);a.shadowMat?.dispose();}
+ function disposeRig(a){if(a.vehicleHD){a.dispose();return;}if(a.hd){a.dispose();return;}a.root.dispose(false,false);a.shadowMat?.dispose();}
  function place(root,e){const p=worldTo3D(e.x,e.y);root.position.set(p.x,p.y,p.z);root.rotation.y=modelYaw(e.angle||0);}
  function animate(a,e,dt,armed,locked=false){const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);a.x=e.x;a.y=e.y;
   a.phase=(a.phase+Math.min(d,20)*.14)%(2*Math.PI);const speed=dt>0?d/dt:0,amp=Math.min(.72,speed/310*.72);a.stride+=(amp-a.stride)*(1-Math.exp(-dt*15));const step=Math.sin(a.phase)*a.stride;
@@ -121,13 +128,16 @@ export function build3DScene(B,canvas,state){
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
- function drawFrame(){try{scene.render();}catch(e){if(!lighting.dropShadows())throw e;console.warn("Shadow render fallback",e);scene.render();}}
+ function drawFrame(){try{scene.render();}catch(e){if(lighting.dropShadows()){console.warn("Shadow render fallback",e);try{scene.render();return;}catch(err){e=err;}}if(!automotive.disablePBR())throw e;console.warn("Automotive PBR fallback",e);for(const m of cars.values())m.refreshMaterials?.();scene.render();}}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
   const p=state.player;quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),[playerModel.root,...[...actors.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<24).map(m=>m.root),...[...cars.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<30).map(m=>m.root)]);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
+  if(transition&&(state.gameOver||transition.v.wrecked||(transition.kind==="enter"&&car!==transition.v)||(transition.kind==="exit"&&(car||Math.hypot(p.x-transition.from.x,p.y-transition.from.y)>14))))transition=null;
+  const tp=transition?transitionPose(transition.kind,state.time-transition.start):null;if(tp?.done)transition=null;
   const gun=getActiveWeapon(state),dir=aim3d?.direction,elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;
-  playerModel.root.setEnabled(!car&&(playerModel.hd||!state.gameOver));
-  if(playerModel.hd){try{playerModel.animate(p,dt,{armed:true,aiming:playerAiming||precision,locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
+  playerModel.root.scaling.setAll(1);if(playerModel.hd)playerModel.shadow.setEnabled(!car&&!transition);
+  playerModel.root.setEnabled((!car||playerModel.hd)&&(playerModel.hd||!state.gameOver));
+  if(playerModel.hd){try{playerModel.animate(p,dt,{armed:!car&&!transition,aiming:!car&&!transition&&(playerAiming||precision),locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
   if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
   shotQueued=false;
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
@@ -138,7 +148,24 @@ export function build3DScene(B,canvas,state){
    disposeRig(m);actors.delete(e);
   }
   for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<20?0:distance<44?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
-  sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
+  for(const e of state.vehicles)if(e.wrecked&&!wreckTimes.has(e))wreckTimes.set(e,state.time);
+  const visibleCars=state.vehicles.filter(e=>near(e)&&(!e.wrecked||state.time-wreckTimes.get(e)<12));
+  sync(cars,visibleCars,vehicle,(m,e)=>{if(m.vehicleHD){try{m.update(e,dt,{active:e===car||e===transition?.v,quality,distance:Math.hypot(e.x-p.x,e.y-p.y)*S,door:e===transition?.v?{part:"door"+transition.side,angle:tp?.door||0}:null});}catch(err){console.warn("Vehicle rig fallback",err);disposeRig(m);const fallback=legacyVehicle(e);cars.set(e,fallback);place(fallback.root,e);}}else place(m.root,e);});
+  // Actual gameplay position and collision stay authoritative. Only the
+  // rendered body moves through the doorway and into the seat.
+  const seatCar=car||transition?.v,rig=seatCar&&cars.get(seatCar);
+  if(playerModel.hd&&seatCar&&rig?.vehicleHD&&!state.gameOver){
+   const spec=vehicleSpec(seatCar),d=rig.dimensions,scale=Math.max(.37,Math.min(.74,(spec.roof-d.seat[1]-.035)/1.30)),seat=d.seat,side=transition?.side==="R"?1:-1;
+   let blend=transition?tp.seatBlend:1,world=localToWorld(seatCar,seat[0],seat[2]),outside=transition?.from||world;
+   // Pass via an exterior door anchor before crossing the sill.
+   const anchor=localToWorld(seatCar,side*(d.width/2+.25),spec.cabin[1]*d.length-.26);
+   const approach=transition?.kind==="enter"?Math.min(1,tp.progress/.23):Math.max(0,(tp.progress-.70)/.30);
+   const path=transition?.kind==="enter"?{x:outside.x+(anchor.x-outside.x)*approach,y:outside.y+(anchor.y-outside.y)*approach}:{x:anchor.x+(outside.x-anchor.x)*approach,y:anchor.y+(outside.y-anchor.y)*approach};
+   const q=worldTo3D(transition?path.x+(world.x-path.x)*blend:world.x,transition?path.y+(world.y-path.y)*blend:world.y),s=1+(scale-1)*blend;
+   const pMotion=previewMotion(blend>.5?"seated":transition?.kind==="exit"?"exit":"enter",transition?tp.progress*.38:0);
+   const rootY=seat[1]-.56*scale,steer=rig.rig.d.pivots.steering,grips=steer?[-1,1].map(sign=>[sign*.10/scale,(steer[1]-rootY)/scale,(steer[2]-seat[2])/scale]):null,pose=samplePose(pMotion,{driverGrip:blend>.8?grips:null});pose.offset[1]=pose.offset[1]*blend-(transition?tp.crouch:0);
+   playerModel.apply(pose);playerModel.root.position.set(q.x,rootY*blend,q.z);playerModel.root.scaling.setAll(s);playerModel.root.rotation.y=modelYaw(seatCar.angle)+(transition?side*(1-blend)*Math.PI*.5:0);playerModel.root.setEnabled(true);playerModel.item.setEnabled(false);playerModel.shadow.setEnabled(false);
+  }else if(car)playerModel.root.setEnabled(false);
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);const kind=byKind.get(e);m.root.position.set(q.x,Number.isFinite(e.z)&&(kind==="bullet"||kind==="flame")?e.z*S-1.27:0,q.z);m.root.rotation.y=kind==="pickup"?state.time*2:0;});
   const energy=weaponSession(state).visuals.filter(e=>e.kind==="energy"&&e.points.length>1),activeEnergy=new Set(energy);
@@ -169,6 +196,6 @@ export function build3DScene(B,canvas,state){
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();streets?.dispose();offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }

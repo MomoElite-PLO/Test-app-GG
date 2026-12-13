@@ -1,5 +1,6 @@
 // Shared fictional game-space geometry. x/y are horizontal world pixels,
 // z is height in the same units. All legacy planar projectiles remain valid.
+import {vehicleHeight} from "../vehicles/vehicleCatalog.js";
 import {buildingHeight,WORLD_SCALE} from "../render3d/coordinates.js";
 const unit=1/WORLD_SCALE,EPS=1e-7;
 export const HEIGHTS={enemy:2.45*unit,vehicle:1.42*unit,barrel:.85*unit};
@@ -24,7 +25,12 @@ export function traceSpatial(state,o,d,max,{skip=null,solidsOnly=false}={}){
  if(!solidsOnly){
   const check=(obj,r,height,k)=>{if(!skip?.has(obj))box(obj.x-r,obj.y-r,r*2,r*2,height,k,obj);};
   for(const e of state.enemies||[])if(e.alive)check(e,(e.radius||15)+3,HEIGHTS.enemy,"enemy");
-  for(const v of state.vehicles||[])if(!v.wrecked)check(v,28,HEIGHTS.vehicle,"vehicle");
+  for(const v of state.vehicles||[])if(!v.wrecked&&!skip?.has(v)){
+   if(!v.modelId){check(v,28,HEIGHTS.vehicle,"vehicle");continue;}
+   const c=Math.cos(v.angle||0),s=Math.sin(v.angle||0),ox=o.x-v.x,oy=o.y-v.y;
+   const origin={x:c*ox+s*oy,y:-s*ox+c*oy,z:o.z},direction={x:c*d.x+s*d.y,y:-s*d.x+c*d.y,z:d.z};
+   accept(rayBox(origin,direction,{x:-v.w/2-2,y:-v.h/2-2,z:0},{x:v.w/2+2,y:v.h/2+2,z:vehicleHeight(v)*unit},distance),"vehicle",v);
+  }
   for(const b of state.world.barrels||[])if(b.alive)check(b,(b.r||7)+3,HEIGHTS.barrel,"barrel");
  }
  return {x:o.x+d.x*distance,y:o.y+d.y*distance,z:o.z+d.z*distance,distance,kind,hit};
