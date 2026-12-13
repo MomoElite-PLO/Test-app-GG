@@ -14,7 +14,7 @@ export function vehicleFactory(B,scene){
    const d=data(v,level),nodes={},meshes=[],holder=new B.TransformNode("car-lod-"+level,scene);holder.parent=body;
    try{
     for(const [part,p] of Object.entries(d.pivots)){const n=new B.TransformNode(part,scene);n.position.set(...p);n.parent=holder;nodes[part]=n;if(part.startsWith("wheel")){const spin=new B.TransformNode("axle-spin",scene);spin.parent=n;nodes[part+"Spin"]=spin;}}
-    for(const g of d.groups){const m=new B.Mesh("car-"+g.part+"-"+g.mat,scene);meshes.push({m,g});m.parent=nodes[g.part+"Spin"]||nodes[g.part]||holder;const vd=new B.VertexData();vd.positions=g.positions;vd.normals=g.normals;vd.uvs=g.uvs;vd.indices=g.indices;vd.applyToMesh(m,false);m.material=mats.get(g.mat,v,spec,damageStage(v));m.isPickable=false;m.receiveShadows=true;}
+    for(const g of d.groups){const m=new B.Mesh("car-"+g.part+"-"+g.mat,scene);meshes.push({m,g});m.parent=nodes[g.part+"Spin"]||nodes[g.part]||holder;const vd=new B.VertexData();vd.positions=g.positions;vd.normals=g.normals;vd.uvs=g.uvs;vd.indices=g.indices;vd.applyToMesh(m,false);m.material=mats.get(g.mat,v,spec,damageStage(v),level);m.isPickable=false;m.receiveShadows=true;}
     const shadow=B.MeshBuilder.CreateDisc("car-contact-shadow",{radius:1,tessellation:20},scene);shadow.parent=holder;shadow.rotation.x=Math.PI/2;shadow.position.y=.015;shadow.scaling.set(d.dimensions.width*.58,d.dimensions.length*.53,1);shadow.material=shadowMat;shadow.isPickable=false;
     return {holder,nodes,meshes,d,dispose(){holder.dispose(false,false);}};
    }catch(e){holder.dispose(false,false);throw e;}
@@ -22,7 +22,7 @@ export function vehicleFactory(B,scene){
   function setLod(level){const next=makeRig(level),old=rig;rig=next;a.rig=rig;a.dimensions=rig.d.dimensions;a.lod=level;a.stage=-1;old?.dispose();}
   function setDamage(stage){
    if(a.stage===stage)return;a.stage=stage;
-   for(const {m,g} of rig.meshes)m.material=mats.get(g.mat,v,spec,stage);
+   for(const {m,g} of rig.meshes)m.material=mats.get(g.mat,v,spec,stage,a.lod);
    // Panel displacement and scratches/cracks are state-based, never change collision.
    if(rig.nodes.hood){rig.nodes.hood.rotation.x=stage>=3?-.15:stage>=2?-.055:0;rig.nodes.hood.rotation.z=stage>=2?.025:0;}
    if(rig.nodes.trunk)rig.nodes.trunk.rotation.x=stage>=3?.12:0;
@@ -42,13 +42,13 @@ export function vehicleFactory(B,scene){
    const pos=worldTo3D(e.x,e.y);root.position.set(pos.x,pos.y,pos.z);root.rotation.y=modelYaw(e.angle||0);body.rotation.x=motion.pitch;body.rotation.z=motion.roll;body.position.y=motion.bob;
    for(const [k,n] of Object.entries(rig.nodes))if(k.startsWith("wheel")&&!k.endsWith("Spin")){n.rotation.y=k.endsWith("F")?motion.steer:0;n.position.y=rig.d.pivots[k][1]-motion.bob;n.rotation.z=-motion.roll;rig.nodes[k+"Spin"].rotation.x=motion.spin;}
    if(rig.nodes.steering)rig.nodes.steering.rotation.z=-motion.steer*2.4;
-   for(const k of ["doorL","doorR","doorLRear","doorRRear"])if(rig.nodes[k])rig.nodes[k].rotation.y=door?.part===k?(k.includes("L")?-1:1)*door.angle:0;
+   for(const k of ["doorL","doorR","doorLRear","doorRRear"])if(rig.nodes[k])rig.nodes[k].rotation.y=door?.part===k?(k.includes("L")?1:-1)*door.angle:0;
    if(preview){if(rig.nodes.hood)rig.nodes.hood.rotation.x=-hood;if(rig.nodes.trunk)rig.nodes.trunk.rotation.x=trunk;}
    if(rig.smoke&&!rig.smoke.isDisposed?.()){const t=motion.clock;rig.smoke.position.y=spec.hood+.15+(t*.65% .5);rig.smoke.scaling.setAll(.65+(t*.65% .5)*1.2);}
    // Emissive material variants are shared: no per-car real-time lights.
    if(spec.police&&motion.stage<3)for(const {m,g} of rig.meshes)if(g.mat==="red"||g.mat==="blue"){const flash=Math.floor(motion.clock*7)%2===0;m.setEnabled(g.mat==="red"?flash:!flash);}
   };
-  a.dispose=()=>{root.dispose(false,false);};try{setLod(lod);setDamage(motion.stage);return a;}catch(e){root.dispose(false,false);throw e;}
+  a.refreshMaterials=()=>{a.stage=-1;setDamage(motion.stage);};a.dispose=()=>{root.dispose(false,false);};try{setLod(lod);setDamage(motion.stage);return a;}catch(e){root.dispose(false,false);throw e;}
  }
- return {create,dispose(){for(const m of cache.values()){}cache.clear();shadowMat.dispose();mats.dispose();}};
+ return {create,disablePBR:()=>mats.disablePBR(),dispose(){cache.clear();shadowMat.dispose();mats.dispose();}};
 }

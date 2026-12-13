@@ -20,7 +20,7 @@ export function footCycle(phase,reach,lift){
  if(p<.62)return {travel:reach*(1-2*p/.62),lift:0};
  const t=(p-.62)/.38;return {travel:reach*(-1+2*(t*t*(3-2*t))),lift:lift*Math.sin(Math.PI*t)};
 }
-export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets=null,personality=0}={}){
+export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets=null,personality=0,driverGrip=null}={}){
  const q=RIG.map(()=>QID.slice()),speed=m.speed,amount=clamp(speed/2,0,1),stride=clamp(speed*.029,.08,.43)*amount,phase=m.phase,aim=m.aim;
  const breathing=Math.sin(m.time*Math.PI*.65)*.009,lean=clamp(speed/23,0,1)*.13*m.forward;
  const pose={q,offset:[0,breathing-(.025+stride*.30)*amount+.014*Math.cos(phase*2)*amount,0],rootTilt:0};
@@ -32,8 +32,9 @@ export function samplePose(m,{armed=false,weapon="long",preview=null,gripTargets
   solveLimb(pose,JOINT["thigh"+s],JOINT["shin"+s],JOINT["foot"+s],[x,.12+f.lift*amount+turnStep*.04*Math.max(0,Math.sin(phase+i*Math.PI)),z],[0,0,1],euler(-.19*f.lift,0,m.side*.04));
   const swing=Math.sin(phase+i*Math.PI)*(.22+stride*.5)*amount*(1-aim),ax=sign*.34+sign*.075;
   let target=[ax,1.08+.06*amount, -swing];let pole=[sign*.7,-.2,-.8];
+  if(driverGrip){target=driverGrip[i];pole=[sign*.6,-.4,-.2];}
   if(armed){const held=gripTargets?.[i]||(weapon==="sidearm"?[.29+sign*.065,1.33+Math.sin(m.pitch)*.37,.54*Math.cos(m.pitch)]:[i?.30:.12,1.32+Math.sin(m.pitch)*(i?.26:.49),Math.cos(m.pitch)*(i?.43:.65)]);const a=gripTargets?1:Math.max(.24,aim);target=target.map((v,j)=>v*(1-a)+held[j]*a);target[2]-=m.recoil*.045;pole=[sign*.8,-.8,-.15];}
-  solveLimb(pose,JOINT["upperArm"+s],JOINT["forearm"+s],JOINT["hand"+s],target,pole,euler(armed?-Math.PI/2-m.pitch*aim:0,0,sign*.1));
+  solveLimb(pose,JOINT["upperArm"+s],JOINT["forearm"+s],JOINT["hand"+s],target,pole,euler(armed?-Math.PI/2-m.pitch*aim:driverGrip?-.8:0,0,sign*.1));
  }
  if(!armed&&speed<.2&&personality){const wave=Math.max(0,Math.sin(m.time*.71+personality*1.9))**8;q[JOINT.head]=euler(.07*wave,Math.sin(m.time*.4+personality)*.16*wave);if(personality===2)q[JOINT.chest]=euler(0,.08*wave,.045*wave);}
  if(m.hit>0){q[JOINT.chest]=euler(-m.hit*.23,0,m.hit*.12);q[JOINT.head]=euler(-m.hit*.15);}

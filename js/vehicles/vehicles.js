@@ -8,7 +8,7 @@ import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
 
-import { VEHICLE_CATALOG, vehicleClearance } from "./vehicleCatalog.js";
+import { VEHICLE_CATALOG, vehicleClearance, ENTRY_SECONDS, EXIT_SECONDS } from "./vehicleCatalog.js";
 const CAR_MODELS = VEHICLE_CATALOG;
 
 let nextVehicleId = 1;
@@ -58,10 +58,11 @@ export function tryToggleVehicle(state) {
       const exit=findVehicleExit(state.world,car,p.radius);
       if(!exit){events.emit("hud:toast","NO SAFE EXIT — MOVE VEHICLE");return;}
       p.x=exit.x;p.y=exit.y;
+      car.speed=0;car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
     }
     p.inVehicleId = null;
     audio.playUiClick();
-    events.emit("vehicle:toggle", { inVehicle: false });
+    events.emit("vehicle:toggle", { inVehicle: false, vehicle:car, exit:{x:p.x,y:p.y} });
     return;
   }
 
@@ -76,10 +77,12 @@ export function tryToggleVehicle(state) {
     }
   }
   if (closest) {
+    const from={x:p.x,y:p.y,angle:p.angle};
     p.inVehicleId = closest.id;
+    closest.speed=0;closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
     audio.playUiClick();
     events.emit("hud:toast", `ENTERED ${closest.name}`);
-    events.emit("vehicle:toggle", { inVehicle: true, vehicle: closest });
+    events.emit("vehicle:toggle", { inVehicle: true, vehicle: closest, from });
   }
 }
 
@@ -89,6 +92,7 @@ export function updateVehicles(state, input, dt) {
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const clearance=vehicleClearance(v);
+    if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;continue;}
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;

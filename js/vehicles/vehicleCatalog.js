@@ -17,3 +17,5 @@ export const VEHICLE_CATALOG=Object.freeze([
 export function vehicleSpec(v){return VEHICLE_CATALOG.find(m=>m.id===v?.modelId||m.name===v?.name)||(v?.police?VEHICLE_CATALOG[3]:VEHICLE_CATALOG[0]);}
 export function vehicleClearance(v){return Math.max(18,Math.min(22,(v.h||26)*.64));}
 export function vehicleHeight(v){return v.height||vehicleSpec(v).height;}
+
+export const ENTRY_SECONDS=.92,EXIT_SECONDS=.82;
