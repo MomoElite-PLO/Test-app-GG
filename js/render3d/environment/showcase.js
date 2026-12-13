@@ -56,9 +56,10 @@ export function propPlan(world){
  for(let row=3;row<=4;row++){
   const start=row*CELL_SIZE;
   // Stay outside asphalt and intersection, keep a central promenade route.
-  for(let j=0;j<8;j++){const y=start+66+j*39;put(j%2===0?"palm":"planter",x+74,y,5);}
+  for(let j=0;j<3;j++){const y=start+112+j*96;for(const offset of [0,12,-12,24,-24])if(put("bench",x+73,y+offset,8,Math.PI/2))break;}
+  for(let j=0;j<8;j++){const y=start+66+j*39;for(const offset of [0,8,-8])if(put(j%2===0?"palm":"planter",x+74,y+offset,5))break;}
   for(let j=0;j<4;j++){const y=start+87+j*76;put("lamp",x+54,y,3);}
-  for(let j=0;j<3;j++){const y=start+118+j*96;put("bench",x+73,y,8,Math.PI/2);put("bin",x+55,y+21,3);}
+  for(let j=0;j<3;j++){const y=start+118+j*96;put("bin",x+55,y+21,3);}
   for(let j=0;j<3;j++){const y=start+80+j*94;put("cafe",x-61,y,7,Math.PI/2);}
   for(let j=0;j<4;j++){const y=start+69+j*80;put(j%2?"menu":"planter",x-55,y,4,Math.PI/2);}
   put("hydrant",x-54,start+54,3);put("signal",x+54,start+54,3);

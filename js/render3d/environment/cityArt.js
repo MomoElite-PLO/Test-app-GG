@@ -1,4 +1,5 @@
 import {CELL_SIZE,ROAD_WIDTH} from "../../core/config.js";
+import {canTraverse} from "../../map/terrain.js";
 import {WORLD_SCALE as S,buildingHeight} from "../coordinates.js";
 import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,planShowcase,propPlan} from "./showcase.js";
 // Indexed vertex-color geometry, accumulated by world chunk and material.
@@ -123,6 +124,9 @@ export function buildCityGeometry(world){
    for(let j=0;j<8;j++)box((road-38+j*10.8)*S,.024,y*S,.36,.012,.68,"#E8E4D7");
    box(road*S,.024,(y+(y<center?12:-12))*S,5.2,.012,.07,"#E8E4D7");
   }
+  // Subtle original asphalt patches, gutter grates and tactile paving.
+  for(let j=0;j<14;j++){const t=hash(row*137+j*31),x=road-35+t%70,y=y0+56+((t>>>8)%292);box(x*S,.014,y*S,.18+(t%5)*.065,.003,.29+((t>>>4)%6)*.065,j%2?"#545B64":"#4B515B");}
+  for(const side of [-1,1]){for(let j=0;j<2;j++){const y=y0+102+j*210;box((road+side*45)*S,.024,y*S,.23,.012,.43,"#383F45");for(let k=0;k<5;k++)box((road+side*45)*S,.032,(y-3+k*1.4)*S,.19,.006,.018,"#78817E");}for(const y of [y0+54,y0+CELL_SIZE-54]){box((road+side*55)*S,.097,y*S,.66,.009,.48,"#D4AF67");for(let a=0;a<3;a++)for(let b=0;b<4;b++)box((road+side*55+(a-1)*2.6)*S,.103,(y+(b-1.5)*1.5)*S,.045,.007,.045,"#AA894D");}}
   // Seafront tiled promenade between coastal road and shoreline.
   box((road+74)*S,.039,center*S,1.16,.07,(CELL_SIZE-ROAD_WIDTH)*S,"#E4D5BD");
   for(let j=0;j<18;j++){const y=y0+edge+8+j*17;box((road+74)*S,.079,y*S,1.13,.007,.025,"#B4A68E");}
@@ -132,6 +136,7 @@ export function buildCityGeometry(world){
   const cx=x+.16*scale;
   for(let j=0;j<9;j++){const a=j*2*Math.PI/9,dx=Math.cos(a),dz=Math.sin(a),sx=-dz,sz=dx;for(let k=0;k<6;k++){const t=k/6,u=(k+1)/6,p=(q,side)=>[cx+dx*q*1.65*scale+sx*side*.21*Math.sin(q*Math.PI)*scale,h+.32*Math.sin(q*Math.PI)-.53*q*q,z+dz*q*1.65*scale+sz*side*.21*Math.sin(q*Math.PI)*scale];polygon([p(t,-1),p(u,-1),p(u,1),p(t,1)],j%2?"#4A865E":"#6AA16B");}}
  }
+ for(const p of world.palms||[]){if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
  for(const p of props){select(p.x,p.y);const x=p.x*S,z=p.y*S;
   if(p.kind==="palm"){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
   else if(p.kind==="planter"){cylinder(x,.22,z,.44,.28,.22,"#B98669");for(let j=0;j<5;j++){const a=j*1.256;polygon([[x,.40,z],[x+Math.cos(a)*.28,.66,z+Math.sin(a)*.28],[x+Math.cos(a+.6)*.20,.82,z+Math.sin(a+.6)*.20]],j%2?"#6A9A65":"#3F825E");}}
@@ -149,7 +154,8 @@ export function buildCityGeometry(world){
 }
 export function createCityArt(B,scene,world){
  const {chunks,plan,props}=buildCityGeometry(world),materials={},meshes=[];
- const atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false),c=atlas.getContext();
+ let atlas;try{
+ atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false),c=atlas.getContext();
  c.fillStyle="#203944";c.fillRect(0,0,2048,1024);
  const labels=[...SHOPS,{name:"OCEAN DRIVE",subtitle:"VICE BEACH • PROMENADE",sign:"#28696F",accent:"#F4D3A1"}];
  for(let i=0;i<labels.length;i++){
@@ -163,4 +169,5 @@ export function createCityArt(B,scene,world){
   const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();meshes.push(m);
  }
  return {meshes,plan,props,dispose(){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();atlas.dispose();}};
+ }catch(error){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();atlas?.dispose();throw error;}
 }

@@ -60,7 +60,7 @@ export function build3DScene(B,canvas,state){
  });
 
  }
- for(const p of state.world.palms){if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
+ for(const p of state.world.palms){if(cityArt&&p.y>=3*CELL_SIZE&&p.y<=5*CELL_SIZE&&p.x>9*CELL_SIZE-90)continue;if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
   batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);
   for(let j=0;j<6;j++){const a=j*Math.PI/3,leaf=box("palm-leaf",.43,.12,1.8,j%2?"#3b8664":"#56a66c",x+Math.sin(a)*.72,h+.05,z+Math.cos(a)*.72);leaf.rotation.y=a;leaf.rotation.x=.28;batch(leaf,p.x,p.y);}
  }
