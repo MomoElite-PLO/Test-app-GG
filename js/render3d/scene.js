@@ -4,6 +4,7 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
+import {createCityArt} from "./environment/cityArt.js";
 import {characterFactory} from "./characters/runtime.js";
 import {events} from "../core/events.js";
 import {npcLook,playerLook} from "../player/characterArt.js";
@@ -14,12 +15,12 @@ export function build3DScene(B,canvas,state){
  let scene;
  try{
  scene=new B.Scene(engine);
- scene.clearColor=new B.Color4(.28,.40,.56,1);
- scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=new B.Color3(.30,.41,.55);scene.fogStart=65;scene.fogEnd=145;
+ scene.clearColor=new B.Color4(.41,.62,.78,1);
+ scene.fogMode=B.Scene.FOGMODE_LINEAR;scene.fogColor=new B.Color3(.47,.64,.75);scene.fogStart=65;scene.fogEnd=145;
  scene.ambientColor=new B.Color3(.42,.47,.55);
  const camera=new B.FreeCamera("third-person",new B.Vector3(0,5,-8),scene);camera.minZ=.12;camera.maxZ=170;camera.fov=1.06;camera.inputs.clear();
  const hemi=new B.HemisphericLight("sky",new B.Vector3(.1,1,.1),scene);hemi.intensity=.9;hemi.groundColor=new B.Color3(.24,.27,.35);
- const sun=new B.DirectionalLight("sun",new B.Vector3(-.55,-1,.38),scene);sun.intensity=1.35;sun.diffuse=new B.Color3(1,.83,.67);
+ const sun=new B.DirectionalLight("sun",new B.Vector3(-.55,-1,.38),scene);sun.intensity=1.35;sun.diffuse=new B.Color3(1,.89,.76);
  engine.setHardwareScalingLevel(1.3);
  const mats=new Map(),staticMeshes=new Map();
  const rgb=c=>B.Color3.FromHexString(/^#[0-9a-f]{6}$/i.test(c||"")?c:"#778899");
@@ -37,6 +38,9 @@ export function build3DScene(B,canvas,state){
  renderWorld(c,groundState,{minX:0,minY:0,maxX:WORLD_SIZE,maxY:WORLD_SIZE});c.restore();groundTex.update(true);
  const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);groundMat.freeze();
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
+ // Visual-only HD city art; compatibility fallback.
+ let cityArt=null;try{cityArt=createCityArt(B,scene,state.world);}catch(error){console.warn("HD city renderer fallback",error);}
+ if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
   state.world.buildings.forEach((b,i)=>{
   const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i);
@@ -54,7 +58,9 @@ export function build3DScene(B,canvas,state){
   }
   if(h>7)batch(box("roof-mechanical",Math.min(2,w*.22),.72,Math.min(2,d*.22),"#71808b",x-w*.22,h+.52,z),b.x,b.y);
  });
- for(const p of state.world.palms){if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
+
+ }
+ for(const p of state.world.palms){if(cityArt&&p.y>=3*CELL_SIZE&&p.y<=5*CELL_SIZE&&p.x>9*CELL_SIZE-90)continue;if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
   batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);
   for(let j=0;j<6;j++){const a=j*Math.PI/3,leaf=box("palm-leaf",.43,.12,1.8,j%2?"#3b8664":"#56a66c",x+Math.sin(a)*.72,h+.05,z+Math.cos(a)*.72);leaf.rotation.y=a;leaf.rotation.x=.28;batch(leaf,p.x,p.y);}
  }
@@ -63,13 +69,14 @@ export function build3DScene(B,canvas,state){
  staticMeshes.clear();
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene);let hdUnavailable=false,shotQueued=false;
+ const npcLooks=new WeakMap();function stableLook(e){let look=npcLooks.get(e);if(!look){look=npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id);npcLooks.set(e,look);}return look;}
  const offShot=events.on("player:shoot",()=>{shotQueued=true;});
  function actor(e,isPlayer=false,lod=0){
-  if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
+  if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:stableLook(e),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
   return legacyActor(e,isPlayer);
  }
  function legacyActor(e,isPlayer=false){
-  const look=isPlayer?playerLook(e.appearance):npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id),root=new B.TransformNode("actor",scene);
+  const look=isPlayer?playerLook(e.appearance):stableLook(e),root=new B.TransformNode("actor",scene);
   const body=box("jacket",.76,.91,.43,look.shirt,0,1.42,0,root);
   const chest=box("accent",.65,.09,.055,look.accent,0,1.68,.24,root);
   const hips=box("hips",.66,.26,.38,look.pants,0,.87,0,root);
@@ -157,6 +164,6 @@ export function build3DScene(B,canvas,state){
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{engine.setHardwareScalingLevel(q===0?1.65:q===1?1.3:1);scene.fogEnd=q===0?85:q===1?120:145;},dispose(){offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }
