@@ -115,8 +115,8 @@ export function build3DScene(B,canvas,state){
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   const gun=getActiveWeapon(state),dir=aim3d?.direction,elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;
   playerModel.root.setEnabled(!car&&(playerModel.hd||!state.gameOver));
-  if(playerModel.hd){playerModel.animate(p,dt,{armed:true,aiming:playerAiming||precision,locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}
-  else{animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
+  if(playerModel.hd){try{playerModel.animate(p,dt,{armed:true,aiming:playerAiming||precision,locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
+  if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
   shotQueued=false;
   const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   // Existing NPC AI owns movement and life state; renderer owns short collapse poses.
@@ -125,7 +125,7 @@ export function build3DScene(B,canvas,state){
    if(m.hd&&!e.alive&&near(e)){m.deadSince??=state.time;if(state.time-m.deadSince<1.0){m.animate(e,dt,{dead:true,quality,distance:Math.hypot(e.x-p.x,e.y-p.y)*S});continue;}}
    disposeRig(m);actors.delete(e);
   }
-  for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<20?0:distance<44?1:2);actors.set(e,m);}if(m.hd)m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});else animate(m,e,dt,e.hostile);}
+  for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<20?0:distance<44?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
   sync(cars,state.vehicles.filter(e=>!e.wrecked&&near(e)),vehicle,(m,e)=>place(m.root,e));
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);const kind=byKind.get(e);m.root.position.set(q.x,Number.isFinite(e.z)&&(kind==="bullet"||kind==="flame")?e.z*S-1.27:0,q.z);m.root.rotation.y=kind==="pickup"?state.time*2:0;});

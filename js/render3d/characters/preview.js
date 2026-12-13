@@ -25,8 +25,8 @@ export async function openCharacterPreview(canvas,getAppearance,status){
  observer=new MutationObserver(()=>{if(!canvas.isConnected||canvas.closest(".modal-backdrop")?.classList.contains("hidden"))dispose();});observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["class"]});
  function tick(now){if(disposed||!canvas.isConnected||canvas.closest(".modal-backdrop")?.classList.contains("hidden")){dispose();return;}
   try{const dt=last?Math.min(.05,(now-last)/1000):0;last=now;time=(time+dt)%(CLIPS[clip]||4);
-   refresh();rig.root.setEnabled(!imported);rig.root.rotation.y=yaw;rig.apply(samplePose(previewMotion(clip,time),{armed:["aim","recoil"].includes(clip),preview:clip}));camera.radius=zoom;
-   if(imported)imported.rootNodes.forEach(n=>{if(n.rotationQuaternion)n.rotationQuaternion=B.Quaternion.RotationAxis(B.Axis.Y,yaw);else n.rotation.y=yaw;});
+   refresh();rig.root.setEnabled(!imported);rig.root.rotation.y=yaw;const m=previewMotion(clip,time),armed=["aim","recoil"].includes(clip);rig.apply(samplePose(m,{armed,preview:clip}));rig.item.setEnabled(armed);rig.item.position.set(.30,1.32,.35);rig.item.rotation.x=-m.pitch;camera.radius=zoom;
+   if(imported)imported.rootNodes.forEach(n=>{if(n.name==="__root__"){if(!n.metadata?.viceBase){n.metadata={...n.metadata,viceBase:n.rotationQuaternion?.clone()||B.Quaternion.Identity()};}n.rotationQuaternion=B.Quaternion.RotationAxis(B.Axis.Y,yaw).multiply(n.metadata.viceBase);}});
    scene.render();frame=requestAnimationFrame(tick);
   }catch(err){status.textContent="3D preview unavailable. Your customization remains saved.";console.warn(err);dispose();}
  }
