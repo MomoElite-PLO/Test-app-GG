@@ -12,7 +12,7 @@ export function buildCityGeometry(world){
  const select=(x,y)=>chunk=Math.floor(x/(CELL_SIZE*2))+","+Math.floor(y/(CELL_SIZE*2));
  function group(kind){const key=chunk+":"+kind;if(!chunks.has(key))chunks.set(key,{kind,positions:[],normals:[],colors:[],uvs:[],indices:[]});return chunks.get(key);}
  function polygon(points,color,kind="solid",uv=null){
-  const g=group(kind),i=g.positions.length/3,n=unit(cross(vsub(points[1],points[0]),vsub(points[2],points[0]))),col=rgb(color);
+  const g=group(kind),i=g.positions.length/3,n=unit(cross(vsub(points[1],points[0]),vsub(points[2],points[0]))),col=rgb(color);if(Math.hypot(...n)<.1){if(points.length===4){polygon([points[0],points[2],points[3]],color,kind,uv?[uv[0],uv[2],uv[3]]:null);}return;}
   points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||[0,0]));});
   for(let j=1;j<points.length-1;j++)g.indices.push(i,i+j,i+j+1);
  }
@@ -35,16 +35,17 @@ export function buildCityGeometry(world){
   polygon(p.slice().reverse().map(v=>[x+v[0],h,z+v[1]]),tint(color,.86));
  }
  const fp=(f,u,y,d)=>[f.x+u*f.ux+d*f.nx,y,f.z+u*f.uz+d*f.nz];
- function panel(f,u,y,w,h,d,color,kind="solid",uv=null){polygon([fp(f,u-w/2,y-h/2,d),fp(f,u+w/2,y-h/2,d),fp(f,u+w/2,y+h/2,d),fp(f,u-w/2,y+h/2,d)],color,kind,uv);}
+ function panel(f,u,y,w,h,d,color,kind="solid",uv=null){polygon([fp(f,u+w/2,y-h/2,d),fp(f,u-w/2,y-h/2,d),fp(f,u-w/2,y+h/2,d),fp(f,u+w/2,y+h/2,d)],color,kind,uv?[uv[1],uv[0],uv[3],uv[2]]:null);}
  function trim(f,u,y,w,h,depth,color,offset=0){const p=fp(f,u,y,depth/2+offset);box(...p,Math.abs(f.ux)*w+Math.abs(f.nx)*depth,h,Math.abs(f.uz)*w+Math.abs(f.nz)*depth,color);}
  function window(f,u,y,w,h,frame,glass="#52788E",detail=true){
+  if(!detail){panel(f,u,y,w+.16,h+.16,.025,frame);panel(f,u,y,w,h,.031,glass,"glass");panel(f,u,y-h/2-.075,w+.22,.055,.035,frame);return;}
   trim(f,u,y,w+.14,h+.14,.08,tint(frame,.83));panel(f,u,y,w,h,.089,glass,"glass");
   if(detail){trim(f,u,y,.055,h,.10,frame,.01);trim(f,u,y+h*.13,w,.047,.10,frame,.01);panel(f,u-w*.24,y+h*.14,w*.12,h*.57,.092,"#A1BFC9","glass");}
   trim(f,u,y-h/2-.08,w+.20,.095,.15,frame);
  }
  function sign(f,u,y,w,h,index,depth=.22){
   const col=index%4,row=Math.floor(index/4),a=(col+.015)/4,b=(col+.985)/4,c=1-(row+.985)/4,d=1-(row+.015)/4;
-  panel(f,u,y,w,h,depth,"#FFFFFF","sign",[[a,c],[b,c],[b,d],[a,d]]);
+  panel(f,u,y,w,h,depth,"#FFFFFF","sign",[[b,c],[a,c],[a,d],[b,d]]);
  }
  function awning(f,u,y,w,trimColor,accent,kind){
   const depth=kind==="club"?.40:.65,n=kind==="club"?1:Math.max(4,Math.ceil(w/.48));
@@ -87,7 +88,7 @@ export function buildCityGeometry(world){
   // Upper architecture. Distinct city families, spaced windows, sills and trim.
   const floorH=district==="downtown"?2.65:2.35;
   for(let side=0;side<4;side++){
-   const f=faceOf(b,side),isShop=commercial.some(s=>s.side===side),count=Math.max(1,Math.min(featured?9:5,Math.floor(f.width/2.2))),gap=f.width/(count+1),frame=district==="downtown"?"#B4C5CD":edge;
+   const f=faceOf(b,side),isShop=commercial.some(s=>s.side===side),count=Math.max(1,Math.min(featured?8:4,Math.floor(f.width/2.4))),gap=f.width/(count+1),frame=district==="downtown"?"#B4C5CD":edge;
    trim(f,0,.19,f.width,.38,.08,dark);
    const low=isShop?3.6:1.38;
    for(let y=low;y+ .55<h-.20;y+=floorH){
