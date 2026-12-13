@@ -10,7 +10,7 @@ export async function openCharacterPreview(canvas,getAppearance,status){
  const B=await loadBabylon();if(!canvas.isConnected||canvas.closest(".modal-backdrop")?.classList.contains("hidden"))return null;
  engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:false});engine.setHardwareScalingLevel(Math.max(1,window.devicePixelRatio/2));
  scene=new B.Scene(engine);scene.clearColor=new B.Color4(.115,.17,.23,1);scene.ambientColor=new B.Color3(.45,.43,.40);
- const camera=new B.ArcRotateCamera("wardrobe-camera",-Math.PI/2,1.48,zoom,new B.Vector3(0,1.18,0),scene);camera.fov=.72;camera.lowerRadiusLimit=3.3;camera.upperRadiusLimit=6.5;
+ const camera=new B.ArcRotateCamera("wardrobe-camera",Math.PI/2,1.48,zoom,new B.Vector3(0,1.18,0),scene);camera.fov=.72;camera.lowerRadiusLimit=3.3;camera.upperRadiusLimit=6.5;
  const hemi=new B.HemisphericLight("wardrobe-fill",new B.Vector3(.2,1,.3),scene);hemi.intensity=1.12;hemi.groundColor=new B.Color3(.32,.38,.48);
  const light=new B.DirectionalLight("wardrobe-key",new B.Vector3(-.5,-.7,-.6),scene);light.intensity=1.3;light.diffuse=B.Color3.FromHexString("#FFE5C9");
  const rim=new B.DirectionalLight("wardrobe-rim",new B.Vector3(.7,-.25,.6),scene);rim.intensity=.65;rim.diffuse=B.Color3.FromHexString("#AECDEB");
