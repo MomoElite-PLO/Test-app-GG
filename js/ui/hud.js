@@ -30,6 +30,8 @@ export function createHud(state, minimap) {
   const pluginModalBody = document.getElementById("plugin-modal-body");
 
   let toastTimer = null;
+  const setText=(el,text)=>{text=String(text);if(el.textContent!==text)el.textContent=text;};
+  const setWidth=(el,value)=>{if(el.style.width!==value)el.style.width=value;};
 
   function showToast(msg) {
     toastEl.textContent = msg;
@@ -128,14 +130,14 @@ export function createHud(state, minimap) {
   return {
     update() {
       const p = state.player;
-      cashEl.textContent = Math.floor(p.cash);
-      killsEl.textContent = p.kills;
+      setText(cashEl,Math.floor(p.cash));
+      setText(killsEl,p.kills);
       const hpPct = Math.max(0, (p.hp / p.maxHp) * 100);
       const armorPct = Math.max(0, (p.armor / p.maxArmor) * 100);
-      hpBar.style.width = `${hpPct}%`;
-      hpText.textContent = `HP ${Math.ceil(p.hp)}`;
-      armorBar.style.width = `${armorPct}%`;
-      armorText.textContent = `ARMOR ${Math.ceil(p.armor)}`;
+      setWidth(hpBar,`${hpPct}%`);
+      setText(hpText,`HP ${Math.ceil(p.hp)}`);
+      setWidth(armorBar,`${armorPct}%`);
+      setText(armorText,`ARMOR ${Math.ceil(p.armor)}`);
 
       const pad = state.world.pads.find(q => Math.hypot(q.x-p.x,q.y-p.y) < q.r);
       const prompt = state.interactText || (pad ? (pad.id === 'safehouse' ? 'SAFE HOUSE · HEAL / SAVE' : 'AMMU-NATION · RESUPPLY') : '');
@@ -147,6 +149,7 @@ export function createHud(state, minimap) {
       }
     },
 
+    isMenuOpen(){return !pluginModal.classList.contains("hidden")||!weaponDrawer.classList.contains("hidden")||!document.getElementById("fullmap-modal").classList.contains("hidden");},
     closeAllModals() {
       weaponDrawer.classList.add("hidden");
       pluginModal.classList.add("hidden");

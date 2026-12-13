@@ -11,7 +11,7 @@ export function createMinimap(){
  const mini=document.getElementById("minimap-canvas"),full=document.getElementById("fullmap-canvas"),mc=mini.getContext("2d"),fc=full.getContext("2d");
  const district=document.getElementById("district-label"),grid=document.getElementById("grid-label"),modal=document.getElementById("fullmap-modal"),wrap=document.getElementById("minimap-wrap"),card=modal.querySelector(".map-card");
  const cache=document.createElement("canvas");cache.width=cache.height=1024;const c=cache.getContext("2d");
- let state,worldRef,router,routeMode="foot",destination=null,landmarks=[],waypoint=null,route=[],last=-Infinity,lastPos=null,miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2},arrivalUntil=0;
+ let miniDrawAt=-Infinity,miniDrawSize=0,lastMiniZoom=0;let state,worldRef,router,routeMode="foot",destination=null,landmarks=[],waypoint=null,route=[],last=-Infinity,lastPos=null,miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2},arrivalUntil=0;
  const tools=document.createElement("div");tools.className="vg-map-tools";tools.append(button("−","Zoom radar out",()=>miniZoom=clamp(miniZoom-1,1,5)),button("+","Zoom radar in",()=>miniZoom=clamp(miniZoom+1,1,5)));wrap.append(tools);
  const status=document.createElement("div");status.className="vg-gps-status";wrap.append(status);
  const toolbar=document.createElement("div");toolbar.className="vg-map-toolbar";const detail=document.createElement("p");detail.className="vg-map-detail";
@@ -58,6 +58,6 @@ export function createMinimap(){
   if(waypoint&&state.time-last>.45&&(!lastPos||Math.hypot(p.x-lastPos.x,p.y-lastPos.y)>24||state.time-last>2)){route=router.route(p,waypoint);lastPos={x:p.x,y:p.y};last=state.time;}
   if(waypoint&&Math.hypot(p.x-waypoint.x,p.y-waypoint.y)<32){clear();arrivalUntil=state.time+3;}
   if(waypoint){const dist=route.reduce((a,q,i)=>a+(i?Math.hypot(q.x-route[i-1].x,q.y-route[i-1].y):Math.hypot(q.x-p.x,q.y-p.y)),0),q=route.find(q=>Math.hypot(q.x-p.x,q.y-p.y)>35)||waypoint,dir=["E","SE","S","SW","W","NW","N","NE"][(Math.round(Math.atan2(q.y-p.y,q.x-p.x)/(Math.PI/4))+8)%8];setText(status,route.length?"GPS "+dir+" · "+Math.round(dist)+" u":"NO ROUTE");setText(detail,getDistrictAt(waypoint.x,waypoint.y).name+" · "+status.textContent+" · Tap to replace");}else{setText(status,state.time<arrivalUntil?"DESTINATION REACHED":"N ↑ · TAP FOR MAP");setText(detail,"Tap to set waypoint · Drag / pinch to explore");}
-  draw(mc,mini,miniZoom,p,false);if(!modal.classList.contains("hidden"))draw(fc,full,zoom,center,true);
+  const now=performance.now(),size=mini.getBoundingClientRect().width;if(now-miniDrawAt>=66||size!==miniDrawSize||miniZoom!==lastMiniZoom){draw(mc,mini,miniZoom,p,false);miniDrawAt=now;miniDrawSize=size;lastMiniZoom=miniZoom;}if(!modal.classList.contains("hidden"))draw(fc,full,zoom,center,true);
  },toggleFullMap(){modal.classList.toggle("hidden");if(modal.classList.contains("hidden"))pointers.clear();},closeFullMap(){modal.classList.add("hidden");pointers.clear();}};
 }

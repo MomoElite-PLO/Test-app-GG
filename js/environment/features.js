@@ -24,7 +24,7 @@ export const features=[{
    }
    const label=document.createElement("label");label.style.cssText="display:flex;align-items:center;gap:10px";
    const check=document.createElement("input");check.type="checkbox";check.checked=settings.reduceFlash;check.addEventListener("change",()=>configureEnvironment(state,{reduceFlash:check.checked}));label.append(check,document.createTextNode("Reduce lightning flashes (recommended)"));root.append(label);
-   const info=document.createElement("p");info.textContent="Auto quality uses viewport size, not a measured FPS benchmark. Weather is cosmetic; movement and combat physics do not change.";root.append(info);
+   const info=document.createElement("p");info.textContent="Auto quality adapts render resolution, shadow budget and visible effects to sustained frame time. Low/Medium/High locks a tier. Weather and lighting are cosmetic; movement and combat physics do not change.";root.append(info);
    const reset=document.createElement("button");reset.className="icon-btn";reset.textContent="RESET DEFAULTS";reset.addEventListener("click",()=>{configureEnvironment(state,{time:"auto",weather:"auto",quality:"auto",reduceFlash:true});open();});root.append(reset);
    hud.openPluginModal("LIVING CITY",root);
   }

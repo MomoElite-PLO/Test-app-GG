@@ -1,3 +1,4 @@
+import {configureEnvironment,getSettings} from "../environment/climate.js";
 import {loadBabylon} from "./loader.js";
 import {build3DScene} from "./scene.js";
 import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,lockedShoulder,cameraClearDistance,WORLD_SCALE} from "./coordinates.js";
@@ -17,12 +18,12 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  button("CENTER",recenter);
  const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();pitch=mode==="locked"?.12:.28;targetYaw=yaw;input.resetTouchMotion();});
  follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
- const q=button("3D MED",()=>{quality=(quality+1)%3;scene?.setQuality(quality);q.textContent=["3D LOW","3D MED","3D HIGH"][quality];});
+ const modes=["auto","low","medium","high"];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+mode.toUpperCase();});
  shell.append(panel);
- const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active)panel.style.display=panel.style.display==="none"?"flex":"none";else start();}});
+ const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+getSettings(state).quality.toUpperCase();if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
- const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V3.4.0";title.style.cssText="font-size:24px;color:#82e9e4;";
+ const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V3.5.0";title.style.cssText="font-size:24px;color:#82e9e4;";
  const message=document.createElement("p");message.setAttribute("role","status");message.textContent="Loading 3D city…";
  const retry=document.createElement("button");retry.className="icon-btn";retry.textContent="RETRY 3D";retry.hidden=true;retry.addEventListener("click",()=>start());status.append(title,message,retry);shell.append(status);
  // An explicit manual-look gesture temporarily suppresses movement-follow.
@@ -35,7 +36,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
   try{
    const B=await loadEngine();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
    overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-   scene=makeScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
+   scene=makeScene(B,overlay,state);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
    input.mobileReset?.();input.keys.clear();input.mouseDown=false;
    input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};

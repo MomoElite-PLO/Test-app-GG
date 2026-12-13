@@ -1,0 +1,38 @@
+/* V3.5: no configuration buttons in the gameplay view. */
+#game-shell.vg35 .vg35-left{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:stretch;gap:5px;width:var(--vg-map);z-index:20;pointer-events:none}
+#game-shell.vg35 .vg35-left #minimap-wrap,#game-shell.vg35 .vg35-left #hud-top-right{position:relative;top:auto;left:auto;right:auto;bottom:auto;width:100%;box-sizing:border-box;margin:0}
+#game-shell.vg35 .vg35-left #minimap-wrap{pointer-events:auto}
+#game-shell.vg35 .vg35-left #hud-top-right{pointer-events:none;padding:4px 6px;gap:3px;background:#101c2bd9;border-radius:9px}
+#game-shell.vg35 #hud-actions,#game-shell.vg35 #hud-plugin-actions,#game-shell.vg35 .vg-quick,#game-shell.vg35 .vg3-build,#game-shell.vg35 .vg-heat,#game-shell.vg35 .stat-pill.kills{display:none!important}
+#game-shell.vg35 #stats-row{justify-content:center}#game-shell.vg35 #wanted-stars{font-size:16px;gap:2px}#game-shell.vg35 .bars-stack{gap:3px}#game-shell.vg35 .bar-track{height:10px}#game-shell.vg35 .bar-label{font-size:8px;line-height:10px}
+#game-shell.vg35 .vg35-dock{position:fixed;z-index:23;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;gap:7px;pointer-events:none}
+#game-shell.vg35 .vg35-dock button{pointer-events:auto;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:7px;min-width:92px;min-height:46px;padding:8px 10px;border:1px solid #9fcee04d;border-radius:12px;background:linear-gradient(150deg,#263e50ec,#132332ed);color:#eff9fa;font:800 11px system-ui;letter-spacing:.06em;box-shadow:0 3px 9px #0003}
+#game-shell.vg35 .vg35-dock .vg35-weapon{background:#193f46ea;border-color:#78c9bf80;color:#bcfff0}
+.vg35-menu-icon,.vg35-wheel-icon{font-size:20px;line-height:1}.vg35-dock button:active{filter:brightness(1.25)}
+#game-shell.vg35 #weapon-bar-wrap{max-width:42%;bottom:max(8px,env(safe-area-inset-bottom));pointer-events:none}
+#game-shell.vg35 #active-weapon-pill{pointer-events:auto;padding:5px 8px;gap:4px;font-size:10px;box-shadow:none}
+#game-shell.vg35 .vg3-ammo-detail{display:none}
+.vg35-menu{display:grid;gap:12px;padding:3px;max-height:72dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left}
+.vg35-menu-hero{display:grid;gap:3px;padding:16px;background:linear-gradient(120deg,#214e53,#1b3147 74%);border:1px solid #9ed8d83b;border-radius:13px}
+.vg35-menu-hero strong{font:800 clamp(24px,6vw,40px) system-ui;letter-spacing:.05em;color:#eff9ec}.vg35-kicker{color:#a7eadf;font:800 11px system-ui;letter-spacing:.18em}.vg35-menu-hero small{color:#bad6da}
+.vg35-menu-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}.vg35-menu-stats>div{display:grid;gap:4px;background:#192a3a;padding:8px 4px;text-align:center;border-radius:7px}.vg35-menu-stats small{font:700 9px system-ui;color:#aac3d3}.vg35-menu-stats strong{font-size:14px;color:#e8f5f5}
+.vg35-resume{min-height:48px;background:#286965;border:1px solid #83dbcf;color:#f2fff8;border-radius:10px;font:800 14px system-ui;letter-spacing:.08em}
+.vg35-menu-section{display:grid;gap:5px}.vg35-menu-section h3{font:700 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#9bc9cd;margin:0}
+.vg35-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.vg35-menu-entry{display:grid;align-content:center;gap:4px;text-align:left;min-height:60px;border:1px solid #547180;border-radius:9px;background:#1c3040;color:#ecf7f8;padding:9px;touch-action:manipulation}
+.vg35-menu-entry strong{font:700 13px system-ui}.vg35-menu-entry small{font:11px/1.2 system-ui;color:#aebfc8}
+@media(max-height:480px) and (orientation:landscape){#game-shell.vg35 .vg35-left{width:clamp(80px,21vh,110px);gap:3px}#game-shell.vg35 .vg35-dock button{min-height:42px;min-width:78px;font-size:10px}#game-shell.vg35 .vg35-dock{gap:5px}#game-shell.vg35 .vg35-left #minimap-meta{font-size:8px;padding:3px}#game-shell.vg35 .vg35-left .vg-gps-status{font-size:8px;padding:2px}#game-shell.vg35 .vg35-menu{max-height:64dvh}.vg35-menu-hero{padding:8px}.vg35-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:340px){.vg35-menu-grid{grid-template-columns:1fr}#game-shell.vg35 .vg35-dock button{min-width:76px;font-size:10px}}
+
+#game-shell.vg35 .vg-touch-mode{display:none!important}
+@media(max-height:320px) and (orientation:landscape){#game-shell.vg35 .vg35-left{width:76px}#game-shell.vg35 .vg35-left #wanted-stars{font-size:12px}#game-shell.vg35 .vg35-left #minimap-meta{display:none}}
+
+/* The original swipe-capable weapon pill becomes the sole quick wheel control. */
+#game-shell.vg35 #weapon-bar-wrap{display:none!important}
+#game-shell.vg35 .vg35-dock #active-weapon-pill{pointer-events:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:4px;min-height:54px;width:114px;max-width:114px;box-sizing:border-box;padding:7px 6px;background:#193f46eb;border:1px solid #78c9bf80;border-radius:12px;color:#e6fbfa;touch-action:none;text-align:center;cursor:pointer}
+#game-shell.vg35 .vg35-weapon-label{display:block;flex:0 0 100%;font:800 11px system-ui;letter-spacing:.06em;color:#bcfff0}
+#game-shell.vg35 .vg35-dock #active-weapon-name{font:700 10px/1.2 system-ui;max-width:100%;overflow-wrap:anywhere}
+#game-shell.vg35 .vg35-dock .vg-ammo{font-size:9px}
+#game-shell.vg35 .vg35-dock .vg3-weapon-icon svg{width:26px;height:11px}
+#game-shell.vg35 .vg35-dock .vg-swipe-weapon::before,#game-shell.vg35 .vg35-dock .vg-swipe-weapon::after{display:none}
+@media(max-height:480px) and (orientation:landscape){#game-shell.vg35 .vg35-dock #active-weapon-pill{width:92px;max-width:92px;min-height:42px;padding:4px}#game-shell.vg35 .vg35-weapon-label{font-size:9px}#game-shell.vg35 .vg35-dock #active-weapon-name{font-size:9px}}
