@@ -23,3 +23,6 @@
 .vg35-menu-entry strong{font:700 13px system-ui}.vg35-menu-entry small{font:11px/1.2 system-ui;color:#aebfc8}
 @media(max-height:480px) and (orientation:landscape){#game-shell.vg35 .vg35-left{width:clamp(80px,21vh,110px);gap:3px}#game-shell.vg35 .vg35-dock button{min-height:42px;min-width:78px;font-size:10px}#game-shell.vg35 .vg35-dock{gap:5px}#game-shell.vg35 .vg35-left #minimap-meta{font-size:8px;padding:3px}#game-shell.vg35 .vg35-left .vg-gps-status{font-size:8px;padding:2px}#game-shell.vg35 .vg35-menu{max-height:64dvh}.vg35-menu-hero{padding:8px}.vg35-menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:340px){.vg35-menu-grid{grid-template-columns:1fr}#game-shell.vg35 .vg35-dock button{min-width:76px;font-size:10px}}
+
+#game-shell.vg35 .vg-touch-mode{display:none!important}
+@media(max-height:320px) and (orientation:landscape){#game-shell.vg35 .vg35-left{width:76px}#game-shell.vg35 .vg35-left #wanted-stars{font-size:12px}#game-shell.vg35 .vg35-left #minimap-meta{display:none}}

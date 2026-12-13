@@ -85,6 +85,7 @@ export function premiumHud({state,events,hud,input}){
   action.hidden=!nearby||input.isTouch;set(action,"ENTER VEHICLE · E");
   
  }
+ const drawerObserver=typeof MutationObserver!=="undefined"?new MutationObserver(()=>{if(!drawer.classList.contains("hidden"))update();}):null;drawerObserver?.observe(drawer,{attributes:true,attributeFilter:["class"]});
  update();
- return {update,dispose(){clearTimeout(timeout);offWeapon();offVehicle();sheet.remove();settings.remove();for(const x of [toast,heat,ammo,quick,wheel,fallback,lastBtn,vehicle,action,objective])x.remove();shell.classList.remove("vg-premium");}};
+ return {update,dispose(){drawerObserver?.disconnect();clearTimeout(timeout);offWeapon();offVehicle();sheet.remove();settings.remove();for(const x of [toast,heat,ammo,quick,wheel,fallback,lastBtn,vehicle,action,objective])x.remove();shell.classList.remove("vg-premium");}};
 }

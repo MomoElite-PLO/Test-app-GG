@@ -1,6 +1,6 @@
 import {CELL_SIZE as C,ROAD_WIDTH as R,WORLD_SIZE as W,GRID_COLS,GRID_ROWS} from "../../core/config.js";
 import {getDistrictForCell} from "../../map/districts.js";
-import {blockedRects,canTraverse,PROPOSED_CLEAR_CELLS} from "../../map/terrain.js";
+import {blockedRects,canTraverse,PROPOSED_CLEAR_CELLS,CROSSINGS} from "../../map/terrain.js";
 import {ROAD_SITES,roadCenterlines} from "../../map/roads-v3.js";
 import {OPEN_SITES,LUXURY_SITES} from "../../map/layout.js";
 import {WORLD_SCALE as S} from "../coordinates.js";
@@ -15,7 +15,7 @@ export const STREET_PALETTES=Object.freeze({
  suburbs:{asphalt:"#606766",walk:"#D0C6B3",curb:"#B7B2A3",joint:"#A49D8D",metal:"#526967"}
 });
 export function planStreets(world){
- const wet=blockedRects("foot"),vehicleWet=blockedRects("vehicle"),buildings=world.buildings.map(b=>({x1:b.x,y1:b.y,x2:b.x+b.w,y2:b.y+b.h})),patches=[],props=[],used=[];
+ const wet=blockedRects("foot"),vehicleWet=[...blockedRects("vehicle"),...CROSSINGS],buildings=world.buildings.map(b=>({x1:b.x,y1:b.y,x2:b.x+b.w,y2:b.y+b.h})),patches=[],props=[],used=[];
  const onShowcase=(x,y)=>x>=9*C-72&&x<=9*C+90&&y>=3*C-H&&y<=5*C+H;
  function clear(a,road=false){return a.x1>=0&&a.y1>=0&&a.x2<=W&&a.y2<=W&&!(road?vehicleWet:wet).some(b=>overlap(a,b))&&!buildings.some(b=>overlap(a,b));}
  function patch(kind,x,y,w,h,color,height=.012,road=false,raised=false){const a=rect(x,y,w,h);if(w<=0||h<=0||!clear(a,road))return false;patches.push({...a,kind,color,height,raised});return true;}
@@ -59,8 +59,8 @@ export function planStreets(world){
 function grain(B,scene){const t=new B.DynamicTexture("street-grain",{width:128,height:128},scene,true),ctx=t.getContext();ctx.fillStyle="#FFFFFF";ctx.fillRect(0,0,128,128);for(let i=0;i<1700;i++){const n=hash(i*53+7),v=220+n%36;ctx.fillStyle="rgb("+v+","+v+","+v+")";ctx.fillRect(n%128,(n>>>8)%128,1+(n%2),1);}t.update();return t;}
 export function createStreets(B,scene,world){
  const plan=planStreets(world),groups=new Map(),meshes=[],materials=[],tex=[];
- let lampMaterial;
- const group=(x,y,kind)=>{const key=Math.floor(x/C)+","+Math.floor(y/C)+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
+ let lampMaterial;const loose=[];
+ const group=(x,y,kind)=>{const key=Math.floor(x/(2*C))+","+Math.floor(y/(2*C))+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
  function face(g,p,n,color){const i=g.p.length/3;for(const a of p){g.p.push(...a);g.n.push(...n);g.c.push(...rgb(color),1);g.uv.push(a[0]*.85,a[2]*.85);}g.i.push(i,i+1,i+2,i,i+2,i+3);}
  function tile(a){const g=group((a.x1+a.x2)/2,(a.y1+a.y2)/2,a.kind==="road"||a.kind==="walk"?"surface":"detail"),x=a.x1*S,z=a.y1*S,X=a.x2*S,Z=a.y2*S,y=a.height;
@@ -80,10 +80,10 @@ export function createStreets(B,scene,world){
  const metal=new B.StandardMaterial("street-metal",scene);metal.diffuseColor=B.Color3.FromHexString("#53676D");materials.push(metal);
  lampMaterial=new B.StandardMaterial("street-lamp-glass",scene);lampMaterial.diffuseColor=B.Color3.FromHexString("#E9D4AD");materials.push(lampMaterial);
  const pieces=new Map();
- function part(p,mesh,mat,x,y,z){mesh.position.set(x,y,z);mesh.material=mat;mesh.isPickable=false;const key=Math.floor(p.x/C)+","+Math.floor(p.y/C)+mat.name;if(!pieces.has(key))pieces.set(key,[]);pieces.get(key).push(mesh);}
+ function part(p,mesh,mat,x,y,z){loose.push(mesh);mesh.position.set(x,y,z);mesh.material=mat;mesh.isPickable=false;const key=Math.floor(p.x/(2*C))+","+Math.floor(p.y/(2*C))+mat.name;if(!pieces.has(key))pieces.set(key,[]);pieces.get(key).push(mesh);}
  for(const p of plan.props){const x=p.x*S,z=p.y*S;if(p.kind==="lamp"){part(p,B.MeshBuilder.CreateCylinder("lamp-pole",{height:3.8,diameterTop:.075,diameterBottom:.14,tessellation:8},scene),metal,x,1.9,z);part(p,B.MeshBuilder.CreateBox("lamp-arm",{width:.52,height:.10,depth:.12},scene),metal,x+.18,3.74,z);part(p,B.MeshBuilder.CreateBox("lamp-lens",{width:.27,height:.075,depth:.18},scene),lampMaterial,x+.39,3.66,z);}
  else{const h=p.kind==="bin"?.65:.55;part(p,B.MeshBuilder.CreateCylinder(p.kind,{height:h,diameterTop:p.kind==="bin"?.30:.12,diameterBottom:p.kind==="bin"?.34:.15,tessellation:10},scene),metal,x,h/2,z);}}
- for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}}
+ for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}else for(const m of list){m.freezeWorldMatrix();meshes.push(m);}}
  return {plan,meshes,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
- }catch(e){for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
+ }catch(e){for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }

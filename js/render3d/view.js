@@ -36,7 +36,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
   try{
    const B=await loadEngine();if(!B.Engine.isSupported())throw new Error("WebGL unsupported");
    overlay=document.createElement("canvas");overlay.id="vg-3d-canvas";overlay.setAttribute("aria-hidden","true");overlay.style.cssText="position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;";canvas.after(overlay);
-   scene=makeScene(B,overlay,state);scene.setQuality(quality);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
+   scene=makeScene(B,overlay,state);targetYaw=yaw=state.player.angle;const locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook;pitch=locked?.12:.28;scene.render(.016,yaw,quality,{pitch,zoom:input.cameraScale,shake:0,locked});
    input.mobileReset?.();input.keys.clear();input.mouseDown=false;
    input.projectAim=(x,y)=>screenVector(x,y,yaw);input.pickGround=(x,y)=>scene?.pick(x,y,canvas.getBoundingClientRect());
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};

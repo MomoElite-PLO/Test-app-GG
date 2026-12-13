@@ -121,6 +121,7 @@ export function build3DScene(B,canvas,state){
  }
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
+ function drawFrame(){try{scene.render();}catch(e){if(!lighting.dropShadows())throw e;console.warn("Shadow render fallback",e);scene.render();}}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
   const p=state.player;quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),[playerModel.root,...[...actors.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<24).map(m=>m.root),...[...cars.values()].filter(m=>Math.hypot(m.root.position.x-p.x*S,m.root.position.z-p.y*S)<30).map(m=>m.root)]);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
@@ -154,7 +155,7 @@ export function build3DScene(B,canvas,state){
    render.shoulder=render.shoulder===undefined?maxShoulder:Math.min(maxShoulder,render.shoulder+(maxShoulder-render.shoulder)*(1-Math.exp(-dt*12)));
    const pose=lockedPose||lockedCameraPose(focus.x,focus.z,yaw,dist,pitch,render.shoulder);
    camera.fov+=((precision?.78:1.04)-camera.fov)*(1-Math.exp(-dt*15));
-   camera.position.set(pose.position.x,pose.position.y,pose.position.z);camera.setTarget(new B.Vector3(pose.target.x,pose.target.y,pose.target.z));scene.render();return;
+   camera.position.set(pose.position.x,pose.position.y,pose.position.z);camera.setTarget(new B.Vector3(pose.target.x,pose.target.y,pose.target.z));drawFrame();return;
   }
   render.shoulder=undefined;
   const targetHeight=car?1.2:precision?1.55:1.7,height=targetHeight+Math.tan(pitch)*dist;
@@ -164,10 +165,10 @@ export function build3DScene(B,canvas,state){
   const shoulder=precision&&dist>2?.72:0;desired.x+=Math.sin(yaw)*shoulder;desired.z-=Math.cos(yaw)*shoulder;lookAt.x+=Math.sin(yaw)*shoulder;lookAt.z-=Math.cos(yaw)*shoulder;
   camera.fov+=( (precision?.86:1.06)-camera.fov)*(1-Math.exp(-dt*13));
   camera.position.copyFrom(desired);
-  camera.setTarget(lookAt);scene.render();
+  camera.setTarget(lookAt);drawFrame();
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>{},dispose(){lighting.dispose();streets?.dispose();offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();streets?.dispose();offShot();disposeRig(playerModel);for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }
