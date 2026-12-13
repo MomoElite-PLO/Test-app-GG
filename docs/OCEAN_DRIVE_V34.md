@@ -27,3 +27,5 @@ Original chunked vertex-color meshes, separate glass and shared 2048x1024 signag
 }
 ## Test evidence
 17 focused isolated JS checks passed (7 new + 10 existing character art), including 180 NPC mesh variants, seeded plan, prop clearance, immutable world, chunk geometry and legacy Canvas tests. The harness evaluates source with module imports removed and a simple building-clearance stub for world generation. Full native npm suite, real Babylon GPU render, actual Safari screenshots and iPhone frame-rate not verified. Preview quality, text orientation, exact materials, visual overlap and real performance need device review. Version 3d-3.4.0. No merge or deployment.
+
+A strict-mode simulated Babylon atlas/mesh lifecycle check passed after correcting an undeclared context binding. 18 focused checks total. Node v22.16.0 present; git ls-remote failed DNS for github.com in this session. Actual native npm and GPU/device validation remain outstanding.

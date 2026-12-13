@@ -155,7 +155,7 @@ export function buildCityGeometry(world){
 export function createCityArt(B,scene,world){
  const {chunks,plan,props}=buildCityGeometry(world),materials={},meshes=[];
  let atlas;try{
- atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false),c=atlas.getContext();
+ atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false);const c=atlas.getContext();
  c.fillStyle="#203944";c.fillRect(0,0,2048,1024);
  const labels=[...SHOPS,{name:"OCEAN DRIVE",subtitle:"VICE BEACH • PROMENADE",sign:"#28696F",accent:"#F4D3A1"}];
  for(let i=0;i<labels.length;i++){
@@ -166,7 +166,7 @@ export function createCityArt(B,scene,world){
  for(const kind of ["solid","glass","sign"]){const m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;m.backFaceCulling=false;if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;}
  for(let i=0;i<chunks.length;i++){
   const g=chunks[i];if(!g.indices.length)continue;
-  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();meshes.push(m);
+  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();
  }
  return {meshes,plan,props,dispose(){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();atlas.dispose();}};
  }catch(error){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();atlas?.dispose();throw error;}
