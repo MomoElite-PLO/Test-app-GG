@@ -90,7 +90,7 @@ export function buildVehicleGeometry(v,lod=0){
  box("body","trim",0,m.belt-.055,front-.09,W*.78,.18,.26);
  box("body","console",0,.47,(back+front)/2,.19,.26,(front-back)*.69);
  for(const side of [-1,1]){
-  const x=side*W*.22,z=mix(back,front,.42);
+  const x=side*W*.22,z=Math.max(back+.18,front-.64);
   ell("body","leather",x,.39,z,.23,.10,.27,mid?12:8,mid?8:4);ell("body","leather",x,.62,z-.22,.22,.29,.105,mid?12:8,mid?8:4);ell("body","leather",x,.92,z-.25,.13,.12,.075,mid?12:8,6);
   if(m.doors===4){ell("body","leather",x,.40,back+.12,.23,.11,.19,10,5);ell("body","leather",x,.61,back+.02,.23,.25,.08,10,5);}
  }
@@ -128,7 +128,7 @@ export function buildVehicleGeometry(v,lod=0){
  // Convert each group into pivot-local space. Damage deformation is applied
  // separately at runtime, not baked into model or collision geometry.
  for(const g of groups.values()){const pivot=pivots[g.part];if(pivot)for(let i=0;i<g.positions.length;i++)g.positions[i]-=pivot[i%3];}
- return {groups:[...groups.values()],pivots,dimensions:{length:L,width:W,height:m.height,wheel:R,seat:[-W*.22,.18,mix(back,front,.42)]}};
+ return {groups:[...groups.values()],pivots,dimensions:{length:L,width:W,height:m.height,wheel:R,seat:[-W*.22,.39,Math.max(back+.18,front-.64)]}};
 }
 export function geometryStats(g){return {vertices:g.groups.reduce((n,x)=>n+x.positions.length/3,0),triangles:g.groups.reduce((n,x)=>n+x.indices.length/3,0),groups:g.groups.length};}
 

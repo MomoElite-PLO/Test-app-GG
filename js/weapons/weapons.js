@@ -129,7 +129,7 @@ export function updateWeapons(state, input, dt) {
       // Vehicle hits
       for (const v of state.vehicles) {
         if (v.wrecked) continue;
-        if (Math.hypot(b.x - v.x, b.y - v.y) < 28) {
+        if (v.modelId ? (Math.abs((b.x-v.x)*Math.cos(v.angle)+(b.y-v.y)*Math.sin(v.angle))<v.w/2+2&&Math.abs(-(b.x-v.x)*Math.sin(v.angle)+(b.y-v.y)*Math.cos(v.angle))<v.h/2+2) : Math.hypot(b.x-v.x,b.y-v.y)<28) {
           recordImpact(state, b.x, b.y, b.color, b.weaponId);
           if (b.explosive) {
             triggerExplosion(state, b.x, b.y, b.blastRadius || 125, b.damage);

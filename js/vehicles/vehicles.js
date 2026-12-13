@@ -118,7 +118,7 @@ export function updateVehicles(state, input, dt) {
       v.speed *= Math.max(0, 1 - dt * 4.0);
     }
 
-    if(!footprintClear(state.world,v,v.x,v.y,v.angle,previous))v.angle=previous.angle;
+    if(v.angle!==previous.angle&&!footprintClear(state.world,v,v.x,v.y,v.angle,previous))v.angle=previous.angle;
     if (Math.abs(v.speed) > 4) {
       const nx = v.x + Math.cos(v.angle) * v.speed * dt;
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;

@@ -155,7 +155,7 @@ export function build3DScene(B,canvas,state){
   // rendered body moves through the doorway and into the seat.
   const seatCar=car||transition?.v,rig=seatCar&&cars.get(seatCar);
   if(playerModel.hd&&seatCar&&rig?.vehicleHD&&!state.gameOver){
-   const spec=vehicleSpec(seatCar),d=rig.dimensions,scale=Math.max(.40,Math.min(.69,(spec.roof-.17)/1.86)),seat=d.seat,side=transition?.side==="R"?1:-1;
+   const spec=vehicleSpec(seatCar),d=rig.dimensions,scale=Math.max(.37,Math.min(.74,(spec.roof-d.seat[1]-.035)/1.30)),seat=d.seat,side=transition?.side==="R"?1:-1;
    let blend=transition?tp.seatBlend:1,world=localToWorld(seatCar,seat[0],seat[2]),outside=transition?.from||world;
    // Pass via an exterior door anchor before crossing the sill.
    const anchor=localToWorld(seatCar,side*(d.width/2+.25),spec.cabin[1]*d.length-.26);
@@ -163,8 +163,8 @@ export function build3DScene(B,canvas,state){
    const path=transition?.kind==="enter"?{x:outside.x+(anchor.x-outside.x)*approach,y:outside.y+(anchor.y-outside.y)*approach}:{x:anchor.x+(outside.x-anchor.x)*approach,y:anchor.y+(outside.y-anchor.y)*approach};
    const q=worldTo3D(transition?path.x+(world.x-path.x)*blend:world.x,transition?path.y+(world.y-path.y)*blend:world.y),s=1+(scale-1)*blend;
    const pMotion=previewMotion(blend>.5?"seated":transition?.kind==="exit"?"exit":"enter",transition?tp.progress*.38:0);
-   const grips=[[-.14,1.12,.38],[.14,1.12,.38]],pose=samplePose(pMotion,{driverGrip:blend>.8?grips:null});pose.offset[1]=pose.offset[1]*blend-(transition?tp.crouch:0);
-   playerModel.apply(pose);playerModel.root.position.set(q.x,seat[1]*blend,q.z);playerModel.root.scaling.setAll(s);playerModel.root.rotation.y=modelYaw(seatCar.angle)+(transition?side*(1-blend)*Math.PI*.5:0);playerModel.root.setEnabled(true);playerModel.item.setEnabled(false);playerModel.shadow.setEnabled(false);
+   const rootY=seat[1]-.56*scale,steer=rig.rig.d.pivots.steering,grips=steer?[-1,1].map(sign=>[sign*.10/scale,(steer[1]-rootY)/scale,(steer[2]-seat[2])/scale]):null,pose=samplePose(pMotion,{driverGrip:blend>.8?grips:null});pose.offset[1]=pose.offset[1]*blend-(transition?tp.crouch:0);
+   playerModel.apply(pose);playerModel.root.position.set(q.x,rootY*blend,q.z);playerModel.root.scaling.setAll(s);playerModel.root.rotation.y=modelYaw(seatCar.angle)+(transition?side*(1-blend)*Math.PI*.5:0);playerModel.root.setEnabled(true);playerModel.item.setEnabled(false);playerModel.shadow.setEnabled(false);
   }else if(car)playerModel.root.setEnabled(false);
   const live=[...state.world.barrels.filter(e=>e.alive&&near(e)).map(e=>[e,"barrel"]),...state.pickups.filter(near).map(e=>[e,"pickup"]),...state.bullets.filter(near).slice(-100).map(e=>[e,"bullet"]),...state.flames.filter(near).slice(-45).map(e=>[e,"flame"])];
   const byKind=new Map(live);sync(objects,[...byKind.keys()],e=>object(e,byKind.get(e)),(m,e)=>{const q=worldTo3D(e.x,e.y);const kind=byKind.get(e);m.root.position.set(q.x,Number.isFinite(e.z)&&(kind==="bullet"||kind==="flame")?e.z*S-1.27:0,q.z);m.root.rotation.y=kind==="pickup"?state.time*2:0;});
