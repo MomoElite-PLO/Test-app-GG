@@ -12,11 +12,11 @@ function weaponThumbnail(w){
 }
 export function hud3d({state,input,hud,events}){
  if(typeof document==="undefined"||!input||!hud)return {};
- const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-3.4.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
+ const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-3.5.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
  let cfg;try{cfg=loadHud(localStorage);}catch{cfg=defaultHud();}input.touchSettings.joystickSize=cfg.joystickSize;for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];
  input.precisionAim=false;
  const aim=button("AIM",()=>{if(state.player.inVehicleId!==null)return;input.precisionAim=!input.precisionAim;aim.setAttribute("aria-pressed",String(input.precisionAim));});aim.className="vg3-precision";aim.setAttribute("aria-pressed","false");root.append(aim);
- const compass=el("div","vg3-compass"),build=el("div","vg3-build","3D · V3.4.0"),reticle=el("div","vg3-reticle");reticle.setAttribute("aria-hidden","true");
+ const compass=el("div","vg3-compass"),build=el("div","vg3-build","3D · V3.5.0"),reticle=el("div","vg3-reticle");reticle.setAttribute("aria-hidden","true");
  for(let i=0;i<4;i++)reticle.append(el("i","vg3-line vg3-line-"+i));reticle.append(el("b","vg3-dot"));
  shell.append(compass,build,reticle);
  const controls={move:$("stick-move"),aim:$("stick-aim"),fire:root.querySelector(".vg-touch-fire"),action:$("btn-mobile-car"),precision:aim};

@@ -1,0 +1,41 @@
+// A compact gameplay HUD. Reuse the actual registered action buttons rather
+// than duplicating their callbacks; late plugins appear on the next menu open.
+export const MENU_GROUPS=Object.freeze([
+ {name:"Explore",items:[["btn-map","City map & GPS","Navigate to landmarks"],["plugin-btn-environment-living-city","World & graphics","Time, weather and rendering quality"]]},
+ {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
+ {name:"Settings",items:[["plugin-btn-render3d","Camera & graphics","Camera mode and quality"],["plugin-btn-ui-controls","Touch controls","Sensitivity, joystick and camera"],["plugin-btn-ui-layout3d","Control layout","Position, size and handedness"],["btn-mute","Sound effects","Toggle game audio"]]}
+]);
+export function menuSections(actions){
+ const byId=new Map(actions.map(a=>[a.id,a])),seen=new Set(),sections=[];
+ for(const g of MENU_GROUPS){const entries=[];for(const [id,title,subtitle] of g.items){if(byId.has(id)){entries.push({id,title,subtitle});seen.add(id);}}if(entries.length)sections.push({name:g.name,entries});}
+ const remaining=actions.filter(a=>!seen.has(a.id)&&a.id.startsWith("plugin-btn-")).map(a=>({id:a.id,title:a.label||a.id,subtitle:"Game module"}));if(remaining.length)sections.push({name:"More",entries:remaining});
+ return sections;
+}
+export function startMenu({state,hud,input}){
+ if(typeof document==="undefined")return {};
+ const $=id=>document.getElementById(id),shell=$("game-shell"),status=$("hud-top-right"),radar=$("minimap-wrap"),actions=$("hud-actions"),registry=$("hud-plugin-actions");
+ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./startMenu.css?v=3d-3.5.0",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg35");
+ const dock=el("nav","vg35-dock");dock.setAttribute("aria-label","Game quick actions");
+ const start=el("button","vg35-start");start.type="button";start.setAttribute("aria-label","Open start menu");start.append(el("span","vg35-menu-icon","☰"),el("span","","START"));
+ const weapon=el("button","vg35-weapon");weapon.type="button";weapon.setAttribute("aria-label","Open weapon wheel");weapon.append(el("span","vg35-wheel-icon","◉"),el("span","","WEAPONS"));
+ dock.append(start,weapon);shell.append(dock);
+ // Place status in normal layout immediately below the minimap, so varying
+ // safe areas, GPS strings and orientation never require guessed offsets.
+ const left=el("div","vg35-left");shell.append(left);left.append(radar,status);
+ const clearInput=()=>{input.mobileReset?.();input.resetTouchMotion?.();input.keys?.clear();input.mouseDown=false;input.manualFiring=false;};
+ function open(){
+  clearInput();hud.closeAllModals();const panel=el("section","vg35-menu"),hero=el("div","vg35-menu-hero");
+  hero.append(el("span","vg35-kicker","VICE GRID VI"),el("strong","","OCEAN CITY"),el("small","","V3.5 · Free roam"));panel.append(hero);
+  const stats=el("div","vg35-menu-stats");for(const [label,value] of [["CASH","$"+Math.floor(state.player.cash).toLocaleString()],["HEALTH",Math.ceil(state.player.hp)],["ARMOR",Math.ceil(state.player.armor)],["KO",state.player.kills]]){const stat=el("div");stat.append(el("small","",label),el("strong","",String(value)));stats.append(stat);}panel.append(stats);
+  const resume=el("button","vg35-resume","RESUME GAME");resume.type="button";resume.addEventListener("click",()=>hud.closePluginModal());panel.append(resume);
+  const original=[$("btn-map"),$("btn-mute"),...registry.querySelectorAll("button")].filter(Boolean);
+  for(const g of menuSections(original.map(b=>({id:b.id,label:b.textContent})))){const section=el("section","vg35-menu-section");section.append(el("h3","",g.name));const grid=el("div","vg35-menu-grid");
+   for(const item of g.entries){const b=el("button","vg35-menu-entry");b.type="button";b.append(el("strong","",item.title),el("small","",item.subtitle));b.addEventListener("click",()=>{const target=$(item.id);if(!target||target.disabled)return;hud.closePluginModal();target.click();if(item.id==="btn-mute")open();});grid.append(b);}section.append(grid);panel.append(section);}
+  hud.openPluginModal("START MENU",panel);
+ }
+ start.addEventListener("click",open);weapon.addEventListener("click",()=>{clearInput();hud.closeAllModals();$("btn-weapons").click();});
+ // Registry and original actions stay in the DOM for keyboard/context supply.
+ actions.setAttribute("aria-hidden","true");
+ return {dispose(){sheet.remove();shell.append(radar,status);left.remove();dock.remove();actions.removeAttribute("aria-hidden");shell.classList.remove("vg35");}};
+}

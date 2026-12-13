@@ -16,7 +16,7 @@ function icon(w){
 }
 export function premiumHud({state,events,hud,input}){
  if(typeof document==="undefined"||!hud||!input)return {};
- const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-3.4.0",import.meta.url).href;document.head.append(sheet);
+ const sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./premium.css?v=3d-3.5.0",import.meta.url).href;document.head.append(sheet);
  const shell=$("game-shell");shell.classList.add("vg-premium");
  const toast=el("div","vg-notice");toast.setAttribute("aria-live","polite");shell.append(toast);
  let timeout,priorCash=state.player.cash,priorHp=state.player.hp,priorArmor=state.player.armor,priorDistrict=getDistrictAt(state.player.x,state.player.y).name;
@@ -31,7 +31,7 @@ export function premiumHud({state,events,hud,input}){
  const drawer=$("weapon-drawer"),grid=$("weapon-grid"),title=drawer.querySelector("h2");title.textContent="WEAPON SELECT";
  const wheel=el("div","vg-wheel");grid.before(wheel);
  const middle=el("div","vg-wheel-center"),middleName=el("strong"),middleAmmo=el("small");middle.append(middleName,middleAmmo);wheel.append(middle);
- const fallback=btn("LIST VIEW",()=>{const list=grid.classList.toggle("vg-list");wheel.hidden=list;fallback.textContent=list?"WHEEL VIEW":"LIST VIEW";});wheel.after(fallback);
+ const fallback=btn("LIST VIEW",()=>{const list=grid.classList.toggle("vg-list");wheel.hidden=list;fallback.textContent=list?"WHEEL VIEW":"LIST VIEW";});wheel.after(fallback);const lastBtn=btn("LAST WEAPON ↔",()=>{switchBack();drawer.classList.add("hidden");});fallback.after(lastBtn);
  let slots=[],lastExperimental=null;
  function buildWheel(){
   for(const b of slots)b.remove();slots=[];for(const b of grid.querySelectorAll(".vg-experimental-list"))b.remove();const session=weaponSession(state),weapons=[...state.weapons,...(session.settings.experimental?EXPERIMENTAL_WEAPONS:[])];lastExperimental=session.settings.experimental;
@@ -86,5 +86,5 @@ export function premiumHud({state,events,hud,input}){
   
  }
  update();
- return {update,dispose(){clearTimeout(timeout);offWeapon();offVehicle();sheet.remove();settings.remove();for(const x of [toast,heat,ammo,quick,wheel,fallback,vehicle,action,objective])x.remove();shell.classList.remove("vg-premium");}};
+ return {update,dispose(){clearTimeout(timeout);offWeapon();offVehicle();sheet.remove();settings.remove();for(const x of [toast,heat,ammo,quick,wheel,fallback,lastBtn,vehicle,action,objective])x.remove();shell.classList.remove("vg-premium");}};
 }

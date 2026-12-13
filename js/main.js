@@ -44,7 +44,7 @@ const view3d = create3DView({state,input,hud,canvas,events});
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 3.4.0",
+  build: "3D 3.5.0",
   state,
   events,
   hud,
@@ -61,6 +61,7 @@ function tick(now) {
   lastTime = now;
   // Do not advance simulation behind the loading/error overlay.
   if (!view3d.ready()) { requestAnimationFrame(tick); return; }
+  if (hud.isMenuOpen()) { input.sample(state,0); hud.update(); minimap.render(state,canvas); requestAnimationFrame(tick); return; }
   state.time += dt;
 
   input.sample(state,dt);
