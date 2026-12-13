@@ -9,7 +9,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function create3DView({state,input,hud,canvas,events},adapters={}){
  const loadEngine=adapters.loadEngine||loadBabylon,makeScene=adapters.makeScene||build3DScene;
  let scene=null,overlay=null,active=false,loading=false,yaw=state.player.angle,targetYaw=yaw,pitch=.28,quality=1,drag=null,basis=null,manualUntil=0,clock=0,auto=true,previous=null,vehicleId=null,touchLook=false;
- let lockedPose=null,boomDistance=null,boomShoulder=null,compatibility=false,lastError=null;
+ let lockedPose=null,boomDistance=null,boomShoulder=null,compatibility=false,lastError=null,previousRecoveries=[];
  let smoothed={x:0,y:0},wasDirect=false,heldDirect=false,lastHeading=null,releasePending=false,releaseAt=0,mode=input.touchSettings?.cameraMode||"locked";
  const shell=document.getElementById("game-shell"),toast=t=>events.emit("hud:toast",t);
  const panel=document.createElement("div");panel.style.cssText="position:fixed;z-index:21;left:50%;top:max(58px,env(safe-area-inset-top));transform:translateX(-50%);display:none;gap:5px;align-items:center;pointer-events:auto;white-space:nowrap;";
@@ -30,7 +30,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  function look(dx,dy){targetYaw=yaw;const r=canvas.getBoundingClientRect(),locked=input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook&&state.player.inVehicleId===null,delta=locked?lockedLookDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook,!!input.precisionAim):swipeDelta(dx,dy,r.width,r.height,input.touchSettings?.lookSensitivity??1,!!input.touchSettings?.invertLook);targetYaw+=delta.yaw;pitch=clamp(pitch+delta.pitch,locked?AIM_PITCH_MIN:.10,locked?AIM_PITCH_MAX:.68);yaw=targetYaw;basis=null;releasePending=false;manualUntil=clock+1.8;}
  input.thirdPerson=true;
  input.resetTouchMotion=()=>{smoothed={x:0,y:0};wasDirect=false;heldDirect=false;basis=null;releasePending=false;};
- function stop(reason,error=null){if(error){lastError=String(error?.message||error).slice(0,180);compatibility=true;}active=false;input.mobileReset?.();input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";scene?.dispose();scene=null;overlay?.remove();overlay=null;status.style.display="flex";message.textContent=reason+(lastError?" ("+lastError+")":"");retry.textContent=compatibility?"RETRY · SAFE GRAPHICS":"RETRY 3D";retry.hidden=false;settings.textContent="RETRY";}
+ function stop(reason,error=null){if(error){lastError=String(error?.message||error).slice(0,180);compatibility=true;}active=false;input.mobileReset?.();input.projectAim=null;input.pickGround=null;input.cameraLook=null;input.keys.clear();input.mouseDown=false;drag=null;touchLook=false;basis=null;previous=null;panel.style.display="none";const oldScene=scene,oldOverlay=overlay;scene=null;overlay=null;try{previousRecoveries=oldScene?.diagnostics?.()||previousRecoveries;oldScene?.dispose();}catch(err){console.warn("3D cleanup failed",err);}finally{oldOverlay?.remove();}status.style.display="flex";message.textContent=reason+(lastError?" ("+lastError+")":"");retry.textContent=compatibility?"RETRY · SAFE GRAPHICS":"RETRY 3D";retry.hidden=false;settings.textContent="RETRY";}
  async function start(){
   if(active||loading)return;loading=true;settings.disabled=true;retry.hidden=true;status.style.display="flex";message.textContent="Loading 3D city…";
   try{
@@ -42,7 +42,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    input.cameraLook={start(){touchLook=true;targetYaw=yaw;releasePending=false;manualUntil=clock+1.8;},move:look,end(){touchLook=false;manualUntil=clock+1.8;}};
    previous={x:state.player.x,y:state.player.y};vehicleId=state.player.inVehicleId;
    active=true;status.style.display="none";settings.textContent="CAM";
-   overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();stop("3D graphics context lost. Retry to resume with safer graphics.",new Error("WebGL context lost"));},{once:true});
+   const currentOverlay=overlay;overlay.addEventListener("webglcontextlost",e=>{e.preventDefault();if(overlay!==currentOverlay)return;stop("3D graphics context lost. Retry to resume with safer graphics.",new Error("WebGL context lost"));},{once:true});
    toast("MOVE LEFT · SWIPE TO AIM · HOLD BIG FIRE PAD");
   }catch(e){console.warn("VICE GRID 3D",e);stop("Unable to load 3D. Retry with safer graphics.",e);}
   finally{loading=false;settings.disabled=false;}
@@ -56,7 +56,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  start();
  return {
   ready:()=>active,
-  diagnostics:()=>({compatibility,lastError,recoveries:scene?.diagnostics?.()||[]}),
+  diagnostics:()=>({compatibility,lastError,recoveries:[...previousRecoveries,...(scene?.diagnostics?.()||[])].slice(-12)}),
   prepareInput(dt){
    clock+=dt;input.aim3d=null;lockedPose=null;
    if(!active||state.paused||state.gameOver||modal()){input.resetTouchMotion();drag=null;touchLook=false;return;}
