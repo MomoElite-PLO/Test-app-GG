@@ -12,6 +12,7 @@ export { getActiveWeapon, selectWeapon } from "./selection.js";
 export { triggerExplosion } from "../core/combat.js";
 import { damagePlayer } from "../player/health.js";
 import { weaponSession, consumeAmmo, updateSupply, firingInterval } from "./sandboxSettings.js";
+import {projectileStep,spreadDirection,traceSpatial,verticalGap,HEIGHTS,unitVector} from "../physics/spatialAim.js";
 import { fireExperimental } from "./experimentalWeapons.js";
 import { recordMuzzle, recordImpact, updateWeaponVisuals, renderProjectile, renderWeaponVisuals } from "./weaponVisuals.js";
 
@@ -37,7 +38,7 @@ export function updateWeapons(state, input, dt) {
     const ready = !w.spinUpTime || p.spinUp >= w.spinUpTime;
     if (ready && p.fireTimer <= 0) {
       if (consumeAmmo(state, w.id)) {
-        fireWeapon(state, w);
+        fireWeapon(state, w, input.aim3d);
       } else if (session.emptyNotice !== w.id) {
         session.emptyNotice = w.id;
         events.emit("hud:toast", "OUT OF AMMO — REFILL IN ARSENAL OR AMMU-NATION");
@@ -52,6 +53,10 @@ export function updateWeapons(state, input, dt) {
   const buildings = state.world.buildings;
   for (let i = state.bullets.length - 1; i >= 0; i--) {
     const b = state.bullets[i];
+    if(b.owner==="player"&&Number.isFinite(b.z)&&Number.isFinite(b.vz)){
+      if(advanceSpatialBullet(state,b,dt))state.bullets.splice(i,1);
+      continue;
+    }
     const stepX = b.vx * dt;
     const stepY = b.vy * dt;
     b.x += stepX;
@@ -150,26 +155,27 @@ export function updateWeapons(state, input, dt) {
   // Update flames (Flamethrower)
   for (let i = state.flames.length - 1; i >= 0; i--) {
     const f = state.flames[i];
-    f.x += f.vx * dt;
-    f.y += f.vy * dt;
+    const spatial=Number.isFinite(f.z)&&Number.isFinite(f.vz);
+    if(spatial){const hit=projectileStep(state,f,dt,{solidsOnly:true});f.x=hit.x;f.y=hit.y;f.z=hit.z;if(hit.kind){state.flames.splice(i,1);continue;}}
+    else{f.x += f.vx * dt;f.y += f.vy * dt;}
     f.life -= dt;
     f.r += dt * 26;
 
-    if (f.life <= 0 || pointInAnyBuilding(f.x, f.y, buildings, 0)) {
+    if (f.life <= 0 || (!spatial&&pointInAnyBuilding(f.x, f.y, buildings, 0))) {
       state.flames.splice(i, 1);
       continue;
     }
 
     for (const e of state.enemies) {
       if (!e.alive) continue;
-      if (Math.hypot(f.x - e.x, f.y - e.y) < e.radius + f.r * 0.7) {
+      if (Math.hypot(f.x - e.x, f.y - e.y,spatial?verticalGap(f.z,HEIGHTS.enemy):0) < e.radius + f.r * 0.7) {
         e.burnTimer = 2.6;
         damageEnemy(state, e, f.damage * dt * 7, true);
       }
     }
     for (const barrel of state.world.barrels) {
       if (!barrel.alive) continue;
-      if (Math.hypot(f.x - barrel.x, f.y - barrel.y) < barrel.r + f.r * 0.6) {
+      if (Math.hypot(f.x - barrel.x, f.y - barrel.y,spatial?verticalGap(f.z,HEIGHTS.barrel):0) < barrel.r + f.r * 0.6) {
         barrel.hp -= 40 * dt;
         if (barrel.hp <= 0) {
           barrel.alive = false;
@@ -180,11 +186,34 @@ export function updateWeapons(state, input, dt) {
   }
 }
 
-function fireWeapon(state, w) {
+// Swept 3D collision for locked mobile shots, with legacy damage and range.
+export function advanceSpatialBullet(state,b,dt){
+ const speed=Math.hypot(b.vx,b.vy,b.vz);let budget=Math.min(speed*dt,Math.max(0,b.range-b.traveled));
+ if(speed<1e-7||budget<=0)return true;
+ const direction=unitVector(b.vx,b.vy,b.vz),skip=b.spatialHits||(b.spatialHits=new Set());
+ for(let n=0;n<12&&budget>1e-6;n++){
+  const h=traceSpatial(state,b,direction,budget,{skip});
+  b.x=h.x;b.y=h.y;b.z=h.z;b.traveled+=h.distance;budget-=h.distance;
+  if(!h.kind)break;
+  recordImpact(state,b.x,b.y,b.color,b.weaponId);
+  if(b.explosive){triggerExplosion(state,b.x,b.y,b.blastRadius||125,b.damage,b.z);return true;}
+  if(h.kind==="wall"||h.kind==="ground"){spawnParticles(state,b.x,b.y,4,b.color,90,.2,2);return true;}
+  if(h.kind==="enemy"){damageEnemy(state,h.hit,b.damage,!b.stealth);spawnParticles(state,b.x,b.y,5,"#ff4d6d",120,.25);}
+  if(h.kind==="vehicle"){damageVehicle(state,h.hit,b.damage*.45);return true;}
+  if(h.kind==="barrel"){h.hit.hp-=b.damage;if(h.hit.hp<=0){h.hit.alive=false;triggerExplosion(state,h.hit.x,h.hit.y,130,120);}}
+  if(!b.pierce)return true;
+  skip.add(h.hit);if(b.hitIds&&h.kind==="enemy")b.hitIds.add(h.hit.id);
+  const step=Math.min(.01,budget);b.x+=direction.x*step;b.y+=direction.y*step;b.z+=direction.z*step;b.traveled+=step;budget-=step;
+ }
+ // Range exhaustion dissipates an airborne shot instead of exploding on the ground.
+ if(b.traveled>=b.range-1e-6){if(b.explosive)triggerExplosion(state,b.x,b.y,b.blastRadius||125,b.damage,b.z);return true;}
+ return false;
+}
+function fireWeapon(state, w, aim3d=null) {
   const p = state.player;
   const muzzleDist = p.radius + 14;
-  const mx = p.x + Math.cos(p.angle) * muzzleDist;
-  const my = p.y + Math.sin(p.angle) * muzzleDist;
+  const mx = aim3d?.origin.x??p.x + Math.cos(p.angle) * muzzleDist;
+  const my = aim3d?.origin.y??p.y + Math.sin(p.angle) * muzzleDist;
 
   // Reuse the existing mute-aware procedural audio API.
   if (w.energy === "beam") audio.playTone(840, 520, .07, "sine", .045);
@@ -197,7 +226,7 @@ function fireWeapon(state, w) {
   }
 
   if (w.energy) {
-    fireExperimental(state, w, mx, my, p.angle);
+    fireExperimental(state, w, mx, my, p.angle,aim3d);
     events.emit("player:shoot", { weapon: w, x: mx, y: my });
     return;
   }
@@ -205,29 +234,34 @@ function fireWeapon(state, w) {
   if (w.isFlame) {
     for (let i = 0; i < w.pellets; i++) {
       const a = p.angle + (Math.random() - 0.5) * w.spread;
+      const speed=w.speed*(.85+Math.random()*.3),dir=aim3d?spreadDirection(aim3d.direction,a-p.angle,(Math.random()-.5)*w.spread):null;
       state.flames.push({
         x: mx,
         y: my,
-        vx: Math.cos(a) * w.speed * (0.85 + Math.random() * 0.3),
-        vy: Math.sin(a) * w.speed * (0.85 + Math.random() * 0.3),
+        vx: dir?dir.x*speed:Math.cos(a)*speed,
+        vy: dir?dir.y*speed:Math.sin(a)*speed,
+        ...(dir?{z:aim3d.origin.z,vz:dir.z*speed}:{}),
         r: 7,
         life: 0.48,
         maxLife: 0.48,
         damage: w.damage,
       });
     }
+    if(aim3d)events.emit("player:shoot",{weapon:w,x:mx,y:my});
     return;
   }
 
   for (let i = 0; i < w.pellets; i++) {
     const a = p.angle + (Math.random() - 0.5) * w.spread;
+    const dir=aim3d?spreadDirection(aim3d.direction,a-p.angle,(Math.random()-.5)*w.spread):null;
     state.bullets.push({
       owner: "player",
       weaponId: w.id,
       x: mx,
       y: my,
-      vx: Math.cos(a) * w.speed,
-      vy: Math.sin(a) * w.speed,
+      vx: dir?dir.x*w.speed:Math.cos(a)*w.speed,
+      vy: dir?dir.y*w.speed:Math.sin(a)*w.speed,
+      ...(dir?{z:aim3d.origin.z,vz:dir.z*w.speed}:{}),
       damage: w.damage,
       range: w.range,
       traveled: 0,

@@ -50,12 +50,14 @@ export function mobileFollowTarget({mode="smart",manual=false,aiming=false,vehic
  return target;
 }
 
-// Locked shooter view: center ray crosses the existing horizontal projectile
-// plane on the character's forward axis. No invisible aim correction.
+// Fixed shoulder boom: elevation rotates the center ray, not the camera position.
 export const AIM_PLANE=1.27;
+export const AIM_PITCH_MIN=-.78,AIM_PITCH_MAX=.85;
 export function lockedCameraPose(x,z,yaw,distance,pitch,shoulder,range=9){
- const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.65,distance),r=Math.max(4,range),p=Math.max(.045,Math.min(.26,pitch));
- return {position:{x:x-c*d+s*shoulder,y:AIM_PLANE+Math.tan(p)*(d+r),z:z-s*d-c*shoulder},target:{x:x+c*r,y:AIM_PLANE,z:z+s*r},aim:{x:c,y:s}};
+ const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.65,distance),r=Math.max(4,range),p=Math.max(AIM_PITCH_MIN,Math.min(AIM_PITCH_MAX,pitch));
+ const position={x:x-c*d+s*shoulder,y:3.08,z:z-s*d-c*shoulder};
+ const target={x:x+c*r,y:position.y-Math.tan(p)*Math.hypot(d+r,shoulder),z:z+s*r};
+ return {position,target,aim:{x:c,y:s},pitch:p};
 }
 export function lockedShoulder(player,yaw,dist,desired,buildings){
  // Clip shoulder offset as well as the central boom near walls.
@@ -70,7 +72,7 @@ export function lockedShoulder(player,yaw,dist,desired,buildings){
 }
 export function lockedLookDelta(dx,dy,width,height,sensitivity=1,inverted=false,precision=false){
  const short=Math.max(180,Math.min(width||390,height||390)),factor=Math.max(.65,Math.min(1.7,390/short))*Math.max(.35,Math.min(2.5,sensitivity))*(precision?.62:1);
- return {yaw:-dx*.0058*factor,pitch:dy*.0022*factor*(inverted?-1:1)};
+ return {yaw:-dx*.0058*factor,pitch:dy*.0036*factor*(inverted?-1:1)};
 }
 
 export function localStride(dx,dy,yaw){

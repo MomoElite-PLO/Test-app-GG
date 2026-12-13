@@ -20,13 +20,14 @@ test("locked touch controller keeps aim, movement and fire coherent through gest
  const view=create3DView({state,input,hud,canvas,events},{loadEngine:async()=>({Engine:{isSupported:()=>true}}),makeScene:()=>({setQuality(){},render(dt,yaw,q,opts){frames.push({yaw,opts});},aimPoint(){throw Error("locked mode must not project reticle");},pick(){return {x:100,y:100}},resize(){},dispose(){}})});
  await Promise.resolve();await Promise.resolve();
  assert.ok(view.ready());
- const step=(n=1)=>{for(let i=0;i<n;i++){input.sample(state,.016);view.prepareInput(.016);state.player.x+=input.moveX*3;state.player.y+=input.moveY*3;if(Math.hypot(input.aimX,input.aimY)>.14)state.player.angle=Math.atan2(input.aimY,input.aimX);view.render(.016);}};
+ const step=(n=1)=>{for(let i=0;i<n;i++){input.sample(state,.016);view.prepareInput(.016);state.player.x+=input.moveX*3;state.player.y+=input.moveY*3;if(Math.hypot(input.aimX,input.aimY)>.14)state.player.angle=Math.atan2(input.aimY,input.aimX);view.prepareShot(.016);view.render(.016);}};
  const close=(x,y)=>assert.ok(Math.abs(x-y)<.001);
  step();assert.equal(frames.at(-1).opts.locked,true);assert.equal(input.reticlePoint,null);
  canvas.dispatch("pointerdown",1,70,280);canvas.dispatch("pointermove",1,119,280);step(30);
  assert.ok(state.player.y<20);close(state.player.angle,0);close(frames.at(-1).yaw,0);
  canvas.dispatch("pointerdown",2,700,170);canvas.dispatch("pointermove",2,800,170);step();
  close(frames.at(-1).yaw,-.58);close(angleDelta(state.player.angle,frames.at(-1).yaw),0);assert.equal(input.stickMove.id,1);
+ const oldPose=frames.at(-1).opts.lockedPose;canvas.dispatch("pointermove",2,800,20);step();assert.ok(input.aim3d.direction.z>0);assert.ok(frames.at(-1).opts.lockedPose.target.y>oldPose.target.y);close(frames.at(-1).opts.lockedPose.position.y,oldPose.position.y);canvas.dispatch("pointermove",2,800,170);step();
  const fire=root.children.find(b=>b.textContent==="FIRE");
  fire.dispatch("pointerdown",3,800,340);step();assert.ok(input.isFiring());assert.ok(frames.at(-1).opts.playerAiming);
  canvas.dispatch("pointerup",2,800,170);fire.dispatch("pointermove",3,830,340);step();

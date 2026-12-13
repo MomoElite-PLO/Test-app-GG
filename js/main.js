@@ -44,7 +44,7 @@ const view3d = create3DView({state,input,hud,canvas,events});
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 2.2.0",
+  build: "3D 2.3.0",
   state,
   events,
   hud,
@@ -69,6 +69,8 @@ function tick(now) {
   // Update gameplay systems
   updatePlayer(state, input, dt, canvas);
   updateVehicles(state, input, dt);
+  // Resolve the center ray after movement/collision, before firing.
+  view3d.prepareShot(dt);
   updateWeapons(state, input, dt);
   updateEnemies(state, dt);
   updateEffects(state, dt);

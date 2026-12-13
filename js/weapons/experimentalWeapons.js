@@ -1,3 +1,4 @@
+import {traceSpatial} from "../physics/spatialAim.js";
 import { damageEnemy } from "../npcs/enemies.js";
 import { damageVehicle, triggerExplosion } from "../core/combat.js";
 import { spawnParticles } from "../effects/effects.js";
@@ -9,11 +10,11 @@ function applyHit(state,target,kind,damage){
   else if(kind==="vehicle")damageVehicle(state,target,damage*.45);
   else if(kind==="barrel"){target.hp-=damage;if(target.hp<=0){target.alive=false;triggerExplosion(state,target.x,target.y,130,120);}}
 }
-export function fireExperimental(state,w,x,y,angle){
+export function fireExperimental(state,w,x,y,angle,aim3d=null){
   const s=weaponSession(state),p=state.player;
   if(!visibleBetween(p,{x,y},state.world.buildings))return;
-  const hit=traceEnergy(state,x,y,angle,w.range),points=[{x,y},{x:hit.x,y:hit.y}];
-  if(hit.hit){
+  const hit=aim3d?traceSpatial(state,aim3d.origin,aim3d.direction,w.range):traceEnergy(state,x,y,angle,w.range),points=[{x,y,...(aim3d?{z:aim3d.origin.z}:{})},{x:hit.x,y:hit.y,...(aim3d?{z:hit.z}:{})}];
+  if(hit.hit&&["enemy","vehicle","barrel"].includes(hit.kind)){
     applyHit(state,hit.hit,hit.kind,w.damage);
     if(w.energy==="arc"&&hit.kind==="enemy"){
       const visited=new Set([hit.hit]);let origin=hit.hit;
@@ -25,5 +26,5 @@ export function fireExperimental(state,w,x,y,angle){
     }
   }
   recordEnergy(state,points,w.energy,s.charge);
-  if(hit.hit||hit.blocked){recordImpact(state,hit.x,hit.y,w.color,w.id);if(s.settings.enhanced&&!s.settings.reduced)spawnParticles(state,hit.x,hit.y,3,w.color,80,.16,2);}
+  if(hit.hit||hit.blocked||hit.kind==="ground"){recordImpact(state,hit.x,hit.y,w.color,w.id);if(s.settings.enhanced&&!s.settings.reduced)spawnParticles(state,hit.x,hit.y,3,w.color,80,.16,2);}
 }
