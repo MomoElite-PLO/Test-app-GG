@@ -1,0 +1,45 @@
+import {RIG,JOINT,QID,clamp,euler,solveLimb,worldJoints,sub,len} from "./rigMath.js";
+export const CLIPS=Object.freeze({idle:4,walk:1.08,run:.76,sprint:.60,backward:1.06,strafeLeft:.94,strafeRight:.94,turn:.42,start:.18,stop:.22,aim:1.0,recoil:.13,hit:.28,collapse:.65,seated:1,enter:.38,exit:.38,inspect:3,jump:.9,crouch:1,land:.28,vault:.8});
+export function newMotion(){return {phase:0,speed:0,forward:0,side:0,aim:0,pitch:0,turn:0,recoil:0,hit:0,death:0,entry:0,exit:0,time:0,state:"idle"};}
+const approach=(a,b,dt,rate)=>a+(b-a)*(1-Math.exp(-Math.max(0,dt)*rate));
+export function updateMotion(m,{dx=0,dy=0,yaw=0,dt=0,aiming=false,elevation=0,shot=false,hit=false,dead=false,turn=0,enter=false,exit=false,seated=false}={}){
+ const d=Math.hypot(dx,dy),actual=dt>0?d/dt:0,teleport=d>5,velocity=teleport?0:actual;
+ m.time+=dt;m.speed=approach(m.speed,velocity,dt,velocity<m.speed?18:13);
+ const forward=d>.0001?(dx*Math.cos(yaw)+dy*Math.sin(yaw))/d:0,side=d>.0001?(dx*Math.sin(yaw)-dy*Math.cos(yaw))/d:0;
+ m.forward=approach(m.forward,forward,dt,18);m.side=approach(m.side,side,dt,18);m.aim=approach(m.aim,aiming?1:0,dt,17);m.pitch=approach(m.pitch,clamp(elevation,-.95,.95),dt,20);m.turn=approach(m.turn,clamp(turn,-1,1),dt,12);
+ if(!teleport)m.phase=(m.phase+d/Math.max(.42,Math.min(1.68,.54+m.speed*.085))*2*Math.PI)%(2*Math.PI);
+ m.recoil=shot?1:Math.max(0,m.recoil-dt/CLIPS.recoil);m.hit=hit?1:Math.max(0,m.hit-dt/CLIPS.hit);
+ m.death=dead?Math.min(1,m.death+dt/CLIPS.collapse):0;m.entry=enter?1:Math.max(0,m.entry-dt/CLIPS.enter);m.exit=exit?1:Math.max(0,m.exit-dt/CLIPS.exit);
+ m.state=dead?"collapse":seated?"seated":m.entry>0?"enter":m.exit>0?"exit":m.speed<.12?Math.abs(m.turn)>.25?"turn":"idle":Math.abs(m.side)>.7?m.side>0?"strafeRight":"strafeLeft":m.forward<-.55?"backward":m.speed>16?"sprint":m.speed>8?"run":"walk";
+ return m;
+}
+export function footCycle(phase,reach,lift){
+ const p=((phase/(2*Math.PI))%1+1)%1;
+ // Stance occupies 62%: foot travels steadily against locomotion; swing lifts.
+ if(p<.62)return {travel:reach*(1-2*p/.62),lift:0};
+ const t=(p-.62)/.38;return {travel:reach*(-1+2*(t*t*(3-2*t))),lift:lift*Math.sin(Math.PI*t)};
+}
+export function samplePose(m,{armed=false,weapon="long",preview=null}={}){
+ const q=RIG.map(()=>QID.slice()),speed=m.speed,amount=clamp(speed/2,0,1),stride=clamp(speed*.042,.10,.60)*amount,phase=m.phase,aim=m.aim;
+ const breathing=Math.sin(m.time*Math.PI*.65)*.009,lean=clamp(speed/23,0,1)*.13*m.forward;
+ const pose={q,offset:[0,breathing-.024*amount+.018*Math.cos(phase*2)*amount,0],rootTilt:0};
+ q[JOINT.spine]=euler(lean*.45,Math.sin(phase)*.06*amount*(1-aim),-m.side*.08*amount);
+ q[JOINT.chest]=euler(lean*.35-m.recoil*.08,m.turn*.10,-m.side*.035);
+ q[JOINT.head]=euler(-m.pitch*aim*.28,-m.turn*.06,Math.sin(m.time*1.3)*.025*(1-aim));
+ for(const [i,s] of ["L","R"].entries()){
+  const sign=i?1:-1,f=footCycle(phase+i*Math.PI,stride,.09+stride*.35),x=sign*.17+m.side*f.travel*.72,z=m.forward*f.travel;
+  solveLimb(pose,JOINT["thigh"+s],JOINT["shin"+s],JOINT["foot"+s],[x,.12+f.lift*amount,z],[0,0,1],euler(-.19*f.lift,0,m.side*.04));
+  const swing=Math.sin(phase+i*Math.PI)*(.22+stride*.5)*amount*(1-aim),ax=sign*.34+sign*.075;
+  let target=[ax,1.08+.06*amount, -swing];let pole=[sign*.7,-.2,-.8];
+  if(armed){const ready=[sign*.28,1.20,.24],held=weapon==="sidearm"?[.29+sign*.065,1.33+Math.sin(m.pitch)*.37,.54*Math.cos(m.pitch)]:[i?.30:.12,1.32+Math.sin(m.pitch)*(i?.26:.49),Math.cos(m.pitch)*(i?.43:.65)];const a=Math.max(.24,aim);target=target.map((v,j)=>v*(1-a)+held[j]*a);target[2]-=m.recoil*.045;pole=[sign*.8,-.8,-.15];}
+  solveLimb(pose,JOINT["upperArm"+s],JOINT["forearm"+s],JOINT["hand"+s],target,pole,euler(armed?-Math.PI/2-m.pitch*aim:0,0,sign*.1));
+ }
+ if(m.hit>0){q[JOINT.chest]=euler(-m.hit*.23,0,m.hit*.12);q[JOINT.head]=euler(-m.hit*.15);}
+ if(m.death){pose.rootTilt=m.death*Math.PI*.48;pose.offset[1]-=m.death*.79;q[JOINT.spine]=euler(.15*m.death);}
+ if(m.state==="seated"||preview==="seated"){pose.offset[1]=-.52;for(const s of ["L","R"]){q[JOINT["thigh"+s]]=euler(-1.25);q[JOINT["shin"+s]]=euler(1.6);q[JOINT["foot"+s]]=euler(-.35);}}
+ if(m.entry||m.exit){const k=Math.max(m.entry,m.exit);pose.offset[1]-=.12*k;q[JOINT.spine]=euler(.22*k, .35*k);}
+ if(preview==="crouch"){pose.offset[1]=-.29;q[JOINT.spine]=euler(.25);for(const s of ["L","R"])solveLimb(pose,JOINT["thigh"+s],JOINT["shin"+s],JOINT["foot"+s],[s==="L"?-.2:.2,.12,.08],[0,0,1]);}
+ if(preview==="jump"||preview==="land"||preview==="vault"){const t=clamp(m.time/CLIPS[preview],0,1);pose.offset[1]+=(preview==="land"?0:.42)*Math.sin(t*Math.PI);for(const s of ["L","R"]){q[JOINT["thigh"+s]]=euler(-.4*Math.sin(t*Math.PI));q[JOINT["shin"+s]]=euler(.7*Math.sin(t*Math.PI));}}
+ return pose;
+}
+export function previewMotion(name,t){const m=newMotion();m.time=t;const cycle=CLIPS[name]||1;m.phase=t/cycle*2*Math.PI;m.speed=({walk:4,run:11,sprint:19,backward:5,strafeLeft:5,strafeRight:5,start:4,stop:3})[name]||0;m.forward=name==="backward"?-1:name.startsWith("strafe")?0:1;m.side=name==="strafeLeft"?-1:name==="strafeRight"?1:0;m.aim=["aim","recoil"].includes(name)?1:0;m.pitch=name==="aim"?Math.sin(t*2)*.55:0;m.recoil=name==="recoil"?1-clamp(t/cycle,0,1):0;m.hit=name==="hit"?1-clamp(t/cycle,0,1):0;m.death=name==="collapse"?clamp(t/cycle,0,1):0;m.turn=name==="turn"?Math.sin(t/cycle*Math.PI):0;m.state=name;return m;}
