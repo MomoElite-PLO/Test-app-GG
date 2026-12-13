@@ -1,5 +1,6 @@
 // Shared fictional game-space geometry. x/y are horizontal world pixels,
 // z is height in the same units. All legacy planar projectiles remain valid.
+import {vehicleHeight} from "../vehicles/vehicleCatalog.js";
 import {buildingHeight,WORLD_SCALE} from "../render3d/coordinates.js";
 const unit=1/WORLD_SCALE,EPS=1e-7;
 export const HEIGHTS={enemy:2.45*unit,vehicle:1.42*unit,barrel:.85*unit};
@@ -24,7 +25,7 @@ export function traceSpatial(state,o,d,max,{skip=null,solidsOnly=false}={}){
  if(!solidsOnly){
   const check=(obj,r,height,k)=>{if(!skip?.has(obj))box(obj.x-r,obj.y-r,r*2,r*2,height,k,obj);};
   for(const e of state.enemies||[])if(e.alive)check(e,(e.radius||15)+3,HEIGHTS.enemy,"enemy");
-  for(const v of state.vehicles||[])if(!v.wrecked)check(v,28,HEIGHTS.vehicle,"vehicle");
+  for(const v of state.vehicles||[])if(!v.wrecked)check(v,Math.max(26,(v.w||52)*.54),v.height?vehicleHeight(v)*unit:HEIGHTS.vehicle,"vehicle");
   for(const b of state.world.barrels||[])if(b.alive)check(b,(b.r||7)+3,HEIGHTS.barrel,"barrel");
  }
  return {x:o.x+d.x*distance,y:o.y+d.y*distance,z:o.z+d.z*distance,distance,kind,hit};

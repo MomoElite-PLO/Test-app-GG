@@ -8,12 +8,8 @@ import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
 
-const CAR_MODELS = [
-  { name: "CHEETAH NEON", color: "#ff3eb5", accent: "#00f0ff", maxSpeed: 460, accel: 420, hp: 160 },
-  { name: "VICE GT", color: "#00d9ff", accent: "#ffcf33", maxSpeed: 440, accel: 390, hp: 175 },
-  { name: "PALM MUSCLE", color: "#ff9f43", accent: "#ffffff", maxSpeed: 400, accel: 360, hp: 200 },
-  { name: "VCPD CRUISER", color: "#1c2640", accent: "#ffffff", maxSpeed: 455, accel: 410, hp: 210, police: true },
-];
+import { VEHICLE_CATALOG, vehicleClearance } from "./vehicleCatalog.js";
+const CAR_MODELS = VEHICLE_CATALOG;
 
 let nextVehicleId = 1;
 
@@ -25,22 +21,24 @@ export function spawnInitialVehicles(state) {
     const row = 1 + (Math.floor(i / 2) % (GRID_ROWS - 2));
     let x = col * CELL_SIZE;
     let y = row * CELL_SIZE + (i % 2 === 0 ? -18 : 18);
-    if(!isMovementClear(state.world,x,y,"vehicle",18)){
+    const clearance=vehicleClearance(model);
+    if(!isMovementClear(state.world,x,y,"vehicle",clearance)){
       let found=false;
       for(let d=26;d<=208&&!found;d+=26)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d]]){
-        if(isMovementClear(state.world,x+dx,y+dy,"vehicle",18)){x+=dx;y+=dy;found=true;break;}
+        if(isMovementClear(state.world,x+dx,y+dy,"vehicle",clearance)){x+=dx;y+=dy;found=true;break;}
       }
       if(!found)continue;
     }
     state.vehicles.push({
-      id: nextVehicleId++,
       ...model,
+      modelId:model.id,
+      id:nextVehicleId++,
       x,
       y,
       angle: i % 2 === 0 ? 0 : Math.PI / 2,
       speed: 0,
-      w: 52,
-      h: 26,
+      w: model.w,
+      h: model.h,
       maxHp: model.hp,
       wrecked: false,
     });
@@ -90,6 +88,7 @@ export function updateVehicles(state, input, dt) {
 
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
+    const clearance=vehicleClearance(v);
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;
@@ -121,8 +120,8 @@ export function updateVehicles(state, input, dt) {
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;
 
       if (
-        pointInAnyBuilding(nx, ny, buildings, 18) ||
-        !isTerrainSegmentClear(state.world,v,{x:nx,y:ny},"vehicle",18) ||
+        pointInAnyBuilding(nx, ny, buildings, clearance) ||
+        !isTerrainSegmentClear(state.world,v,{x:nx,y:ny},"vehicle",clearance) ||
         nx < 24 ||
         nx > WORLD_SIZE - 180 ||
         ny < 24 ||
