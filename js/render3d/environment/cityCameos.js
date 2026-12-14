@@ -40,8 +40,8 @@ export function chooseCameoSite(world,item){
   if(spot)break;
  }
  if(!spot)return null;
- const r=Math.max(56,bound+27);
- for(const angle of [item.yaw+1.15,item.yaw-1.15,item.yaw,item.yaw+Math.PI,...Array.from({length:12},(_,n)=>n*Math.PI/6)]){
+ const r=Math.max(item.id==="dune-truck"?83:56,bound+27);
+ for(const angle of [...(item.id==="dune-truck"?[.53,.8]:[]),item.yaw+1.15,item.yaw-1.15,item.yaw,item.yaw+Math.PI,...Array.from({length:12},(_,n)=>n*Math.PI/6)]){
   const x=spot.x+Math.cos(angle)*r,y=spot.y+Math.sin(angle)*r;
   if(clear(world,x,y,14)&&canTraverseSegment({x,y},spot,{radius:0})&&[.18,.40,.62,.83].every(t=>!pointInAnyBuilding(x+(spot.x-x)*t,y+(spot.y-y)*t,world.buildings||[],2))){
    return {...spot,review:{id:item.id,label:item.label,x,y,yaw:Math.atan2(spot.y-y,spot.x-x)}};
