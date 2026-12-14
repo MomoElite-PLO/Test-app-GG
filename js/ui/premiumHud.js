@@ -39,7 +39,7 @@ export function premiumHud({state,events,hud,input}){
  }
  buildWheel();
  const vehicle=el("section","vg-vehicle");vehicle.hidden=true;const carName=el("strong"),speed=el("div","vg-speed"),condition=el("div","vg-condition"),conditionFill=el("i");condition.append(conditionFill);
- const exit=btn("EXIT",()=>{input.justPressedCar=true;});const carActions=el("div","vg-car-actions");const horn=btn("HORN",()=>audio.playTone(290,260,.24,"triangle",.1));const brake=btn("BRAKE",()=>{});brake.setAttribute("aria-label","Hold handbrake");brake.addEventListener("pointerdown",e=>{e.preventDefault();brake.setPointerCapture(e.pointerId);input.handbrake=true;});for(const t of ["pointerup","pointercancel","lostpointercapture"])brake.addEventListener(t,()=>input.handbrake=false);carActions.append(horn,brake,exit);vehicle.append(carName,speed,el("small","","VEHICLE CONDITION"),condition,carActions);shell.append(vehicle);
+ const exit=btn("EXIT",()=>{input.justPressedCar=true;});const carActions=el("div","vg-car-actions");const horn=btn("HORN",()=>audio.playTone(290,260,.24,"triangle",.1));const brake=btn("H-BRAKE",()=>{});brake.setAttribute("aria-label","Hold handbrake");brake.addEventListener("pointerdown",e=>{e.preventDefault();brake.setPointerCapture(e.pointerId);input.handbrake=true;});for(const t of ["pointerup","pointercancel","lostpointercapture"])brake.addEventListener(t,()=>input.handbrake=false);carActions.append(horn,brake,exit);const driveHelp=el("small","","");vehicle.append(carName,speed,driveHelp,el("small","","VEHICLE CONDITION"),condition,carActions);shell.append(vehicle);
  const action=btn("ENTER VEHICLE",()=>{input.justPressedCar=true;});action.classList.add("vg-context");action.hidden=true;shell.append(action);
  const objective=el("section","vg-objective");const disclosure=btn("CITY OBJECTIVES ▾",()=>{body.hidden=!body.hidden;disclosure.textContent=body.hidden?"CITY OBJECTIVES ▸":"CITY OBJECTIVES ▾";});const body=el("div","vg-objective-body");body.hidden=true;body.append(el("strong","","FREE ROAM"),el("p","","Explore Vice City. Visit the safe house to heal or Ammu-Nation to resupply."),btn("OPEN CITY MAP",()=>{$("fullmap-modal").classList.remove("hidden");}));objective.append(disclosure,body);shell.append(objective);
  const settings=hud.registerHudAction({id:"ui-controls",label:"HUD",onClick(){
@@ -82,7 +82,7 @@ export function premiumHud({state,events,hud,input}){
   set(heat,p.wanted>0?(p.wantedDecayTimer<=0?"LOSING HEAT":"VCPD PURSUIT"):"NO ACTIVE PURSUIT");$("wanted-stars").classList.toggle("vg-decay",p.wanted>0&&p.wantedDecayTimer<=0);
   const car=getActiveVehicle(state);vehicle.hidden=!car;if(!car)input.handbrake=false;shell.classList.toggle("vg-driving",!!car);
   
-  if(car){set(carName,car.name);set(speed,Math.round(Math.abs(car.speed))+" u/s");conditionFill.style.width=Math.max(0,Math.min(100,car.hp/car.maxHp*100))+"%";brake.classList.toggle("active",input.handbrake||input.keys.has("shift"));}
+  if(car){set(carName,car.name);set(speed,(car.speed<-.15?"R":car.speed>.15?"D":"N")+" · "+Math.round(Math.abs(car.speed))+" u/s");set(driveHelp,input.isTouch?"HOLD BRAKE TO REVERSE":"W/S · GAS/REVERSE · A/D STEER");conditionFill.style.width=Math.max(0,Math.min(100,car.hp/car.maxHp*100))+"%";brake.classList.toggle("active",input.handbrake||input.keys.has("shift"));}
   const nearby=!car&&state.vehicles.some(v=>!v.wrecked&&Math.hypot(v.x-p.x,v.y-p.y)<58);
   action.hidden=!nearby||input.isTouch;set(action,"ENTER VEHICLE · E");
   

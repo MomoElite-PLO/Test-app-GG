@@ -2,6 +2,7 @@
 
 import { CELL_SIZE, GRID_COLS, GRID_ROWS, WORLD_SIZE } from "../core/config.js";
 import { audio } from "../audio/audio.js";
+import { sampleClimate } from "../environment/climate.js";
 import { events } from "../core/events.js";
 import { isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
 import { spawnParticles } from "../effects/effects.js";
@@ -109,7 +110,7 @@ export function tryToggleVehicle(state) {
       const exit=findVehicleExit(state.world,car,p.radius,point=>exitClearOfOtherCars(car,point,state.vehicles,p.radius??15));
       if(!exit){events.emit("hud:toast","NO SAFE EXIT — MOVE VEHICLE");return;}
       p.x=exit.x;p.y=exit.y;
-      car.speed=0;car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
+      car.speed=0;resetDriving(car);car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
     }
     p.inVehicleId = null;
     if (typeof window !== "undefined") audio.playUiClick();
@@ -121,46 +122,95 @@ export function tryToggleVehicle(state) {
   if (closest) {
     const from={x:p.x,y:p.y,angle:p.angle};
     p.inVehicleId = closest.id;
-    closest.speed=0;closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
+    closest.speed=0;resetDriving(closest);closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
     if (typeof window !== "undefined") audio.playUiClick();
     events.emit("hud:toast", `ENTERED ${closest.name}`);
     events.emit("vehicle:toggle", { inVehicle: true, vehicle: closest, from });
   }
 }
 
+// Signed longitudinal speed and grip-limited arcade bicycle steering.
+// These transient handling values are never serialized to player saves.
+const bound=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+const approachSpeed=(x,target,amount)=>x<target?Math.min(target,x+amount):Math.max(target,x-amount);
+const angleDifference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+export function drivingCommand(input,v){
+ const hand=!!(input.handbrake||input.keys?.has("shift"));
+ if(input.mobileDriving)return {gas:!!input.throttle,brake:!!input.serviceBrake,hand,steer:bound(input.steer||0,-1,1)};
+ // Raw keyboard keys are car-relative; camera-transformed movement is not.
+ if(input.keys){
+   const k=input.keys,has=(a,b)=>k.has(a)||k.has(b);
+   return {gas:has("w","arrowup"),brake:has("s","arrowdown"),hand,
+     steer:Number(has("d","arrowright"))-Number(has("a","arrowleft"))};
+ }
+ // Compatibility with programmatic world-vector input and existing tests.
+ const active=Math.hypot(input.moveX||0,input.moveY||0)>.14;
+ const target=active?Math.atan2(input.moveY,input.moveX):v.angle;
+ return {gas:active,brake:false,hand,steer:bound(angleDifference(target,v.angle)*2.2,-1,1)};
+}
+export function drivingGrip(state,v){
+ const wet=sampleClimate(state).rain;
+ const base=({exotic:1.08,hyper:1.10,gt:1.04,tuner:1.06,compact:1.02,suv:.91,pickup:.88,tactical:.83,muscle:.94})[v.kind]||1;
+ return base*(1-.34*bound(wet,0,1));
+}
+function resetDriving(v){v.steerAngle=0;v.reverseHold=0;v.braking=false;}
+export function stepDriving(v,command,dt,grip=1){
+ const max=Math.max(1,v.maxSpeed||400),accel=Math.max(1,v.accel||350);
+ const reverseMax=Math.min(112,max*.24),old=Number.isFinite(v.speed)?v.speed:0;
+ let speed=old;
+ const brakeRate=accel*2.05*grip,stopRate=accel*2.9*grip;
+ v.reverseHold=Number.isFinite(v.reverseHold)?v.reverseHold:0;
+ if(command.hand){
+   speed=approachSpeed(speed,0,stopRate*dt);v.reverseHold=0;
+ }else if(command.gas&&command.brake){
+   speed=approachSpeed(speed,0,brakeRate*dt);v.reverseHold=0;
+ }else if(command.brake){
+   if(speed>0){speed=approachSpeed(speed,0,brakeRate*dt);v.reverseHold=0;}
+   else {
+     v.reverseHold+=dt;
+     if(speed<0||v.reverseHold>=.18)speed=approachSpeed(speed,-reverseMax,accel*.55*grip*dt);
+   }
+ }else if(command.gas){
+   v.reverseHold=0;
+   if(speed<0)speed=approachSpeed(speed,0,brakeRate*dt);
+   else {
+     const power=.23+.77*(1-bound(speed/max,0,1)**1.45);
+     speed=approachSpeed(speed,max,accel*power*Math.min(1,grip)*dt);
+   }
+ }else{
+   v.reverseHold=0;
+   speed=approachSpeed(speed,0,(22+.13*Math.abs(speed)+.00055*speed*speed)*dt);
+ }
+ v.speed=Math.abs(speed)<.15?0:speed;
+ v.braking=!!(command.hand||command.gas&&command.brake||
+   command.brake&&old>=0&&v.speed>=0||command.gas&&old<0);
+ const target=bound(command.steer||0,-1,1)*.56;
+ v.steerAngle=approachSpeed(v.steerAngle||0,target,2.8*dt);
+ if(v.speed===0)return; // Front wheels may turn, chassis cannot pivot at rest.
+ const wheelbase=Math.max(20,(v.w||52)*.64);
+ const yaw=v.speed*Math.tan(v.steerAngle)/wheelbase;
+ // Lateral acceleration cap widens fast turns; wet roads reduce grip.
+ const lateralLimit=390*grip*(command.hand?.78:1);
+ const limit=Math.min(2.8,lateralLimit/Math.max(1,Math.abs(v.speed)));
+ v.angle+=bound(yaw,-limit,limit)*dt;
+}
 export function updateVehicles(state, input, dt) {
+  if(state.paused||!Number.isFinite(dt)||dt<=0)return;
+  dt=Math.min(.05,dt);
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const previous={x:v.x,y:v.y,angle:v.angle};
-    if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;continue;}
+    if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;resetDriving(v);continue;}
 
-    if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
-      const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;
-      if (input.mobileDriving) {
-        const steering = input.steer || 0;
-        v.angle += steering * dt * 2.7 * (0.35 + 0.65*Math.min(1,Math.abs(v.speed)/120));
-        if(input.handbrake) v.speed *= Math.max(0,1-dt*8);
-        else if(input.serviceBrake) v.speed *= Math.max(0,1-dt*5.5);
-        else if(input.throttle) v.speed = Math.min(v.maxSpeed,v.speed+v.accel*dt);
-        else v.speed *= Math.max(0,1-dt*1.8);
-      } else if (input.handbrake || input.keys?.has("shift")) {
-        v.speed *= Math.max(0, 1 - dt * 8);
-      } else if (hasInput) {
-        const targetAngle = Math.atan2(input.moveY, input.moveX);
-        let diff = targetAngle - v.angle;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += diff * Math.min(1, dt * 6.5);
-        v.speed = Math.min(v.maxSpeed, v.speed + v.accel * dt);
-      } else {
-        v.speed *= Math.max(0, 1 - dt * 3.2);
-      }
+    if (state.player.inVehicleId === v.id && !state.gameOver) {
+      stepDriving(v,drivingCommand(input,v),dt,drivingGrip(state,v));
     } else {
-      v.speed *= Math.max(0, 1 - dt * 4.0);
+      resetDriving(v);
+      v.speed=approachSpeed(v.speed||0,0,(45+3*Math.abs(v.speed||0))*dt);
     }
 
     if(v.angle!==previous.angle)v.angle=safeSteeringAngle(state,v,previous);
-    if (Math.abs(v.speed) > 4) {
+    if (Math.abs(v.speed) > 0) {
       const nx = v.x + Math.cos(v.angle) * v.speed * dt;
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;
 
@@ -171,14 +221,17 @@ export function updateVehicles(state, input, dt) {
       const fraction=impact===null?1:Math.max(0,impact-.0001);
       const tx=from.x+(nx-from.x)*fraction,ty=from.y+(ny-from.y)*fraction;
       if(!footprintClear(state.world,v,tx,ty,v.angle,from)){
-        v.speed *= -0.25; // Preserve established wall/terrain response.
-        if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
-        state.camera.shake = Math.min(10,state.camera.shake+4);
+        // Wall impacts stop the vehicle rather than selecting reverse.
+        const speed=Math.abs(v.speed);v.speed=0;v.reverseHold=0;v.braking=true;
+        if(speed>25){
+          if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
+          state.camera.shake=Math.min(10,state.camera.shake+4);
+        }
       }else{
         v.x=tx;v.y=ty;
         if(impact!==null){
           const speed=Math.abs(v.speed);
-          v.speed=0;
+          v.speed=0;v.reverseHold=0;v.braking=true;
           if(speed>25){
             if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
             state.camera.shake=Math.min(10,state.camera.shake+4);
