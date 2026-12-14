@@ -4,6 +4,8 @@ import {getDistrictAt} from "../map/districts.js";
 import {canTraverse} from "../map/terrain.js";
 import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
+import {createCityScenery} from "./environment/cityScenery.js";
+import {createCityCameos} from "./environment/cityCameos.js";
 import {createRealismProps} from "./environment/realismProps.js";
 import {createStreets} from "./environment/streets.js";
 import {premiumLighting} from "./environment/premiumLighting.js";
@@ -46,7 +48,8 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const groundMat=new B.StandardMaterial("city-surface",scene);groundMat.diffuseTexture=groundTex;groundMat.specularColor=B.Color3.Black();groundMat.emissiveColor=new B.Color3(.14,.14,.14);
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
- let cityArt=null;try{cityArt=createCityArt(B,scene,state.world);}catch(error){console.warn("HD city renderer fallback",error);}
+ const districtEnabled=state.realismAssets===true && state.districtAssets!==false && !compatibility;
+ let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[]});}catch(error){console.warn("HD city renderer fallback",error);}
  if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
   state.world.buildings.forEach((b,i)=>{
@@ -78,6 +81,27 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const walkingLife=createWalkingLife(B,scene,state);
  const realismProps=createRealismProps(B,scene,state);
  const pilotStarted=performance.now();
+ let districtScenery=null,districtCameos=null;
+ const districtErrors=[];
+ if(districtEnabled){
+  try{districtScenery=createCityScenery(B,scene,state,{cityArt,streets});}
+  catch(error){districtErrors.push({layer:"scenery",message:String(error?.message||error)});}
+  try{districtCameos=createCityCameos(B,scene,state);}
+  catch(error){districtErrors.push({layer:"cameos",message:String(error?.message||error)});}
+ }
+ function updateDistrict(layer,handle,dt,p){
+  try{handle?.update?.(dt,p);return handle;}
+  catch(error){
+   districtErrors.push({layer,message:String(error?.message||error)});
+   try{handle?.dispose?.();}catch{}
+   return null;
+  }
+ }
+ function districtReport(){
+  if(!districtEnabled)return {status:"disabled"};
+  return {status:districtErrors.length?"degraded":"enabled",scenery:districtScenery?.status?.()??null,
+   cameos:districtCameos?.status?.()??null,errors:districtErrors.slice()};
+ }
  const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets});
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene,{realismAssets:()=>{
@@ -146,7 +170,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   ()=>{if(!car||!cars.get(car)?.vehicleHD)return false;const old=cars.get(car);disposeRig(old);const fallback=legacyVehicle(car);cars.set(car,fallback);place(fallback.root,car);return true;}
  ],e=>recordRecovery("frame",e));}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
-  const p=state.player;realismProps.update(p);walkingLife.update(dt,p);streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const p=state.player;districtScenery=updateDistrict("scenery",districtScenery,dt,p);districtCameos=updateDistrict("cameos",districtCameos,dt,p);realismProps.update(p);walkingLife.update(dt,p);streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   if(transition&&(state.gameOver||transition.v.wrecked||(transition.kind==="enter"&&car!==transition.v)||(transition.kind==="exit"&&(car||Math.hypot(p.x-transition.from.x,p.y-transition.from.y)>14))))transition=null;
   const tp=transition?transitionPose(transition.kind,state.time-transition.start):null;if(tp?.done)transition=null;
@@ -212,6 +236,8 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   const failed=props.some(x=>x.state==="error")||performance.now()-pilotStarted>23500;
   return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,playerHead:playerModel?.realismHead?.()===true};
  }
- return {render,pick,aimPoint,realismReport,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,realismReport,districtReport,
+  districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],
+  districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }

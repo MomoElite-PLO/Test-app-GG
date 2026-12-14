@@ -15,10 +15,10 @@ export function summarizeFrames(samples) {
   };
 }
 
-export function moveToWalkAnchor(state,id) {
+export function moveToWalkAnchor(state,id,extra=[]) {
   const itinerary=state.world?.walkingSpeed;
   if (!itinerary?.available || state.player.inVehicleId!==null) return null;
-  const anchor=itinerary.anchors[id];
+  const anchor=Object.hasOwn(itinerary.anchors,id)?itinerary.anchors[id]:extra.find(a=>a.id===id);
   if (!anchor || !Number.isFinite(anchor.x) || !Number.isFinite(anchor.y) || !Number.isFinite(anchor.yaw)) return null;
   Object.assign(state.player,{x:anchor.x,y:anchor.y,angle:anchor.yaw,vx:0,vy:0});
   Object.assign(state.camera,{x:anchor.x,y:anchor.y,shake:0});
@@ -28,9 +28,10 @@ export function moveToWalkAnchor(state,id) {
 export function createWalkReview(state, input, view) {
   let samples=[],last=null,measuring=false;
   const api={
-    anchors: ()=>Object.values(state.world.walkingSpeed?.anchors||{}).map(a=>({...a})),
+    anchors: ()=>[...Object.values(state.world.walkingSpeed?.anchors||{}),...(view.districtAnchors?.()||[])].map(a=>({...a})),
+    flyby: () => view.districtFlyby?.()===true,
     pose(id,pitch=.12) {
-      const a=moveToWalkAnchor(state,id);
+      const a=moveToWalkAnchor(state,id,view.districtAnchors?.()||[]);
       if (!a) return false;
       input.mobileReset?.();input.keys?.clear();
       view.setReviewPose?.(a.yaw,Number.isFinite(pitch)?Math.max(.06, Math.min(.4,pitch)):.12);
