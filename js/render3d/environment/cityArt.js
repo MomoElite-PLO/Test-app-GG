@@ -1,3 +1,4 @@
+import {dryCoastPlant} from "./shorelineDeck.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 import {replacesPilotPalm} from "./realismProps.js";
 import {CELL_SIZE,ROAD_WIDTH} from "../../core/config.js";
@@ -9,13 +10,14 @@ import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,planShowcase,propPlan} from "./sh
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const tint=(h,k)=>"#"+rgb(h).map(v=>Math.round(Math.max(0,Math.min(1,v*k))*255).toString(16).padStart(2,"0")).join("");
 const vsub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/(Math.hypot(...a)||1));
-export function buildCityGeometry(world){
+export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
+ const isolate=new Set(isolatedBuildings);let buildingOwner=null;
  const goldenLights=[],sheltered=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
  const useReal=world.realismAssets===true,hero=plan.shops.find(s=>s.showcase&&s.shopIndex===0);
  const heroPatio=useReal&&hero?props.filter(p=>p.kind==="cafe"&&p.y>=OCEAN_DRIVE.start&&p.y<OCEAN_DRIVE.start+CELL_SIZE).sort((a,b)=>Math.abs(a.y*S-(hero.face.z+hero.u))-Math.abs(b.y*S-(hero.face.z+hero.u)))[0]:null;
  let chunk="0,0",batchOverride=null;
  const select=(x,y)=>chunk=Math.floor(x/(CELL_SIZE*2))+","+Math.floor(y/(CELL_SIZE*2));
- function group(kind){const key=chunk+":"+kind;if(!chunks.has(key))chunks.set(key,{kind,positions:[],normals:[],colors:[],uvs:[],indices:[]});return chunks.get(key);}
+ function group(kind){const key=chunk+":"+kind+(buildingOwner===null?"":":"+buildingOwner);if(!chunks.has(key))chunks.set(key,{kind,buildingOwner,positions:[],normals:[],colors:[],uvs:[],indices:[]});return chunks.get(key);}
  function polygon(points,color,kind="solid",uv=null){
   const g=group(batchOverride||kind),i=g.positions.length/3,n=unit(cross(vsub(points[1],points[0]),vsub(points[2],points[0]))),col=rgb(color);if(Math.hypot(...n)<.1){if(points.length===4){polygon([points[0],points[2],points[3]],color,kind,uv?[uv[0],uv[2],uv[3]]:null);}return;}
   points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||[0,0]));});
@@ -223,6 +225,7 @@ export function buildCityGeometry(world){
   for(const side of [-1,1]){trim(f,u+side*(doorW/2+.08),doorH-.15,.09,.17,.13,"#E0BB7E",.08);}
  }
  world.buildings.forEach((b,i)=>{
+  buildingOwner=isolate.has(i)?i:null;
   select(b.x,b.y);const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i),district=b.districtId,palette=PALETTES[district]||PALETTES.suburbs,base=palette[hash(i+71)%palette.length],edge=tint(base,1.12),dark=tint(base,.72),featured=plan.featured.has(i),commercial=plan.byBuilding.get(i)||[];
   const hero=commercial.some(s=>s.showcase&&s.shopIndex===0);
   shell(x,z,w,d,h,hero?"#D4B9A2":base,hero);
@@ -248,6 +251,7 @@ export function buildCityGeometry(world){
   if(hero)heroService(b,h);
   if(h>5){box(x-w*.20,h+.12,z-d*.20,Math.min(w*.19,1.4),.12,Math.min(d*.19,1.4),"#82929B");}
  });
+ buildingOwner=null;
  // Showcase-only raised curb and pavers, crossing markings and promenade.
  // Render at a few centimetres above the baked atlas; no physics change.
  const road=OCEAN_DRIVE.roadX,edge=ROAD_WIDTH/2;
@@ -299,9 +303,9 @@ export function buildCityGeometry(world){
    }
   }
  }
- for(const p of world.palms||[]){if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
+ for(const p of world.palms||[]){if(!dryCoastPlant(p.x,p.y))continue;if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
  for(const p of props){select(p.x,p.y);const x=p.x*S,z=p.y*S;
-  if(p.kind==="palm"){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
+  if(p.kind==="palm"&&dryCoastPlant(p.x,p.y)){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
   else if(p.kind==="planter"){cylinder(x,.22,z,.44,.28,.22,"#B98669");for(let j=0;j<5;j++){const a=j*1.256;polygon([[x,.40,z],[x+Math.cos(a)*.28,.66,z+Math.sin(a)*.28],[x+Math.cos(a+.6)*.20,.82,z+Math.sin(a+.6)*.20]],j%2?"#6A9A65":"#3F825E");}}
   else if(p.kind==="lamp"){cylinder(x,1.85,z,3.7,.045,.075,"#526472");cylinder(x,.12,z,.24,.11,.14,"#71838B");box(x,3.66,z,.42,.11,.13,"#526472");box(x+.20,3.59,z,.22,.075,.17,"#F4D9A1");}
   else if(p.kind==="bench"){for(let j=0;j<4;j++)box(x-.10+j*.065,.44,z,.052,.055,.92,"#AF855F");for(let j=0;j<3;j++)box(x-.14,.65+j*.10,z,.055,.075,.92,"#AF855F");for(const t of [-1,1])box(x,.23,z+t*.34,.31,.43,.06,"#50626A");}
@@ -315,8 +319,8 @@ export function buildCityGeometry(world){
  for(const row of [3,5]){const x=(road+69)*S,z=(row*CELL_SIZE+(row===3?62:-62))*S;select(road,row*CELL_SIZE);const f={x,z,ux:0,uz:1,nx:-1,nz:0};cylinder(x,1.15,z-.52,2.3,.055,.07,"#6A8B92");cylinder(x,1.15,z+.52,2.3,.055,.07,"#6A8B92");trim(f,0,2.18,1.24,.46,.10,"#2C7478");sign(f,0,2.18,1.19,.42,12,.106);}
  return {chunks:[...chunks.values()],plan,props,practicalLights:goldenLights,sheltered,heroPatio};
 }
-export function createCityArt(B,scene,world){
- const {chunks,plan,props,practicalLights,sheltered,heroPatio}=buildCityGeometry(world),materials={},meshes=[],finishTextures=[];
+export function createCityArt(B,scene,world,options={}){
+ const {chunks,plan,props,practicalLights,sheltered,heroPatio}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
  const patioFallback=[];let patioContainer=null,disposed=false;
  let atlas;try{
  atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false);const c=atlas.getContext();
@@ -353,7 +357,7 @@ export function createCityArt(B,scene,world){
  }
  for(let i=0;i<chunks.length;i++){
   const g=chunks[i];if(!g.indices.length)continue;
-  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();if(g.kind==="patio-fallback")patioFallback.push(m);
+  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();if(g.kind==="patio-fallback")patioFallback.push(m);if(g.buildingOwner!==null){const bin=isolatedMeshes.get(g.buildingOwner)??[];bin.push(m);isolatedMeshes.set(g.buildingOwner,bin);}
  }
  const patioReady=heroPatio&&B.SceneLoader?.LoadAssetContainerAsync?(async()=>{
   try{
@@ -371,6 +375,6 @@ export function createCityArt(B,scene,world){
   }catch{patioContainer?.dispose();patioContainer=null;}
  })():Promise.resolve();
  const realismReady=Promise.all([finishReady,patioReady]).then(()=>{if(!disposed){scene.metadata??={};scene.metadata.cafeRealism={...realism};}return {...realism};});
- return {meshes,plan,props,practicalLights,sheltered,realismReady,dispose(){disposed=true;patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
+ return {meshes,plan,props,practicalLights,sheltered,realismReady,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
  }catch(error){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas?.dispose();throw error;}
 }

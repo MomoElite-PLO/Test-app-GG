@@ -34,6 +34,7 @@ generateWorld(state);
 const assetParams = new URLSearchParams(location.search);
 state.realismAssets = assetParams.get("assets") !== "0";
 state.world.realismAssets = state.realismAssets;
+state.districtAssets = assetParams.get("district") !== "0";
 spawnInitialVehicles(state);
 const reviewMode = !globalThis.Capacitor?.isNativePlatform?.() && new URLSearchParams(location.search).get("walk")==="1";
 if (reviewMode) moveToWalkAnchor(state,"crosswalk");
@@ -62,10 +63,11 @@ if(walkingReview){
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 4.3 · Ocean Drive Asset Pilot",
+  build: "3D 4.4 · Ocean Drive Expansion",
   state,
   graphicsDiagnostics:()=>view3d.diagnostics(),
   realismReport:()=>view3d.realismReport?.()??{status:state.realismAssets?"loading":"disabled"},
+  districtReport:()=>view3d.districtReport?.()??{status:state.realismAssets&&state.districtAssets?"loading":"disabled"},
   ...(walkingReview ? {walkingReview:walkingReview.api} : {}),
   events,
   hud,
