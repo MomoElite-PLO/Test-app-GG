@@ -52,8 +52,8 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
  const districtEnabled=state.realismAssets===true && state.districtAssets!==false && !compatibility;
- const shorelineDeck=createShorelineDeck(B,scene,districtEnabled,state.world);
- let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[]});}catch(error){console.warn("HD city renderer fallback",error);}
+ const shorelineDeck=createShorelineDeck(B,scene,districtEnabled,state.world,{enhanced:!compatibility});
+ let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[],enhanced:!compatibility});}catch(error){console.warn("HD city renderer fallback",error);}
  if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
   state.world.buildings.forEach((b,i)=>{
@@ -82,7 +82,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
  staticMeshes.clear();setEnvironmentColliders(state.world,"base-palms",palmBoxes);
- let streets=null;try{streets=createStreets(B,scene,state.world);}catch(e){console.warn("Street art fallback",e);}
+ let streets=null;try{streets=createStreets(B,scene,state.world,{enhanced:!compatibility});}catch(e){console.warn("Street art fallback",e);}
  const walkablePatches=(streets?.plan?.patches||[]).filter(p=>["road","walk","golden-slab","golden-passage","golden-lookout","golden-ramp","golden-asphalt-patch"].includes(p.kind));
  setVisualGround(state.world,[...walkablePatches,...(cityArt?.groundPatches||[]),...(districtEnabled?[{...ENTERTAINMENT_DECK,height:.025}]:[])]);
  const walkingLife=createWalkingLife(B,scene,state);
@@ -109,7 +109,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   return {status:districtErrors.length?"degraded":"enabled",scenery:districtScenery?.status?.()??null,
    cameos:districtCameos?.status?.()??null,errors:districtErrors.slice()};
  }
- const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets});
+ const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets,camera,compatibility});
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene,{realismAssets:()=>{
   const a=state.world.walkingSpeed?.anchors.cafe;
@@ -170,6 +170,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
  function drawFrame(){const car=state.vehicles.find(v=>v.id===state.player.inVehicleId&&!v.wrecked);return renderWithRecovery(()=>scene.render(),[
+  ()=>{const changed=lighting.dropCinematic();automotive.updateEnvironment?.();return changed;},
   ()=>lighting.dropShadows(),
   ()=>{if(driverDisabled||!car&&!transition)return false;driverDisabled=true;transition=null;playerModel.root.scaling.set(1,1,1);playerModel.root.setEnabled(!car&&!state.gameOver);return true;},
   ()=>{if(!automotive.disablePBR())return false;for(const m of cars.values())m.refreshMaterials?.();return true;},
@@ -179,7 +180,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  let environmentPrepared=false;
  function prepareEnvironment(dt){const p=state.player;districtScenery=updateDistrict("scenery",districtScenery,dt,p);districtCameos=updateDistrict("cameos",districtCameos,dt,p);realismProps.update(p);environmentPrepared=true;}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
-  const p=state.player;if(!environmentPrepared)prepareEnvironment(dt);environmentPrepared=false;walkingLife.update(dt,p);streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const p=state.player;if(!environmentPrepared)prepareEnvironment(dt);environmentPrepared=false;walkingLife.update(dt,p);streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);automotive.updateEnvironment?.();const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   if(transition&&(state.gameOver||transition.v.wrecked||(transition.kind==="enter"&&car!==transition.v)||(transition.kind==="exit"&&(car||Math.hypot(p.x-transition.from.x,p.y-transition.from.y)>14))))transition=null;
   const tp=transition?transitionPose(transition.kind,state.time-transition.start):null;if(tp?.done)transition=null;
@@ -239,7 +240,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
  function realismReport(){
-  if(state.realismAssets!==true)return {status:"disabled"};
+  if(state.realismAssets!==true)return {status:"disabled",graphics:lighting.graphicsReport()};
   const ground=["concrete_pavement","worn_asphalt"].map(key=>{
    const m=scene.getMaterialByName("realism-ground-"+key);
    return {key,ready:!!m&&[m.albedoTexture,m.bumpTexture,m.metallicTexture].every(t=>!!t?.isReady?.())};
@@ -247,9 +248,9 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   const cafe=scene.metadata?.cafeRealism||null,props=realismProps.status();
   const ready=ground.every(g=>g.ready)&&cafe?.plaster===true&&cafe?.patio===1&&props.every(x=>x.state==="loaded");
   const failed=props.some(x=>x.state==="error")||performance.now()-pilotStarted>23500;
-  return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,playerHead:playerModel?.realismHead?.()===true};
+  return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,graphics:lighting.graphicsReport(),playerHead:playerModel?.realismHead?.()===true};
  }
- return {render,pick,aimPoint,realismReport,districtReport,
+ return {render,pick,aimPoint,realismReport,districtReport,graphicsReport:lighting.graphicsReport,
   districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],
   prepareEnvironment,districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){clearEnvironmentColliders(state.world);clearVisualGround(state.world);shorelineDeck.dispose();districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){clearEnvironmentColliders(state.world);clearVisualGround(state.world);scene?.dispose();engine.dispose();throw e;}

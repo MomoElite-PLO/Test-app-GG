@@ -55,5 +55,5 @@ export function vehicleFactory(B,scene){
   };
   a.refreshMaterials=()=>{a.stage=-1;setDamage(motion.stage);};a.dispose=()=>{root.dispose(false,false);};try{setLod(lod);setDamage(motion.stage);return a;}catch(e){root.dispose(false,false);throw e;}
  }
- return {create,disablePBR:()=>mats.disablePBR(),dispose(){cache.clear();shadowMat.dispose();mats.dispose();}};
+ return {create,updateEnvironment:()=>mats.updateEnvironment(),disablePBR:()=>mats.disablePBR(),dispose(){cache.clear();shadowMat.dispose();mats.dispose();}};
 }

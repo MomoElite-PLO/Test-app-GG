@@ -1,0 +1,2 @@
+# Coastal sky HDR
+Original analytic RGBE panorama generated for VICE GRID VI, 256x128, no third-party source. Broad sky radiance, without a directional sun to avoid duplicating the game's dynamic sun. Local asset; 64px cubemap generated/prefiltered by Babylon on WebGL2. No new license obligations.

@@ -11,10 +11,10 @@ import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,planShowcase,propPlan} from "./sh
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const tint=(h,k)=>"#"+rgb(h).map(v=>Math.round(Math.max(0,Math.min(1,v*k))*255).toString(16).padStart(2,"0")).join("");
 const vsub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/(Math.hypot(...a)||1));
-export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
+export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={}){
  const isolate=new Set(isolatedBuildings);let buildingOwner=null;
  const goldenLights=[],sheltered=[],colliders=[],groundPatches=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
- const useReal=world.realismAssets===true,hero=plan.shops.find(s=>s.showcase&&s.shopIndex===0);
+ const useReal=world.realismAssets===true,allPlaster=useReal&&enhanced,hero=plan.shops.find(s=>s.showcase&&s.shopIndex===0);
  const heroPatio=useReal&&hero?props.filter(p=>p.kind==="cafe"&&p.y>=OCEAN_DRIVE.start&&p.y<OCEAN_DRIVE.start+CELL_SIZE).sort((a,b)=>Math.abs(a.y*S-(hero.face.z+hero.u))-Math.abs(b.y*S-(hero.face.z+hero.u)))[0]:null;
  let chunk="0,0",batchOverride=null;
  const select=(x,y)=>chunk=Math.floor(x/(CELL_SIZE*2))+","+Math.floor(y/(CELL_SIZE*2));
@@ -46,7 +46,12 @@ export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
     for(let k=0;k<=6;k++){const a=(-1+q)*Math.PI/2+k*Math.PI/12;p.push([cx+Math.cos(a)*r,cz+Math.sin(a)*r]);}
    }
   }
-  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],pt=(v,y)=>[x+v[0],y,z+v[1]];polygon([pt(b,0),pt(a,0),pt(a,h),pt(b,h)],!rounded&&i%2?tint(color,.96):color,rounded?(useReal?"scanned-plaster":"stucco"):"solid",rounded?[[0,0],[1,0],[1,h*.45],[0,h*.45]]:null);}
+  let wallU=0;
+  for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],pt=(v,y)=>[x+v[0],y,z+v[1]],len=Math.hypot(b[0]-a[0],b[1]-a[1])*.5;
+   const finish=allPlaster?"scanned-plaster":rounded?(useReal?"scanned-plaster":"stucco"):"solid";
+   const uv=allPlaster?[[wallU+len,0],[wallU,0],[wallU,h*.5],[wallU+len,h*.5]]:rounded?[[0,0],[1,0],[1,h*.45],[0,h*.45]]:null;
+   polygon([pt(b,0),pt(a,0),pt(a,h),pt(b,h)],!rounded&&i%2?tint(color,.96):color,finish,uv);wallU+=len;
+  }
   polygon(p.slice().reverse().map(v=>[x+v[0],h,z+v[1]]),tint(color,.86));
  }
  const fp=(f,u,y,d)=>[f.x+u*f.ux+d*f.nx,y,f.z+u*f.uz+d*f.nz];
@@ -325,6 +330,9 @@ export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
  for(const row of [3,5]){const x=(road+69)*S,z=(row*CELL_SIZE+(row===3?62:-62))*S;select(road,row*CELL_SIZE);const f={x,z,ux:0,uz:1,nx:-1,nz:0};cylinder(x,1.15,z-.52,2.3,.055,.07,"#6A8B92");cylinder(x,1.15,z+.52,2.3,.055,.07,"#6A8B92");trim(f,0,2.18,1.24,.46,.10,"#2C7478");sign(f,0,2.18,1.19,.42,12,.106);}
  return {chunks:[...chunks.values()],plan,props,colliders,groundPatches,practicalLights:goldenLights,sheltered,heroPatio};
 }
+export function cityMaterialProfile(kind){
+ return ({solid:{roughness:.82,metallic:0},glass:{roughness:.17,metallic:.12},stucco:{roughness:.91,metallic:0},"scanned-plaster":{roughness:.88,metallic:0},tile:{roughness:.57,metallic:0},cloth:{roughness:.96,metallic:0},"patio-fallback":{roughness:.80,metallic:0}})[kind]||null;
+}
 export function createCityArt(B,scene,world,options={}){
  const {chunks,plan,props,colliders,groundPatches,practicalLights,sheltered,heroPatio}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
  const patioFallback=[];let patioContainer=null,disposed=false;
@@ -337,7 +345,14 @@ export function createCityArt(B,scene,world,options={}){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle="#FFF2DC";c.font="bold 48px sans-serif";let size=48;while(c.measureText(s.name.toUpperCase()).width>455&&size>22)c.font="bold "+(--size)+"px sans-serif";c.fillText(s.name.toUpperCase(),x+256,y+106);c.font="600 22px sans-serif";c.fillStyle=s.accent;c.fillText(s.subtitle,x+256,y+169);c.fillRect(x+188,y+199,136,3);
  }
  atlas.update(true);
- for(const kind of ["solid","glass","sign","lobby","stucco","tile","cloth","scanned-plaster","patio-fallback"]){const m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;m.backFaceCulling=false;if(kind==="lobby"){m.emissiveColor=new B.Color3(.15,.095,.048);m.specularColor=new B.Color3(.08,.06,.04);}if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;}
+ const pbrKinds=new Set(),usePBR=options.enhanced!==false&&world.realismAssets===true&&!!B.PBRMaterial;
+ for(const kind of ["solid","glass","sign","lobby","stucco","tile","cloth","scanned-plaster","patio-fallback"]){
+  const profile=cityMaterialProfile(kind);let m;
+  if(usePBR&&profile)try{m=new B.PBRMaterial("vice-city-"+kind,scene);Object.assign(m,profile);m.albedoColor=new B.Color3(1,1,1);m.specularIntensity=kind==="glass"?.85:.4;m.environmentIntensity=kind==="glass"?.85:.65;pbrKinds.add(kind);}catch{m?.dispose();m=null;}
+  if(!m){m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;}
+  m.backFaceCulling=false;if(kind==="lobby"){m.emissiveColor=new B.Color3(.15,.095,.048);m.specularColor=new B.Color3(.08,.06,.04);}if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;
+ }
+ const baseTexture=(kind,t)=>{const m=materials[kind];if(pbrKinds.has(kind))m.albedoTexture=t;else m.diffuseTexture=t;};
  if(B.Texture)for(const finish of ["stucco","tile","cloth"]){
   const m=materials[finish];
   // Mipmapped local originals. Vertex color supplies the palette. On asset
@@ -345,10 +360,10 @@ export function createCityArt(B,scene,world,options={}){
   const path=new URL("../../../assets/textures/walking/"+finish+".jpg",import.meta.url).href;
   let t;
   t=new B.Texture(path,scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,undefined,()=>{
-   if(t){m.diffuseTexture=null;t.dispose();}
+   if(t){baseTexture(finish,null);t.dispose();}
   });
-  finishTextures.push(t);m.diffuseTexture=t;
-  if(finish==="tile"){m.specularColor=new B.Color3(.19,.19,.17);m.specularPower=37;}
+  finishTextures.push(t);baseTexture(finish,t);
+  if(finish==="tile"&&!pbrKinds.has(finish)){m.specularColor=new B.Color3(.19,.19,.17);m.specularPower=37;}
  }
  const asset=name=>new URL("../../../assets/realism/cafe/"+name,import.meta.url).href;
  const realism={plaster:false,patio:0};
@@ -357,13 +372,13 @@ export function createCityArt(B,scene,world,options={}){
   const m=materials["scanned-plaster"];
   finishReady=Promise.all(["painted-plaster-diffuse.jpg","painted-plaster-normal.jpg"].map((name,i)=>new Promise(resolve=>{
    let t;
-   t=new B.Texture(asset(name),scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>resolve(true),()=>{if(!disposed){if(i)m.bumpTexture=null;else m.diffuseTexture=null;}resolve(false);});
-   finishTextures.push(t);if(i){t.gammaSpace=false;t.level=.45;m.bumpTexture=t;m.invertNormalMapY=true;}else m.diffuseTexture=t;
+   t=new B.Texture(asset(name),scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,()=>resolve(true),()=>{if(!disposed){if(i)m.bumpTexture=null;else baseTexture("scanned-plaster",null);}resolve(false);});
+   finishTextures.push(t);if(i){t.gammaSpace=false;t.level=.45;m.bumpTexture=t;m.invertNormalMapY=true;}else baseTexture("scanned-plaster",t);
   }))).then(ready=>{realism.plaster=ready.every(Boolean);});
  }
  for(let i=0;i<chunks.length;i++){
   const g=chunks[i];if(!g.indices.length)continue;
-  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();if(g.kind==="patio-fallback")patioFallback.push(m);if(g.buildingOwner!==null){const bin=isolatedMeshes.get(g.buildingOwner)??[];bin.push(m);isolatedMeshes.set(g.buildingOwner,bin);}
+  const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=pbrKinds.has(g.kind)?g.colors.map((v,i)=>i%4===3?v:v<=.04045?v/12.92:((v+.055)/1.055)**2.4):g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();if(g.kind==="patio-fallback")patioFallback.push(m);if(g.buildingOwner!==null){const bin=isolatedMeshes.get(g.buildingOwner)??[];bin.push(m);isolatedMeshes.set(g.buildingOwner,bin);}
  }
  setEnvironmentColliders(world,"city-art",colliders);
  const patioReady=heroPatio&&B.SceneLoader?.LoadAssetContainerAsync?(async()=>{
@@ -384,6 +399,11 @@ export function createCityArt(B,scene,world,options={}){
   }catch{patioContainer?.dispose();patioContainer=null;}
  })():Promise.resolve();
  const realismReady=Promise.all([finishReady,patioReady]).then(()=>{if(!disposed){scene.metadata??={};scene.metadata.cafeRealism={...realism};}return {...realism};});
- return {meshes,plan,props,groundPatches,practicalLights,sheltered,realismReady,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
+ let lastLamp=-1,lastWet=-1;
+ function updateMaterials(wet,lamp){
+  if(Math.abs(lamp-lastLamp)>.025){lastLamp=lamp;materials.lobby.emissiveColor=new B.Color3(.15+.65*lamp,.095+.32*lamp,.048+.12*lamp);materials.sign.emissiveColor=new B.Color3(.24+.50*lamp,.24+.50*lamp,.24+.50*lamp);}
+  if(Math.abs(wet-lastWet)>.025){lastWet=wet;for(const kind of ["solid","tile","glass","scanned-plaster"]){if(pbrKinds.has(kind)){const p=cityMaterialProfile(kind);materials[kind].roughness=Math.max(.10,p.roughness-wet*(kind==="tile"?.20:.10));}}}
+ }
+ return {meshes,plan,props,groundPatches,practicalLights,sheltered,realismReady,updateMaterials,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
  }catch(error){setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas?.dispose();throw error;}
 }
