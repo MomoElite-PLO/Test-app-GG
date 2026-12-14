@@ -136,12 +136,15 @@ const approachSpeed=(x,target,amount)=>x<target?Math.min(target,x+amount):Math.m
 const angleDifference=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
 export function drivingCommand(input,v){
  const hand=!!(input.handbrake||input.keys?.has("shift"));
- if(input.mobileDriving)return {gas:!!input.throttle,brake:!!input.serviceBrake,hand,steer:bound(input.steer||0,-1,1)};
+ // Positive joystick x is screen-right. In the 3D chase projection a
+ // positive world-angle change is screen-left. Preserve legacy planar callers.
+ const steeringSign=(input.thirdPerson?-1:1)*(input.touchSettings?.invertSteering===true?-1:1);
+ if(input.mobileDriving)return {gas:!!input.throttle,brake:!!input.serviceBrake,hand,steer:steeringSign*bound(input.steer||0,-1,1)||0};
  // Raw keyboard keys are car-relative; camera-transformed movement is not.
  if(input.keys){
    const k=input.keys,has=(a,b)=>k.has(a)||k.has(b);
    return {gas:has("w","arrowup"),brake:has("s","arrowdown"),hand,
-     steer:Number(has("d","arrowright"))-Number(has("a","arrowleft"))};
+     steer:steeringSign*(Number(has("d","arrowright"))-Number(has("a","arrowleft")))||0};
  }
  // Compatibility with programmatic world-vector input and existing tests.
  const active=Math.hypot(input.moveX||0,input.moveY||0)>.14;
