@@ -1,9 +1,10 @@
+import {mhHeadPositions,mhHeadTriangles} from "../../../assets/realism/character/makehuman-head.js";
 import {JOINT,RIG,clamp} from "./rigMath.js";
 // Profiled surfaces, vertex-colored tailoring and smoothly weighted elbow/knee bands.
 // Rest meshes use +Z forward. Normals are calculated from indexed triangles.
 const tint=(hex,k)=>[1,3,5].map(i=>clamp(parseInt(hex.slice(i,i+2),16)/255*k,0,1));
 const weights=(a,b,t=0)=>[JOINT[a],JOINT[b||a],0,0,1-t,t,0,0];
-export function buildCharacterMesh(look,lod=0){
+export function buildCharacterMesh(look,lod=0,{realistic=false}={}){
  const groups={skin:make(),cloth:make(),trim:make()},n=[24,14,8][lod],detail=lod===0,mid=lod<2;
  const width=[.90,1,1.07,1.15][look.body]||1,face=[1,1.08,.97,1.02,.94,1.06,.98,1.1][look.face]||1,jaw=[1,1.16,.92,1.12,.89,.98,1.07,1.19][look.face]||1;
  function make(){return {positions:[],normals:[],colors:[],uvs:[],joints:[],weights:[],indices:[]};}
@@ -25,7 +26,20 @@ export function buildCharacterMesh(look,lod=0){
  rings("cloth",[[.98,.245*width,.154,0,0,weights("pelvis")],[1.08,.29*width,.18,0,0,weights("pelvis")],[1.23,.245*width,.166,0,0,weights("pelvis","spine",.45)],[1.38,.254*width,.177,0,.015,weights("spine")],[1.54,.303*width,.19,0,.012,weights("spine","chest",.68)],[1.70,.344*width,.177,0,0,weights("chest")],[1.79,.318*width,.147,0,0,weights("chest")],[1.85,.18,.106,0,0,weights("chest")]],shirt,"chest");
  rings("cloth",[[.98,.259*width,.156],[1.035,.277*width,.173],[1.075,.27*width,.168]],look.style==="bomber"||look.style==="varsity"?accent:pants,"pelvis",n);
  rings("skin",[[1.79,.105,.092],[1.89,.093,.088],[2.04,.099,.096]],skin,"neck",n);
- // Head: jaw, cheekbones, brow, skull; facial surface is not a sphere.
+ // The opt-in player pilot uses anatomical MakeHuman topology, not a screen-space portrait.
+ if(realistic){
+  const g=groups.skin,start=g.positions.length/3,count=mhHeadPositions.length;
+  for(let i=0;i<count;i+=3){
+   const [ox,oy,oz]=[mhHeadPositions[i]/1000,mhHeadPositions[i+1]/1000,mhHeadPositions[i+2]/1000];
+   const x=ox*.198*face,y=1.985+(oy-6.4)*.174,z=(oz-.57)*.174;
+   const crease=1-.035*Math.max(0,1-Math.abs(oy-6.78)*11)-.024*Math.abs(ox);
+   const neck=clamp((7.00-oy)/.55,0,1);
+   vertex(g,x,y,z,tint(skin,crease),weights("head","neck",neck),0,0);
+  }
+  for(const ix of mhHeadTriangles)g.indices.push(start+ix);
+ }
+ // Classic fallback has its independent sculpted head for previews and NPCs.
+ if(!realistic){
  rings("skin",[[1.99,.071*face*jaw,.067,0,.03],[2.025,.116*face*jaw,.107,0,.026],[2.075,.147*face,.138,0,.014],[2.145,.164*face,.152,0,.002],[2.215,.162*face,.149,0,-.006],[2.29,.138*face,.124,0,-.017],[2.337,.075,.067,0,-.023],[2.35,.012,.013,0,-.023]],skin,"head",n);
  for(const side of [-1,1]){
   ell("skin",side*.158*face,2.14,-.004,.038,.057,.031,skin,"head");
@@ -37,6 +51,9 @@ export function buildCharacterMesh(look,lod=0){
  }
  ell("skin",0,2.136,.154,.028+(look.face%3)*.005,.057,.032+(look.face%4)*.003,skin,"head");ell("skin",0,2.102,.174,.037+(look.face%3)*.004,.024,.029,skin,"head");
  if(mid){ell("skin",0,2.062,.134,.050,.010,.016,tintHex(skin,.77),"jaw",14,5);ell("skin",0,2.05,.13,.043,.009,.014,tintHex(skin,.91),"jaw",14,5);}
+ }else{
+  for(const side of [-1,1]){ell("trim",side*.060*face,2.151,.088,.031,.018,.019,"#e6ded0","head",14,7);ell("trim",side*.061*face,2.152,.105,.011,.012,.007,"#3b4943","head",12,6);}
+ }
  // Sculpted hair shell with swept, asymmetric silhouette and layered locks.
  const hs=look.hairStyle||0,close=hs===3||hs===6;
  rings("trim",[[2.176,.163*face,.148,0,-.027],[2.235,.17*face,.155,0,-.018],[2.29,.153*face,.145,0,-.022],[2.345,.112,.10,hs%2?.015:-.014,-.025],[close?2.356:2.385,.032,.045,0,-.03]],hair,"head",n,(c,s,y,rx,rz)=>[rx*c*(1+.04*Math.sin(c*7+hs)),rz*s]);

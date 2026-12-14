@@ -1,0 +1,6 @@
+# Ocean Drive comparison: pavement + asphalt
+
+- Poly Haven [Concrete Pavement](https://polyhaven.com/a/concrete_pavement): base color (API Diffuse), OpenGL tangent normal, roughness.
+- Poly Haven [Worn Asphalt](https://polyhaven.com/a/worn_asphalt): base color (API Diffuse), OpenGL tangent normal, roughness.
+- Both under [CC0](https://polyhaven.com/license). Source files resolved with the official file API (https://api.polyhaven.com/files/concrete_pavement and https://api.polyhaven.com/files/worn_asphalt); the 1K JPG downloads matched the provider's byte counts and MD5 digests before decoding. Redistributed versions are 512×512 JPEGs, resampled from those maps, grayscale roughness, optimized for mobile. Asphalt base color was neutralized to match coastal gray and keep the detail from reading as rust.
+- Only active when `world.realismAssets === true`, only on the foreground Ocean Drive sidewalk tops and one continuous road block, below the existing markings. The roughness map is linear, read from green for Babylon's PBR convention; metallic is zero. The normal map is linear and restrained. No resource is loaded from a CDN at runtime. Curbs, painted lines, the wider city and behavior remain unchanged.

@@ -69,6 +69,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    manualUntil=clock+8;releasePending=false;drag=null;touchLook=false;boomDistance=boomShoulder=null;walkSway=0;
    return true;
   },
+  realismReport:()=>scene?.realismReport?.(),
   diagnostics:()=>({compatibility,lastError,recoveries:[...previousRecoveries,...(scene?.diagnostics?.()||[])].slice(-12)}),
   prepareInput(dt){
    clock+=dt;input.aim3d=null;lockedPose=null;

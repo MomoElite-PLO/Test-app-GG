@@ -55,3 +55,14 @@ test("GLB header, buffer ranges, skin and animation references are valid",()=>{
  for(const a of json.animations)for(const ch of a.channels){assert.ok(ch.target.node<json.nodes.length);const s=a.samplers[ch.sampler];assert.equal(json.accessors[s.input].count,json.accessors[s.output].count);}
  assert.ok(bytes.length<1000000);
 });
+
+test("anatomical pilot keeps skin weights bounded and preserves original clothing",()=>{
+ for(const outfit of [0,2,6]){
+  const look=appearanceHD({outfit,body:1,skin:2,face:3,hat:"none"});
+  const base=buildCharacterMesh(look),pilot=buildCharacterMesh(look,0,{realistic:true});
+  validateMesh(pilot);
+  assert.deepEqual(pilot.cloth,base.cloth);
+  assert.notDeepEqual(pilot.skin.positions,base.skin.positions);
+  assert.ok(meshStats(pilot).triangles<30000);
+ }
+});
