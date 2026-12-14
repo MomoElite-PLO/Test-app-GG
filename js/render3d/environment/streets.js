@@ -5,7 +5,7 @@ import {blockedRects,canTraverse,PROPOSED_CLEAR_CELLS,CROSSINGS} from "../../map
 import {ROAD_SITES,roadCenterlines} from "../../map/roads-v3.js";
 import {OPEN_SITES,LUXURY_SITES} from "../../map/layout.js";
 import {planWalkingSpeed} from "../../map/walkingSpeed.js";
-import {WORLD_SCALE as S} from "../coordinates.js";
+import {WORLD_SCALE as S,visualGroundHeight} from "../coordinates.js";
 const H=R/2,overlap=(a,b)=>a.x1<b.x2&&a.x2>b.x1&&a.y1<b.y2&&a.y2>b.y1;
 const rect=(x,y,w,h)=>({x1:x-w/2,y1:y-h/2,x2:x+w/2,y2:y+h/2});
 const hash=n=>{n=Math.imul(n^(n>>>16),0x45d9f3b);return (n^(n>>>16))>>>0;};
@@ -132,7 +132,7 @@ function addDistrictLife(B,scene,world,materials){
    const pt=ambientPosition(r.route,elapsed),distance=Math.hypot(pt.x-p.x,pt.y-p.y);
    if(distance<52||distance>385||!isMovementClear(world,pt.x,pt.y,van(r.route.kind)?"vehicle":"foot",van(r.route.kind)?16:5)){r.root.setEnabled(false);continue;}
    const size=Math.min(1,(distance-52)/15,(385-distance)/22);
-   r.root.scaling.setAll(Math.max(.01,size));r.root.setEnabled(true);r.root.position.set(pt.x*S,.025,pt.y*S);r.root.rotation.y=pt.yaw;
+   r.root.scaling.setAll(Math.max(.01,size));r.root.setEnabled(true);r.root.position.set(pt.x*S,van(r.route.kind)?.025:visualGroundHeight(world,pt.x,pt.y),pt.y*S);r.root.rotation.y=pt.yaw;
    for(let i=0;i<r.parts.length;i++)r.parts[i].rotation.x=pt.moving?Math.sin(elapsed*7.8+i*Math.PI)*.34:0;
   }
  };

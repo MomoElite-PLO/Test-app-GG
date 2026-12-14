@@ -1,5 +1,6 @@
 import {groundedMeshColliders,setEnvironmentColliders,canActivateEnvironment} from "../../physics/collision.js";
-import { WORLD_SCALE as S } from "../coordinates.js";
+import {CELL_SIZE,ROAD_WIDTH} from "../../core/config.js";
+import { WORLD_SCALE as S,buildingHeight } from "../coordinates.js";
 import { ensureGLTF } from "../characters/assetLoader.js";
 
 const records = [
@@ -25,6 +26,40 @@ const angles=[
 export const DISTRICT_ASSETS=Object.freeze(records.map(x=>Object.freeze(x)));
 export const DISTRICT_REVIEW_ANCHORS=Object.freeze(angles.map(x=>Object.freeze(x)));
 
+// Fit already transformed model bounds to the existing map, not vice versa.
+export function fitBoundsTransform(bounds,target,{minScale=.25,maxScale=4,minYScale=.05,maxYScale=4}={}){
+ const scale={},offset={};
+ for(const a of ["x","y","z"]){
+  const from=bounds.max[a]-bounds.min[a],to=target.max[a]-target.min[a];
+  if(!Number.isFinite(from)||!Number.isFinite(to)||from<1e-5||to<=0)return null;
+  const k=to/from;
+  if(k<(a==="y"?minYScale:minScale)||k>(a==="y"?maxYScale:maxScale))return null;
+  scale[a]=k;offset[a]=target.min[a]-bounds.min[a]*k;
+ }
+ return {scale,offset};
+}
+export function roadAlignmentTarget(spec){
+ const x=Math.round(spec.x/CELL_SIZE)*CELL_SIZE;
+ if(spec.id==="four-way"){
+  const y=Math.round(spec.y/CELL_SIZE)*CELL_SIZE;
+  return {min:{x:(x-ROAD_WIDTH/2)*S,y:.020,z:(y-ROAD_WIDTH/2)*S},max:{x:(x+ROAD_WIDTH/2)*S,y:.052,z:(y+ROAD_WIDTH/2)*S}};
+ }
+ const row=Math.floor(spec.y/CELL_SIZE);
+ return {min:{x:(x-ROAD_WIDTH/2)*S,y:.020,z:(row*CELL_SIZE+ROAD_WIDTH/2)*S},max:{x:(x+ROAD_WIDTH/2)*S,y:.052,z:((row+1)*CELL_SIZE-ROAD_WIDTH/2)*S}};
+}
+export function buildingAlignmentTarget(b,index,currentHeight){
+ const intended=buildingHeight(b,index),height=Math.max(intended*.72,Math.min(intended*1.42,currentHeight));
+ return {min:{x:b.x*S,y:.015,z:b.y*S},max:{x:(b.x+b.w)*S,y:.015+height,z:(b.y+b.h)*S}};
+}
+function modelBounds(meshes){
+ const min={x:Infinity,y:Infinity,z:Infinity},max={x:-Infinity,y:-Infinity,z:-Infinity};
+ for(const m of meshes){
+  m.computeWorldMatrix?.(true);const box=m.getBoundingInfo?.()?.boundingBox;
+  if(!box)continue;
+  for(const a of ["x","y","z"]){min[a]=Math.min(min[a],box.minimumWorld[a]);max[a]=Math.max(max[a],box.maximumWorld[a]);}
+ }
+ return {min,max};
+}
 export function createCityScenery(B,scene,state,{cityArt,streets}={}){
  const permitted=state?.realismAssets===true&&state.districtAssets!==false;
  const list=records.map(spec=>({spec,path:"assets/realism/district/"+spec.id+".glb",state:permitted?"pending":"disabled",error:null,container:null,root:null,meshes:0,near:false}));
@@ -63,6 +98,21 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     if(s.laneOnly&&/Concrete curbs and sidewalks/i.test(m.name))m.setEnabled(false);
    }
    asset.addAllToScene();
+   if(s.laneOnly||s.replaceBase){
+    const parts=visible.filter(m=>m.isEnabled?.(false)!==false);
+    const bounds=modelBounds(parts),height=bounds.max.y-bounds.min.y;
+    const b=s.replaceBase?state.world.buildings[s.frontageOf]:null;
+    // Never hide a base building if its replacement cannot be reliably fit.
+    if(s.replaceBase&&(!cityArt?.showBaseBuilding||!b||Math.hypot(b.x+b.w/2-s.x,b.y+b.h/2-s.y)>240))throw Error("Replacement frontage mismatch");
+    const target=s.laneOnly?roadAlignmentTarget(s):buildingAlignmentTarget(b,s.frontageOf,height);
+    const transform=fitBoundsTransform(bounds,target,s.laneOnly?{minScale:.22,maxScale:4,minYScale:.012,maxYScale:8}:{minScale:.45,maxScale:2.5,minYScale:.4,maxYScale:2.5});
+    if(!transform)throw Error("Imported model fit outside safe scale range");
+    const fit=new B.TransformNode("district-alignment-"+s.id,scene);
+    fit.setEnabled(false);heading.parent=fit;heading.setEnabled(true);rec.root=fit;
+    const {scale,offset}=transform;fit.scaling.set(scale.x,scale.y,scale.z);fit.position.set(offset.x,offset.y,offset.z);
+    fit.computeWorldMatrix?.(true);
+    rec.alignment={scale,offset,target};
+   }
    rec.boxes=s.laneOnly||s.zone==="shoreline-collection"?[]:groundedMeshColliders(visible,s.id,{maxSpan:260});
    rec.state="loaded";
   }).catch(err=>{
@@ -92,7 +142,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     start(r);
    }
   },
-  status:()=>list.map(r=>({id:r.spec.id,x:r.spec.x,y:r.spec.y,zone:r.spec.zone,path:r.path,state:r.state,error:r.error,meshes:r.meshes,visible:r.state==="loaded"&&r.near&&r.active===true,frontageOf:r.spec.frontageOf??null})),
+  status:()=>list.map(r=>({id:r.spec.id,x:r.spec.x,y:r.spec.y,zone:r.spec.zone,path:r.path,state:r.state,error:r.error,meshes:r.meshes,visible:r.state==="loaded"&&r.near&&r.active===true,frontageOf:r.spec.frontageOf??null,alignment:r.alignment??null})),
   reviewAnchors:()=>permitted?angles.map(a=>({...a})):[],
   dispose(){
    if(disposed)return;

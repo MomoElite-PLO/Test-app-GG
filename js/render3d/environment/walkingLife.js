@@ -1,4 +1,4 @@
-import { WORLD_SCALE } from "../coordinates.js";
+import { WORLD_SCALE,visualGroundHeight } from "../coordinates.js";
 import { isMovementClear } from "../../physics/collision.js";
 import { sampleClimate } from "../../environment/climate.js";
 
@@ -71,7 +71,7 @@ export function createWalkingLife(B,scene,state){
   if(!a)continue;
   const x=a.x+offset[0],z=a.y+offset[1];
   if(!isMovementClear(state.world,x,z,"foot",5))continue;
-  const r=new B.TransformNode("walk-cloth-"+key,scene);r.position.set(x*WORLD_SCALE,0,z*WORLD_SCALE);
+  const r=new B.TransformNode("walk-cloth-"+key,scene);r.position.set(x*WORLD_SCALE,visualGroundHeight(state.world,x,z),z*WORLD_SCALE);
   const cloth=box(r,key+"-cloth",0,height,0,.45,.018,.33,common.cloth);
   box(r,key+"-stand",0,height*.5,0,.055,height,.055,common.metal);
   r.setEnabled(false);fabric.push({r,cloth,key});

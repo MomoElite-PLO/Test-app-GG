@@ -18,15 +18,18 @@ export function pointInAnyBuilding(x, y, buildings, padding = 0) {
 
 // Movement-only scenery registry; no canonical buildings or save changes.
 const environmentGroups=new WeakMap(), ENV_CELL=96, ENV_SCALE=1/16;
+const environmentVersions=new WeakMap();
+export const environmentRevision=world=>environmentVersions.get(world)||0;
+function bumpEnvironment(world){environmentVersions.set(world,environmentRevision(world)+1);}
 export function environmentBox(x,y,w,h,kind="prop"){return {x:x-w/2,y:y-h/2,w,h,kind};}
 export function setEnvironmentColliders(world,key,boxes){
  let e=environmentGroups.get(world);
  if(!e){if(!boxes.length)return;e={groups:new Map(),grid:null};environmentGroups.set(world,e);}
  if(boxes.length)e.groups.set(key,boxes.filter(b=>[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.w>0&&b.h>0&&b.w<=4160&&b.h<=4160&&b.x<WORLD_SIZE&&b.y<WORLD_SIZE&&b.x+b.w>0&&b.y+b.h>0));
  else e.groups.delete(key);
- e.grid=null;
+ e.grid=null;bumpEnvironment(world);
 }
-export function clearEnvironmentColliders(world){environmentGroups.delete(world);}
+export function clearEnvironmentColliders(world){if(environmentGroups.delete(world))bumpEnvironment(world);}
 export function environmentColliders(world){return [...(environmentGroups.get(world)?.groups.values()||[])].flat();}
 function environmentNear(world,x1,y1,x2,y2){
  const e=environmentGroups.get(world),found=new Set();
@@ -65,11 +68,11 @@ export function groundedMeshColliders(meshes,kind,{union=false,maxSpan=260}={}){
   const box=m.getBoundingInfo?.()?.boundingBox,a=box?.minimumWorld,b=box?.maximumWorld;
   if(!a||!b||![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)||a.y>.85||b.y<.18||b.y-a.y<.12)continue;
   const x=a.x/ENV_SCALE,y=a.z/ENV_SCALE,w=(b.x-a.x)/ENV_SCALE,h=(b.z-a.z)/ENV_SCALE;
-  if(w>=.35&&h>=.35&&w<=maxSpan&&h<=maxSpan)out.push({x,y,w,h,kind});
+  if(w>=.35&&h>=.35&&w<=maxSpan&&h<=maxSpan)out.push({x,y,w,h,kind,minHeight:a.y,maxHeight:b.y});
  }
  if(!out.length||!union)return out;
  const x=Math.min(...out.map(b=>b.x)),y=Math.min(...out.map(b=>b.y)),w=Math.max(...out.map(b=>b.x+b.w))-x,h=Math.max(...out.map(b=>b.y+b.h))-y;
- return w<=maxSpan&&h<=maxSpan?[{x,y,w,h,kind}]:out;
+ return w<=maxSpan&&h<=maxSpan?[{x,y,w,h,kind,minHeight:Math.min(...out.map(b=>b.minHeight)),maxHeight:Math.max(...out.map(b=>b.maxHeight))}]:out;
 }
 export function canActivateEnvironment(state,boxes){
  return !(state.vehicles||[]).some(v=>pointInAnyBuilding(v.x,v.y,boxes,Math.hypot(v.w||52,v.h||26)/2));
@@ -128,6 +131,21 @@ export function resolveCircleBuildings(entity, buildings) {
 // Movement-only helpers; projectile and existing building queries stay unchanged.
 export function isMovementClear(world,x,y,mode="foot",radius=mode==="vehicle"?18:15){
  return !pointInAnyBuilding(x,y,world.buildings,radius)&&isEnvironmentClear(world,x,y,radius)&&(!terrainEnabled(world)||canTraverse(x,y,{mode,radius}));
+}
+// Exact swept point against inflated building rectangles, then terrain and
+// registered solid scenery. Used by path planning, not projectile collision.
+export function isNavigationSegmentClear(world,a,b,mode="foot",radius=mode==="vehicle"?18:15){
+ if(!isMovementClear(world,a.x,a.y,mode,radius)||!isMovementClear(world,b.x,b.y,mode,radius)||
+    !isTerrainSegmentClear(world,a,b,mode,radius)||!isEnvironmentSegmentClear(world,a,b,radius))return false;
+ for(const q of world.buildings){
+  let lo=0,hi=1;
+  for(const [p,d,min,max] of [[a.x,b.x-a.x,q.x-radius,q.x+q.w+radius],[a.y,b.y-a.y,q.y-radius,q.y+q.h+radius]]){
+   if(Math.abs(d)<1e-9){if(p<min||p>max){lo=1;hi=0;break;}}
+   else{const u=(min-p)/d,v=(max-p)/d;lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v));if(lo>hi)break;}
+  }
+  if(lo<=hi)return false;
+ }
+ return true;
 }
 export function isTerrainSegmentClear(world,a,b,mode="foot",radius=mode==="vehicle"?18:15){
  return !terrainEnabled(world)||canTraverseSegment(a,b,{mode,radius});
