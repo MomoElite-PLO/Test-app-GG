@@ -1,6 +1,7 @@
 import { WORLD_SIZE, GRID_COLS, GRID_ROWS, CELL_SIZE, ROAD_WIDTH } from "../core/config.js";
 import { getDistrictAt, getDistrictForCell, getGridLabelAt } from "../map/districts.js";
 import { selectLandmarks } from "../map/visuals.js";
+import { environmentRevision } from "../physics/collision.js";
 import { makeRouter } from "./routing.js";
 import { WATER_REGIONS,CROSSINGS,COAST_DECKS,TERRAIN_LANDMARKS,terrainEnabled } from "../map/terrain.js";
 import { OCEAN_DRIVE } from "../render3d/environment/showcase.js";
@@ -41,7 +42,7 @@ export function createMinimap(){
  const mini=document.getElementById("minimap-canvas"),full=document.getElementById("fullmap-canvas"),mc=mini.getContext("2d"),fc=full.getContext("2d");
  const district=document.getElementById("district-label"),grid=document.getElementById("grid-label"),modal=document.getElementById("fullmap-modal"),wrap=document.getElementById("minimap-wrap"),card=modal.querySelector(".map-card");
  const cache=document.createElement("canvas");cache.width=cache.height=1024;const c=cache.getContext("2d");
- let miniDrawAt=-Infinity,miniDrawSize=0,lastMiniZoom=0;let state,worldRef,router,routeMode="foot",destination=null,landmarks=[],waypoint=null,route=[],last=-Infinity,lastPos=null,miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2},arrivalUntil=0;
+ let miniDrawAt=-Infinity,miniDrawSize=0,lastMiniZoom=0;let state,worldRef,router,navRevision=-1,routeMode="foot",destination=null,landmarks=[],waypoint=null,route=[],last=-Infinity,lastPos=null,miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2},arrivalUntil=0;
  const tools=document.createElement("div");tools.className="vg-map-tools";tools.append(button("−","Zoom radar out",()=>miniZoom=clamp(miniZoom-1,1,5)),button("+","Zoom radar in",()=>miniZoom=clamp(miniZoom+1,1,5)));wrap.append(tools);
  mini.setAttribute("tabindex","0");mini.setAttribute("role","button");mini.setAttribute("aria-label","Open city map and GPS");
  mini.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();wrap.click();}});
@@ -52,7 +53,7 @@ export function createMinimap(){
  function constrain(){const half=WORLD_SIZE/(2*zoom);center.x=clamp(center.x,half,WORLD_SIZE-half);center.y=clamp(center.y,half,WORLD_SIZE-half);}
  function changeZoom(next,anchor){const old=zoom;zoom=clamp(next,1,8);if(anchor){center.x=anchor.x+(center.x-anchor.x)*old/zoom;center.y=anchor.y+(center.y-anchor.y)*old/zoom;}constrain();}
  function rebuild(){
-  worldRef=state.world.buildings;routeMode=state.player.inVehicleId===null?"foot":"vehicle";router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,undefined,routeMode);landmarks=[...selectLandmarks(worldRef)].map(([b,[name]])=>({x:b.x+b.w/2,y:b.y+b.h/2,name}));if(terrainEnabled(state.world))landmarks.push(...TERRAIN_LANDMARKS,OCEAN_DRIVE);
+  worldRef=state.world.buildings;navRevision=environmentRevision(state.world);routeMode=state.player.inVehicleId===null?"foot":"vehicle";router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,undefined,routeMode);landmarks=[...selectLandmarks(worldRef)].map(([b,[name]])=>({x:b.x+b.w/2,y:b.y+b.h/2,name}));if(terrainEnabled(state.world))landmarks.push(...TERRAIN_LANDMARKS,OCEAN_DRIVE);
   c.setTransform(1024/WORLD_SIZE,0,0,1024/WORLD_SIZE,0,0);c.fillStyle="#49566c";c.fillRect(0,0,WORLD_SIZE,WORLD_SIZE);
   const labels=new Map();for(let y=0;y<GRID_ROWS;y++)for(let x=0;x<GRID_COLS;x++){const d=getDistrictForCell(x,y),bx=x*CELL_SIZE+ROAD_WIDTH/2,by=y*CELL_SIZE+ROAD_WIDTH/2;c.fillStyle=x===9?"#a48e63":d.ground;c.fillRect(bx,by,CELL_SIZE-ROAD_WIDTH,CELL_SIZE-ROAD_WIDTH);c.strokeStyle="#67758b";c.lineWidth=5;c.strokeRect(bx,by,CELL_SIZE-ROAD_WIDTH,CELL_SIZE-ROAD_WIDTH);if(x===9)continue;const a=labels.get(d.name)||{x:0,y:0,n:0};a.x+=(x+.5)*CELL_SIZE;a.y+=(y+.5)*CELL_SIZE;a.n++;labels.set(d.name,a);}
   c.fillStyle="#17435b";const ocean=state.world.oceanX||WORLD_SIZE;c.fillRect(ocean,0,WORLD_SIZE-ocean,WORLD_SIZE);
@@ -86,7 +87,7 @@ export function createMinimap(){
  for(const t of ["pointerup","pointercancel","lostpointercapture"])full.addEventListener(t,end);
  full.addEventListener("wheel",e=>{e.preventDefault();changeZoom(zoom*Math.exp(-e.deltaY*.002),worldAt(e.clientX,e.clientY));},{passive:false});
  function setText(el,s){if(el.textContent!==s)el.textContent=s;}
- return {render(next){state=next;if(worldRef!==state.world.buildings)rebuild();const p=state.player;const mode=p.inVehicleId===null?"foot":"vehicle";if(mode!==routeMode){routeMode=mode;router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,undefined,mode);waypoint=destination?router.snap(destination):null;route=[];last=-Infinity;lastPos=null;}setText(district,getDistrictAt(p.x,p.y).name);setText(grid,getGridLabelAt(p.x,p.y));
+ return {render(next){state=next;if(worldRef!==state.world.buildings)rebuild();const rev=environmentRevision(state.world);if(rev!==navRevision){navRevision=rev;waypoint=destination?router.snap(destination):null;route=[];last=-Infinity;lastPos=null;}const p=state.player;const mode=p.inVehicleId===null?"foot":"vehicle";if(mode!==routeMode){routeMode=mode;router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,undefined,mode);waypoint=destination?router.snap(destination):null;route=[];last=-Infinity;lastPos=null;}setText(district,getDistrictAt(p.x,p.y).name);setText(grid,getGridLabelAt(p.x,p.y));
   if(waypoint&&state.time-last>.45&&(!lastPos||Math.hypot(p.x-lastPos.x,p.y-lastPos.y)>24||state.time-last>2)){route=router.route(p,waypoint);lastPos={x:p.x,y:p.y};last=state.time;}
   if(waypoint&&Math.hypot(p.x-waypoint.x,p.y-waypoint.y)<32){clear();arrivalUntil=state.time+3;}
   const guidance=waypoint?nextManeuver(p,route):null;

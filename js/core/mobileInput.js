@@ -1,5 +1,6 @@
 import {audio} from "../audio/audio.js";
 import {WORLD_SIZE,CELL_SIZE} from "./config.js";
+import {isNavigationSegmentClear,environmentRevision} from "../physics/collision.js";
 import {makeRouter} from "../ui/routing.js";
 import {clamp,stickVector,movementVector,mobilePace,thumbPixels,touchRegion,segmentClear,assistedAim,contextAction} from "./touchMath.js";
 export const TOUCH_DEFAULTS=Object.freeze({joystickSize:130,followThumb:true,autoFire:true,fireThreshold:.34,aimAssist:.25,tapMove:false,autoSprint:true,sprintThreshold:.86,fireInset:92,fireBottom:205,swipeLook:true,lookSensitivity:1,drivingLookSensitivity:1,drivingSteerSensitivity:1,invertLook:false,cameraMode:"locked"});
@@ -8,7 +9,7 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
  const move=document.getElementById("stick-move"),aim=document.getElementById("stick-aim"),action=document.getElementById("btn-mobile-car");
  const style=document.createElement("link");style.rel="stylesheet";style.href=new URL("./driveTouch.css",import.meta.url);document.head?.append(style);
  const settings=input.touchSettings={...TOUCH_DEFAULTS};
- const owners=new Map();let state=null,router=null,worldRef=null,path=[],destination=null,arrival=null,stalled=0,lastDistance=Infinity,wasBlocked=false,wasDriving=false,lastAim=null;
+ const owners=new Map();let state=null,router=null,worldRef=null,navRevision=-1,routeGoal=null,path=[],destination=null,arrival=null,stalled=0,lastDistance=Infinity,wasBlocked=false,wasDriving=false,lastAim=null;
  const make=(label,cls)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;root.append(b);return b;};
  const fire=make("FIRE","vg-touch-fire"),gas=make("GAS","vg-touch-pedal vg-gas"),brake=make("BRAKE","vg-touch-pedal vg-brake"),hand=make("H-BRAKE","vg-touch-pedal vg-hand"),horn=make("HORN","vg-touch-pedal vg-horn");
  fire.setAttribute("aria-label","Hold to fire; drag to aim");gas.setAttribute("aria-label","Hold to accelerate; drag to look");brake.setAttribute("aria-label","Hold to brake; drag to look");
@@ -18,19 +19,20 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
  const enable=()=>{input.isTouch=true;root.classList.remove("hidden");};
  const releaseStick=s=>{s.data.id=null;s.data.dx=s.data.dy=s.data.raw=0;s.zone.classList.remove("vg-engaged");s.base.style.transform="";s.knob.style.transform="";};
  function reset(){const held=[...owners];owners.clear();if(held.some(([,o])=>o.kind==="look"||o.fireLook))input.cameraLook?.end();input.resetTouchMotion?.();fire.classList.remove("vg3-held");for(const pedal of [gas,brake,hand])pedal.classList.remove("vg-pedal-held");for(const [id,o] of held){try{if(o.target.hasPointerCapture?.(id))o.target.releasePointerCapture(id);}catch{}}for(const s of Object.values(sticks))releaseStick(s);input.firePulse=input.frameFirePulse=false;input.aimFiring=input.manualFiring=input.throttle=input.serviceBrake=input.handbrake=false;lastAim=null;input.steer=0;input.mobileDriving=false;}
- function cancelPath(){input.mobilePathActive=false;path=[];destination=null;arrival=null;stalled=0;lastDistance=Infinity;}
+ function cancelPath(){input.mobilePathActive=false;path=[];destination=null;routeGoal=null;arrival=null;stalled=0;lastDistance=Infinity;}
  function routeTo(point,onArrival=null){
   if(!state||state.player.inVehicleId!==null||state.paused||state.gameOver)return false;
   const p=state.player,goal={x:clamp(point.x,24,WORLD_SIZE-180),y:clamp(point.y,24,WORLD_SIZE-24)},buildings=state.world.buildings;
   cancelPath();
-  if(segmentClear(p,goal,buildings,p.radius+1)){path=[goal];}
+  const clear=(a,b)=>isNavigationSegmentClear(state.world,a,b,"foot",p.radius+1);
+  if(clear(p,goal)){path=[goal];}
   else{
-   if(worldRef!==buildings){router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,26);worldRef=buildings;}
+   if(worldRef!==buildings){router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,26,"foot",{radius:p.radius+1});worldRef=buildings;}
    const route=router.route(p,goal);if(!route.length)return false;
-   const first=route.findIndex(q=>segmentClear(p,q,buildings,p.radius+1));if(first<0)return false;
-   path=route.slice(first);if(path.some((q,i)=>i>0&&!segmentClear(path[i-1],q,buildings,p.radius+1))){cancelPath();return false;}if(segmentClear(path.at(-1),goal,buildings,p.radius+1))path.push(goal);
+   const first=route.findIndex(q=>clear(p,q));if(first<0)return false;
+   path=route.slice(first);if(path.some((q,i)=>i>0&&!clear(path[i-1],q))){cancelPath();return false;}if(clear(path.at(-1),goal))path.push(goal);
   }
-  destination=path.at(-1);arrival=onArrival;input.mobilePathActive=true;input.resetTouchMotion?.();return true;
+  destination=path.at(-1);routeGoal=goal;navRevision=environmentRevision(state.world);arrival=onArrival;input.mobilePathActive=true;input.resetTouchMotion?.();return true;
  }
  input.walkTo=routeTo;
  function updateStick(kind,e){
@@ -95,9 +97,10 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   if(keyboard)cancelPath();
   if(input.stickMove.id!==null&&!driving){const v=(input.thirdPerson?mobilePace:movementVector)(input.stickMove.dx,input.stickMove.dy,settings.autoSprint,settings.sprintThreshold,input.stickMove.raw);input.moveX=v.x;input.moveY=v.y;input.sprinting=!!v.sprinting;}
   else if(path.length&&!driving&&!keyboard){
-   const p=state.player;while(path.length&&Math.hypot(path[0].x-p.x,path[0].y-p.y)<8){path.shift();lastDistance=Infinity;stalled=0;}
+   const p=state.player;if(navRevision!==environmentRevision(state.world)||!isNavigationSegmentClear(state.world,p,path[0],"foot",p.radius+1)){const goal=routeGoal,fn=arrival;if(!goal||!routeTo(goal,fn))cancelPath();return;}
+   while(path.length&&Math.hypot(path[0].x-p.x,path[0].y-p.y)<8){path.shift();lastDistance=Infinity;stalled=0;}
    if(!path.length){const fn=arrival;cancelPath();fn?.();}
-   else{const q=path[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d>=lastDistance-.15)stalled+=dt;else stalled=0;lastDistance=d;if(stalled>1.2)cancelPath();else{const pace=Math.min(.85,d/Math.max(1,p.speed*dt));input.moveX=dx/d*pace;input.moveY=dy/d*pace;}}
+   else{const q=path[0],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d>=lastDistance-.15)stalled+=dt;else stalled=0;lastDistance=d;if(stalled>1.2){const goal=routeGoal,fn=arrival;if(!goal||!routeTo(goal,fn))cancelPath();}else{const pace=Math.min(.85,d/Math.max(1,p.speed*dt));input.moveX=dx/d*pace;input.moveY=dy/d*pace;}}
   }
   if(!input.isTouch)return;
   const s=input.stickAim,active=s.id!==null&&Math.hypot(s.dx,s.dy)>.14;
