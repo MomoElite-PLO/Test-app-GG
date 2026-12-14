@@ -62,3 +62,8 @@ test("locked camera muzzle accounts for sidewalk lift and preserves fixed pitch 
  close(shotFromPose(s,pose,0).origin.z,1.41/WORLD_SCALE);
  const up=lockedCameraPose(62.5,62.5,0,5,-.4,1.3,9,3.17);close(up.position.y,pose.position.y);close(up.position.x,pose.position.x);
 });
+test("camera broad phase discards distant geometry without missing nearby obstacle",()=>{
+ const w=world(),s=state(w);w.buildings=[{x:940,y:980,w:30,h:40},{x:2000,y:2000,w:200,h:200}];
+ setEnvironmentColliders(w,"far",[environmentBox(2500,2500,30,30)]);
+ const v=cameraVolumes(s,null,p);assert.equal(v.length,1);assert.ok(cameraBoomClearance(p,0,7,2,2,v)<7);
+});

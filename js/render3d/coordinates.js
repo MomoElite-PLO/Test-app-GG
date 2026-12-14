@@ -20,16 +20,17 @@ export function cameraClearDistance(player,yaw,distance,buildings){
 
 // Camera-only height volumes; never change movement or projectile geometry.
 const propHeight=kind=>({lamp:3.8,"golden-lane-lamp":3.8,"golden-lookout-lamp":3.8,signal:3.1,"palm-trunk":4.8,palm:4.3,bench:.85,planter:.50,bin:.67,cafe:.80,"cafe-chair":.55,menu:.85,hydrant:.65,bollard:.55,"pier-rail":1,"golden-rail-run":1.05,"golden-rail-post":1.05,"golden-passage-cart":.85})[kind]??1.1;
-export function cameraVolumes(state,ignore=null){
+export function cameraVolumes(state,ignore=null,focus=null,reach=300){
  const {world}=state;
- const list=world.buildings.map((b,i)=>({...b,minHeight:0,maxHeight:buildingHeight(b,i)+.18}));
- for(const b of environmentColliders(world))list.push({...b,minHeight:b.minHeight??0,maxHeight:b.maxHeight??propHeight(b.kind)});
+ const list=[],near=b=>!focus||!(b.x>focus.x+reach||b.x+b.w<focus.x-reach||b.y>focus.y+reach||b.y+b.h<focus.y-reach);
+ world.buildings.forEach((b,i)=>{if(near(b))list.push({...b,minHeight:0,maxHeight:buildingHeight(b,i)+.18});});
+ for(const b of environmentColliders(world))if(near(b))list.push({...b,minHeight:b.minHeight??0,maxHeight:b.maxHeight??propHeight(b.kind)});
  for(const v of state.vehicles||[]){
   if(v===ignore)continue;
   const c=Math.abs(Math.cos(v.angle||0)),s=Math.abs(Math.sin(v.angle||0)),w=c*(v.w||52)+s*(v.h||26),h=s*(v.w||52)+c*(v.h||26);
-  list.push({x:v.x-w/2,y:v.y-h/2,w,h,minHeight:0,maxHeight:v.height||1.55});
+  const b={x:v.x-w/2,y:v.y-h/2,w,h,minHeight:0,maxHeight:v.height||1.55};if(near(b))list.push(b);
  }
- for(const b of world.barrels||[])if(b.alive)list.push({x:b.x-5.2,y:b.y-5.2,w:10.4,h:10.4,minHeight:0,maxHeight:.85});
+ for(const b of world.barrels||[])if(b.alive){const box={x:b.x-5.2,y:b.y-5.2,w:10.4,h:10.4,minHeight:0,maxHeight:.85};if(near(box))list.push(box);}
  return list;
 }
 // Exact 3-axis segment slab test, inflated by camera near-plane margin.

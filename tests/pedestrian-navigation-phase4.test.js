@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {makeRouter,pedestrianCost} from "../js/ui/routing.js";
+import {makeRouter,pedestrianCost,pedestrianSegmentCost} from "../js/ui/routing.js";
 import {movePedestrian,choosePedestrianGoal} from "../js/npcs/enemies.js";
 import {environmentBox,setEnvironmentColliders,isNavigationSegmentClear,isMovementClear,environmentRevision} from "../js/physics/collision.js";
 const world=()=>({buildings:[],terrainEnabled:true,pads:[],barrels:[]});
@@ -46,4 +46,13 @@ test("foot bridge accessible while vehicle route cannot use same water crossing"
 test("sidewalk preference and crosswalk penalty",()=>{assert.ok(pedestrianCost(60,200)<pedestrianCost(0,200));assert.ok(pedestrianCost(0,30)<pedestrianCost(0,200));});
 test("unreachable path with limited budget returns no invalid route",()=>{
  const w=world();w.buildings=[{x:1020,y:900,w:100,h:300}];const r=makeRouter(w,4160,416,24,"foot",{budget:1});assert.equal(r.route({x:960,y:1000},{x:1200,y:1000}).length,0);
+});
+test("sidewalk leg scoring penalizes mid-block lane travel",()=>{
+ const a={x:355,y:510},b={x:477,y:510},c={x:355,y:480},d={x:477,y:480};
+ assert.ok(pedestrianSegmentCost(a,b)>pedestrianSegmentCost(c,d));
+});
+test("calm pedestrian prefers sidewalk destination over travel lane when possible",()=>{
+ const w=world(),e=actor(350,510),g=choosePedestrianGoal(w,e,0,65,true);
+ assert.ok(pedestrianCost(g.x,g.y)<=1.35);
+ assert.ok(isMovementClear(w,g.x,g.y,"foot",16));
 });

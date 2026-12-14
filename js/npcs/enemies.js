@@ -1,7 +1,7 @@
 // Civilians, Little Havana rival gangs, Police & SWAT AI + 0-5 star Wanted System
 
 import { initNPCArt, animateMotion, markHit, markShot, deathPose, drawHumanoid, drawCorpses } from "../player/characterVisuals.js";
-import { makeRouter } from "../ui/routing.js";
+import { makeRouter,pedestrianCost,pedestrianSegmentCost } from "../ui/routing.js";
 import { WORLD_SIZE,CELL_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
@@ -94,13 +94,18 @@ function npcRouter(world,radius){
  if(!cache.has(radius))cache.set(radius,makeRouter(world,WORLD_SIZE,CELL_SIZE,24,"foot",{radius,budget:2200}));
  return cache.get(radius);
 }
-export function choosePedestrianGoal(world,e,heading,distance=150){
+export function choosePedestrianGoal(world,e,heading,distance=150,preferSidewalks=false){
+ let best=null,bestScore=Infinity;
  // Select a reachable dry destination biased along the intended direction.
  for(const scale of [1,.7,.4])for(const offset of [0,.45,-.45,.9,-.9,1.45,-1.45,Math.PI]){
   const a=heading+offset,p={x:e.x+Math.cos(a)*distance*scale,y:e.y+Math.sin(a)*distance*scale};
-  if(p.x>=24&&p.y>=24&&p.x<=WORLD_SIZE-180&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"foot",e.radius+2))return p;
+  if(p.x>=24&&p.y>=24&&p.x<=WORLD_SIZE-180&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"foot",e.radius+2)){
+   if(!preferSidewalks)return p;
+   const score=pedestrianCost(p.x,p.y,CELL_SIZE)+Math.abs(offset)*.16+(1-scale)*.50;
+   if(score<bestScore){best=p;bestScore=score;}
+  }
  }
- return {x:e.x,y:e.y};
+ return best||{x:e.x,y:e.y};
 }
 function avoidsMovingObjects(state,e,p){
  // Do not use dynamic bodies in the static A* graph: local steering yields.
@@ -116,21 +121,26 @@ function avoidsMovingObjects(state,e,p){
  }
  return true;
 }
-export function movePedestrian(state,e,goal,speed,dt,{faceMovement=true}={}){
+export function movePedestrian(state,e,goal,speed,dt,{faceMovement=true,preferSidewalks=false}={}){
  const world=state.world,r=e.radius??14,now=state.time||0,rev=environmentRevision(world);
  if(!goal||navDistance(e,goal)<1||speed<=0||dt<=0)return false;
  let plan=pedestrianPlans.get(e);
  if(!plan){plan={path:[],goal:null,next:0,rev:-1,stuck:0};pedestrianPlans.set(e,plan);}
  const direct=isNavigationSegmentClear(world,e,goal,"foot",r);
+ const preferRoute=preferSidewalks&&navDistance(e,goal)>24&&pedestrianSegmentCost(e,goal,CELL_SIZE)>navDistance(e,goal)*1.45;
  let target=goal;
- if(!direct){
+ if(!direct||preferRoute){
   const changed=!plan.goal||navDistance(goal,plan.goal)>48||rev!==plan.rev;
   if(now>=plan.next&&(changed||!plan.path.length||plan.stuck>.4)){
    plan.path=npcRouter(world,r).route(e,goal);plan.goal={...goal};plan.rev=rev;plan.next=now+.65+(e.id%5||0)*.07;plan.stuck=0;
   }
   while(plan.path.length&&navDistance(e,plan.path[0])<3)plan.path.shift();
   // Only skip waypoints if the entire intervening segment remains clear.
-  for(let j=Math.min(5,plan.path.length-1);j>0;j--)if(isNavigationSegmentClear(world,e,plan.path[j],"foot",r)){plan.path.splice(0,j);break;}
+  for(let j=Math.min(5,plan.path.length-1);j>0;j--){
+   const q=plan.path[j];if(!isNavigationSegmentClear(world,e,q,"foot",r))continue;
+   if(preferSidewalks){let via=pedestrianSegmentCost(e,plan.path[0],CELL_SIZE);for(let k=1;k<=j;k++)via+=pedestrianSegmentCost(plan.path[k-1],plan.path[k],CELL_SIZE);if(pedestrianSegmentCost(e,q,CELL_SIZE)>via*1.03)continue;}
+   plan.path.splice(0,j);break;
+  }
   target=plan.path[0]||goal;
  }else{plan.path=[];plan.goal={...goal};plan.rev=rev;}
  const heading=Math.atan2(target.y-e.y,target.x-e.x),step=Math.min(speed*Math.min(dt,.05),navDistance(e,target));
@@ -208,9 +218,9 @@ export function updateEnemies(state, dt) {
         e.wanderTimer -= dt;
         if (!e.walkGoal||e.walkMode!=="wander"||e.wanderTimer<=0||navDistance(e,e.walkGoal)<10) {
           e.wanderTimer=2.8+Math.random()*3;e.walkMode="wander";
-          e.walkGoal=choosePedestrianGoal(state.world,e,e.angle+(Math.random()-.5)*2.2,130+Math.random()*90);
+          e.walkGoal=choosePedestrianGoal(state.world,e,e.angle+(Math.random()-.5)*2.2,130+Math.random()*90,true);
         }
-        movePedestrian(state,e,e.walkGoal,e.speed*.65,dt);
+        movePedestrian(state,e,e.walkGoal,e.speed*.65,dt,{preferSidewalks:true});
       }
     } else {
       const shouldEngage = e.aggro || (e.type === "gang" && dist < 320);

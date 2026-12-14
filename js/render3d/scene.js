@@ -211,7 +211,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   for(const [e,mesh] of energyMeshes)if(!activeEnergy.has(e)){mesh.dispose();energyMeshes.delete(e);}
   for(const e of energy)if(!energyMeshes.has(e)){const mesh=B.MeshBuilder.CreateLines("energy-ray",{points:e.points.map(p=>new B.Vector3(p.x*S,Number.isFinite(p.z)?p.z*S:1.27,p.y*S))},scene);mesh.color=rgb(e.type==="beam"?"#58f7ff":"#cb9aff");mesh.isPickable=false;energyMeshes.set(e,mesh);}
   const focus=worldTo3D(car?car.x:p.x,car?car.y:p.y),desiredDistance=(car?10:locked?(precision?4.2:6.1):precision?4.8:7.5)/Math.max(.75,Math.min(1.3,zoom));
-  const focusActor=car||p,volumes=cameraVolumes(state,car),groundLift=car?0:visualGroundHeight(state.world,p.x,p.y),baseHeight=(car?1.2:locked?3.08:precision?1.55:1.7)+groundLift;
+  const focusActor=car||p,volumes=cameraVolumes(state,car,focusActor),groundLift=car?0:visualGroundHeight(state.world,p.x,p.y),baseHeight=(car?1.2:locked?3.08:precision?1.55:1.7)+groundLift;
   const clearance=Math.max(.25,cameraBoomClearance(focusActor,yaw,desiredDistance,baseHeight,locked&&!car?baseHeight:Math.max(.35,baseHeight+Math.tan(pitch)*desiredDistance),volumes));
   // Snap inward on obstruction, ease outward when clear. Avoid interpolating the
   // camera across buildings during large turns: angle smoothing is done by the controller.

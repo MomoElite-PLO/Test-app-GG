@@ -10,6 +10,14 @@ export function pedestrianCost(x,y,cell=416){
  // Prefer them, and cross near intersections, but allow open plazas.
  return near>=49&&near<=83?1:near<48&&along>84?2.1:near<48?1.12:1.35;
 }
+// Cost along an unobstructed leg: direct shortcuts should not discard
+// sidewalk preferences by repeatedly cutting across a mid-block travel lane.
+export function pedestrianSegmentCost(a,b,cell=416){
+ const distance=Math.hypot(b.x-a.x,b.y-a.y);
+ const n=Math.max(1,Math.ceil(distance/12));let cost=0;
+ for(let i=0;i<n;i++){const t=(i+.5)/n;cost+=pedestrianCost(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,cell);}
+ return distance*cost/n;
+}
 export function makeRouter(world,size=4160,cell=416,step=terrainEnabled(world)?26:52,mode="foot",options={}){
  const n=Math.floor(size/step)+1,N=n*n,active=terrainEnabled(world),radius=options.radius??(mode==="vehicle"?18:15),limit=active?size-180:Math.min(size-24,(world.oceanX||size)-24);
  const blocked=new Uint8Array(N),budget=options.budget??N;

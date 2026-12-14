@@ -113,7 +113,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    const cafe=state.world.walkingSpeed?.anchors.cafe;
    const sidewalk=!!cafe&&Math.hypot(p.x-cafe.x,p.y-cafe.y)<430&&!intended;
    walkEye+=( (sidewalk?2.49:3.08)-walkEye)*(1-Math.exp(-dt*(intended?20:7)));
-   const volumes=cameraVolumes(state),lift=visualGroundHeight(state.world,p.x,p.y),eye=walkEye+lift;
+   const volumes=cameraVolumes(state,null,p),lift=visualGroundHeight(state.world,p.x,p.y),eye=walkEye+lift;
    const requested=(input.precisionAim?4.2:sidewalk?4.9:6.1)/Math.max(.75,Math.min(1.3,input.cameraScale||1)),clear=Math.max(.25,cameraBoomClearance(p,yaw,requested,eye,eye,volumes));
    boomDistance=boomDistance===null?clear:Math.min(clear,boomDistance+(clear-boomDistance)*(1-Math.exp(-dt*6)));
    const offset=cameraShoulderClearance(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),eye,volumes);
