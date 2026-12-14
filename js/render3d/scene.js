@@ -1,3 +1,4 @@
+import {environmentBox,setEnvironmentColliders,clearEnvironmentColliders} from "../physics/collision.js";
 import {createShorelineDeck,dryCoastActor,dryCoastPlant} from "./environment/shorelineDeck.js";
 import {WORLD_SIZE,CELL_SIZE} from "../core/config.js";
 import {renderWorld} from "../map/map.js";
@@ -21,6 +22,7 @@ import {npcLook,playerLook} from "../player/characterArt.js";
 import {WORLD_SCALE as S,worldTo3D,buildingHeight,modelYaw,cameraClearDistance,followAngle,lockedCameraPose,lockedShoulder,localStride} from "./coordinates.js";
 
 export function build3DScene(B,canvas,state,{compatibility=false}={}){
+ clearEnvironmentColliders(state.world);
  const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:false,stencil:true,disableWebGL2Support:false});
  let scene;
  try{
@@ -50,7 +52,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
  const districtEnabled=state.realismAssets===true && state.districtAssets!==false && !compatibility;
- const shorelineDeck=createShorelineDeck(B,scene,districtEnabled);
+ const shorelineDeck=createShorelineDeck(B,scene,districtEnabled,state.world);
  let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[]});}catch(error){console.warn("HD city renderer fallback",error);}
  if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
@@ -72,13 +74,14 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  });
 
  }
+ const palmBoxes=[];
  for(const p of state.world.palms){if(districtEnabled&&!dryCoastPlant(p.x,p.y))continue;if(cityArt&&p.y>=3*CELL_SIZE&&p.y<=5*CELL_SIZE&&p.x>9*CELL_SIZE-90)continue;if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
-  batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);
+  batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);palmBoxes.push(environmentBox(p.x,p.y,.34/S,.34/S,"palm-trunk"));
   for(let j=0;j<6;j++){const a=j*Math.PI/3,leaf=box("palm-leaf",.43,.12,1.8,j%2?"#3b8664":"#56a66c",x+Math.sin(a)*.72,h+.05,z+Math.cos(a)*.72);leaf.rotation.y=a;leaf.rotation.x=.28;batch(leaf,p.x,p.y);}
  }
  for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
- staticMeshes.clear();
+ staticMeshes.clear();setEnvironmentColliders(state.world,"base-palms",palmBoxes);
  let streets=null;try{streets=createStreets(B,scene,state.world);}catch(e){console.warn("Street art fallback",e);}
  const walkingLife=createWalkingLife(B,scene,state);
  const realismProps=createRealismProps(B,scene,state);
@@ -138,7 +141,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  }
  const automotive=vehicleFactory(B,scene);let vehicleFallback=false,transition=null,driverDisabled=compatibility,vehicleLimited=compatibility;const recovery=[];
  function recordRecovery(stage,error){const entry={stage,message:String(error?.message||error),time:state.time};recovery.push(entry);if(recovery.length>12)recovery.shift();console.warn("3D compatibility recovery",stage,error);}
- if(compatibility){automotive.disablePBR();lighting.disableDynamicShadows();}const wreckTimes=new WeakMap();
+ if(compatibility){automotive.disablePBR();lighting.disableDynamicShadows();}
  const offVehicle=events.on("vehicle:toggle",e=>{if(!e.vehicle||e.vehicle.wrecked){transition=null;return;}const v=e.vehicle,from=e.inVehicle?e.from:e.exit,side=from?((from.x-v.x)*Math.sin(v.angle)-(from.y-v.y)*Math.cos(v.angle)<0?"L":"R"):"L";transition={v,kind:e.inVehicle?"enter":"exit",from:from||{x:v.x,y:v.y},side,start:state.time};});
  function vehicle(v){if(!vehicleFallback)try{return automotive.create(v,Math.max(vehicleLimited?1:0,selectVehicleLOD(Math.hypot(v.x-state.player.x,v.y-state.player.y)*S,lighting.quality,2,v.id===state.player.inVehicleId)));}catch(e){console.warn("Vehicle art fallback",e);vehicleFallback=true;}return legacyVehicle(v);}
  function legacyVehicle(v){
@@ -191,8 +194,8 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
    disposeRig(m);actors.delete(e);
   }
   for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<(quality===0?12:20)?0:distance<(quality===0?28:quality===1?36:44)?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
-  for(const e of state.vehicles)if(e.wrecked&&!wreckTimes.has(e))wreckTimes.set(e,state.time);
-  const visibleCars=state.vehicles.filter(e=>near(e)&&(!e.wrecked||state.time-wreckTimes.get(e)<12));
+  
+  const visibleCars=state.vehicles.filter(near); // Solid wrecks must remain visible.
   sync(cars,visibleCars,vehicle,(m,e)=>{if(m.vehicleHD){try{m.update(e,dt,{active:e===car||e===transition?.v,quality,minimumLOD:vehicleLimited?1:0,distance:Math.hypot(e.x-p.x,e.y-p.y)*S,door:e===transition?.v?{part:"door"+transition.side,angle:tp?.door||0}:null});}catch(err){recordRecovery("vehicle-rig",err);disposeRig(m);const fallback=legacyVehicle(e);cars.set(e,fallback);place(fallback.root,e);}}else place(m.root,e);});
   safeDriverPresentation({playerModel,car,transition,tp,cars,state,allowDriver:!driverDisabled},err=>{driverDisabled=true;transition=null;recordRecovery("driver-pose",err);});
   // Shadow lists are rebuilt after rig replacement/disposal, not before.
@@ -240,6 +243,6 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  }
  return {render,pick,aimPoint,realismReport,districtReport,
   districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],
-  districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){shorelineDeck.dispose();districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
- }catch(e){scene?.dispose();engine.dispose();throw e;}
+  districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){clearEnvironmentColliders(state.world);shorelineDeck.dispose();districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ }catch(e){clearEnvironmentColliders(state.world);scene?.dispose();engine.dispose();throw e;}
 }

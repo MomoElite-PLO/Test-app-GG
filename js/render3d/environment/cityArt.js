@@ -1,3 +1,4 @@
+import {environmentBox,setEnvironmentColliders,groundedMeshColliders} from "../../physics/collision.js";
 import {dryCoastPlant} from "./shorelineDeck.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 import {replacesPilotPalm} from "./realismProps.js";
@@ -6,13 +7,13 @@ import {canTraverse} from "../../map/terrain.js";
 import {WORLD_SCALE as S,buildingHeight} from "../coordinates.js";
 import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,planShowcase,propPlan} from "./showcase.js";
 // Indexed vertex-color geometry, accumulated by world chunk and material.
-// The art renderer never changes the original map, navigation or collision.
+// Grounded scenery proxies are published separately from canonical buildings.
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const tint=(h,k)=>"#"+rgb(h).map(v=>Math.round(Math.max(0,Math.min(1,v*k))*255).toString(16).padStart(2,"0")).join("");
 const vsub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/(Math.hypot(...a)||1));
 export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
  const isolate=new Set(isolatedBuildings);let buildingOwner=null;
- const goldenLights=[],sheltered=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
+ const goldenLights=[],sheltered=[],colliders=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
  const useReal=world.realismAssets===true,hero=plan.shops.find(s=>s.showcase&&s.shopIndex===0);
  const heroPatio=useReal&&hero?props.filter(p=>p.kind==="cafe"&&p.y>=OCEAN_DRIVE.start&&p.y<OCEAN_DRIVE.start+CELL_SIZE).sort((a,b)=>Math.abs(a.y*S-(hero.face.z+hero.u))-Math.abs(b.y*S-(hero.face.z+hero.u)))[0]:null;
  let chunk="0,0",batchOverride=null;
@@ -303,8 +304,10 @@ export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
    }
   }
  }
- for(const p of world.palms||[]){if(!dryCoastPlant(p.x,p.y))continue;if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
+ for(const p of world.palms||[]){if(!dryCoastPlant(p.x,p.y))continue;if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);colliders.push(environmentBox(p.x,p.y,.31*.98/S,.31*.98/S,"palm-trunk"));}}
  for(const p of props){select(p.x,p.y);const x=p.x*S,z=p.y*S;
+  const dims={palm:[.68,.68],planter:[.56,.56],lamp:[.28,.28],bench:[.31,.92],bin:[.34,.34],cafe:[.60,.60],menu:[.075,.33],hydrant:[.34,.30],signal:[.13,.13]}[p.kind];
+  if(dims&&(p.kind!=="palm"||dryCoastPlant(p.x,p.y))){colliders.push(environmentBox(p.x,p.y,dims[0]/S,dims[1]/S,p.kind));if(p.kind==="cafe")for(const off of [-.47,.47])colliders.push(environmentBox(p.x,p.y+off/S,.29/S,.26/S,"cafe-chair"));}
   if(p.kind==="palm"&&dryCoastPlant(p.x,p.y)){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
   else if(p.kind==="planter"){cylinder(x,.22,z,.44,.28,.22,"#B98669");for(let j=0;j<5;j++){const a=j*1.256;polygon([[x,.40,z],[x+Math.cos(a)*.28,.66,z+Math.sin(a)*.28],[x+Math.cos(a+.6)*.20,.82,z+Math.sin(a+.6)*.20]],j%2?"#6A9A65":"#3F825E");}}
   else if(p.kind==="lamp"){cylinder(x,1.85,z,3.7,.045,.075,"#526472");cylinder(x,.12,z,.24,.11,.14,"#71838B");box(x,3.66,z,.42,.11,.13,"#526472");box(x+.20,3.59,z,.22,.075,.17,"#F4D9A1");}
@@ -317,10 +320,10 @@ export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
  }
  // Two distinctive gateway signs, inside the promenade rather than the road.
  for(const row of [3,5]){const x=(road+69)*S,z=(row*CELL_SIZE+(row===3?62:-62))*S;select(road,row*CELL_SIZE);const f={x,z,ux:0,uz:1,nx:-1,nz:0};cylinder(x,1.15,z-.52,2.3,.055,.07,"#6A8B92");cylinder(x,1.15,z+.52,2.3,.055,.07,"#6A8B92");trim(f,0,2.18,1.24,.46,.10,"#2C7478");sign(f,0,2.18,1.19,.42,12,.106);}
- return {chunks:[...chunks.values()],plan,props,practicalLights:goldenLights,sheltered,heroPatio};
+ return {chunks:[...chunks.values()],plan,props,colliders,practicalLights:goldenLights,sheltered,heroPatio};
 }
 export function createCityArt(B,scene,world,options={}){
- const {chunks,plan,props,practicalLights,sheltered,heroPatio}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
+ const {chunks,plan,props,colliders,practicalLights,sheltered,heroPatio}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
  const patioFallback=[];let patioContainer=null,disposed=false;
  let atlas;try{
  atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false);const c=atlas.getContext();
@@ -359,22 +362,25 @@ export function createCityArt(B,scene,world,options={}){
   const g=chunks[i];if(!g.indices.length)continue;
   const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();if(g.kind==="patio-fallback")patioFallback.push(m);if(g.buildingOwner!==null){const bin=isolatedMeshes.get(g.buildingOwner)??[];bin.push(m);isolatedMeshes.set(g.buildingOwner,bin);}
  }
+ setEnvironmentColliders(world,"city-art",colliders);
  const patioReady=heroPatio&&B.SceneLoader?.LoadAssetContainerAsync?(async()=>{
   try{
    await ensureGLTF(B);
    if(disposed)return;
    const href=asset("outdoor-table-chair-set-01.glb"),i=href.lastIndexOf("/");
    const container=await B.SceneLoader.LoadAssetContainerAsync(href.slice(0,i+1),href.slice(i+1),scene,undefined,".glb");
-   if(disposed){container.dispose();return;}
+   if(disposed||scene.isDisposed===true){container.dispose();return;}
    patioContainer=container;
    for(const node of container.rootNodes){node.position.x+=heroPatio.x*S;node.position.z+=heroPatio.y*S;node.position.y+=.095;}
    container.addAllToScene();
    for(const m of container.meshes){m.isPickable=false;m.checkCollisions=false;}
+   const fitted=groundedMeshColliders(container.meshes,"imported-patio",{maxSpan:64});
+   if(fitted.length){setEnvironmentColliders(world,"city-art",colliders.filter(b=>!(["cafe","cafe-chair"].includes(b.kind)&&Math.hypot(b.x+b.w/2-heroPatio.x,b.y+b.h/2-heroPatio.y)<12)));setEnvironmentColliders(world,"imported-patio",fitted);}
    for(const m of patioFallback)m.setEnabled(false);
    realism.patio=1;
   }catch{patioContainer?.dispose();patioContainer=null;}
  })():Promise.resolve();
  const realismReady=Promise.all([finishReady,patioReady]).then(()=>{if(!disposed){scene.metadata??={};scene.metadata.cafeRealism={...realism};}return {...realism};});
- return {meshes,plan,props,practicalLights,sheltered,realismReady,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
- }catch(error){for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas?.dispose();throw error;}
+ return {meshes,plan,props,practicalLights,sheltered,realismReady,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
+ }catch(error){setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas?.dispose();throw error;}
 }

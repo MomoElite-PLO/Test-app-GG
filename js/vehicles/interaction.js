@@ -1,10 +1,10 @@
 // Shared eligibility rules for the touch prompt and actual boarding.
-import { isTerrainSegmentClear, pointInAnyBuilding } from "../physics/collision.js";
+import { isTerrainSegmentClear, isEnvironmentSegmentClear, pointInAnyBuilding } from "../physics/collision.js";
 
 export function canBoardVehicle(world, player, vehicle) {
   if (vehicle.wrecked || Math.hypot(vehicle.x-player.x, vehicle.y-player.y) >= 64) return false;
   const radius = player.radius ?? 15;
-  if (!isTerrainSegmentClear(world, player, vehicle, "foot", radius)) return false;
+  if (!isTerrainSegmentClear(world, player, vehicle, "foot", radius)||!isEnvironmentSegmentClear(world,player,vehicle,radius)) return false;
   const distance = Math.hypot(vehicle.x-player.x, vehicle.y-player.y);
   const samples = Math.max(1, Math.ceil(distance / 5));
   for (let i = 1; i <= samples; i++) {
