@@ -17,6 +17,7 @@ export const STREET_PALETTES=Object.freeze({
 });
 export function planStreets(world){
  const wet=blockedRects("foot"),vehicleWet=[...blockedRects("vehicle"),...CROSSINGS],buildings=world.buildings.map(b=>({x1:b.x,y1:b.y,x2:b.x+b.w,y2:b.y+b.h})),patches=[],props=[],used=[];
+ const unified=world.realismAssets===true&&world.districtAssets===true;
  const onShowcase=(x,y)=>x>=9*C-72&&x<=9*C+90&&y>=3*C-H&&y<=5*C+H;
  function clear(a,road=false){return a.x1>=0&&a.y1>=0&&a.x2<=W&&a.y2<=W&&!(road?vehicleWet:wet).some(b=>overlap(a,b))&&!buildings.some(b=>overlap(a,b));}
  function patch(kind,x,y,w,h,color,height=.012,road=false,raised=false){const a=rect(x,y,w,h);if(w<=0||h<=0||!clear(a,road))return false;patches.push({...a,kind,color,height,raised});return true;}
@@ -26,8 +27,9 @@ export function planStreets(world){
  function segment(axis,fixed,start,end,palette,seed){
   const point=(u,v)=>axis==="v"?[fixed+v,u]:[u,fixed+v];
   const put=(kind,u,v,length,width,color,height,raised=false)=>{const [x,y]=point(u,v);return patch(kind,x,y,axis==="v"?width:length,axis==="v"?length:width,color,height,kind==="road",raised);};
-  for(let a=start;a<end;a+=32){const len=Math.min(32,end-a),u=a+len/2;const [x,y]=point(u,0);if(onShowcase(x,y))continue;
-   if(!put("road",u,0,len,R-1,palette.asphalt,.013))continue;
+  for(let a=start;a<end;a+=32){const len=Math.min(32,end-a),u=a+len/2;const [x,y]=point(u,0);if(onShowcase(x,y)&&!unified)continue;
+   if(!put("road",u,0,len,unified?R:R-1,unified?"#62676A":palette.asphalt,.013))continue;
+   if(onShowcase(x,y))continue;
    if(Math.floor((a-start)/32)%2===0)put("paint",u,0,15,1.6,"#D6B66C",.019);
    for(const side of [-1,1]){put("paint",u,side*(H-4),len,1.2,"#D8D9CC",.019);if(hash(seed+Math.floor(a))%5===0)put("detail",u,side*35,8,4,"#454B50",.020);}
   }
@@ -38,7 +40,7 @@ export function planStreets(world){
   const p=STREET_PALETTES[getDistrictForCell(col,row).id],x=col*C,y=row*C;
   if(col>0&&col<=9)segment("v",x,y+H,y+C-H,p,row*97+col*31);
   if(row>0&&col<9)segment("h",y,x+H,x+C-H,p,row*71+col*127);
-  if(row>0&&col>0&&col<=9&&!onShowcase(x,y))patch("road",x,y,R-1,R-1,p.asphalt,.013,true);
+  if(row>0&&col>0&&col<=9&&(!onShowcase(x,y)||unified))patch("road",x,y,unified?R:R-1,unified?R:R-1,unified?"#62676A":p.asphalt,.013,true);
   if(col===9||onShowcase(x+C/2,y+C/2)||ROAD_SITES[col+","+row]||OPEN_SITES[col+","+row]||LUXURY_SITES.includes(col+","+row)||PROPOSED_CLEAR_CELLS.includes(col+","+row)||col===4&&row===4)continue;
   // Four sidewalk ribbons; corner space and low tactile tiles stay inside
   // existing block edges, not on the road or inside building footprints.
@@ -154,7 +156,7 @@ export function planRealismGround(world, plan) {
  // is already a raised painted mesh; cutting gaps generated visual lanes.
  const asphalt={kind:"comparison-road",x1:X-H+.75,x2:X+H-.75,y1:N+.5,y2:N+C-.5,
    color:"#ffffff",height:.014,realism:"worn_asphalt"};
- return [...concrete,asphalt];
+ return world.districtAssets===true?concrete:[...concrete,asphalt];
 }
 function makeComparisonGroundMaterial(B,scene,kind,materials,textures){
  const m=new B.PBRMaterial("realism-ground-"+kind,scene);materials.push(m);
@@ -191,9 +193,10 @@ export function createStreets(B,scene,world){
  for(const road of plan.customRoads)for(let i=0;i<road.points.length-1;i++){const a=road.points[i],b=road.points[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1)continue;for(let t=2;t<d-2;t+=22){const l=Math.min(10,d-t),x=a.x+dx*t/d,y=a.y+dy*t/d;if(!canTraverse(x,y,{radius:2}))continue;const g=group(x,y,"detail"),nx=-dy/d*.7,nz=dx/d*.7,ex=x+dx*l/d,ez=y+dy*l/d;face(g,[[ (x+nx)*S,.022,(y+nz)*S],[(ex+nx)*S,.022,(ez+nz)*S],[(ex-nx)*S,.022,(ez-nz)*S],[(x-nx)*S,.022,(y-nz)*S]],[0,1,0],"#E5C782");}}
  try{
  const real=B.PBRMaterial&&B.Texture?planRealismGround(world,plan):[];
- for(const a of plan.patches)tile(a);
+ const unified=world.realismAssets===true&&world.districtAssets===true;
+ for(const a of plan.patches)tile(unified&&B.PBRMaterial&&B.Texture&&a.kind==="road"?{...a,color:"#ffffff",realism:"worn_asphalt",height:.014}:a);
  for(const a of real)tile(a);
- const realistic=new Map([...new Set(real.map(a=>a.realism))].map(kind=>[kind,makeComparisonGroundMaterial(B,scene,kind,materials,tex)]));
+ const realistic=new Map([...new Set([...real.map(a=>a.realism),...(unified&&B.PBRMaterial&&B.Texture?["worn_asphalt"]:[])])].map(kind=>[kind,makeComparisonGroundMaterial(B,scene,kind,materials,tex)]));
  const texture=grain(B,scene);tex.push(texture);
  const surface=new B.StandardMaterial("street-surface",scene),detail=new B.StandardMaterial("street-detail",scene);materials.push(surface,detail);
  for(const m of [surface,detail]){m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(.04,.04,.04);m.backFaceCulling=false;}surface.diffuseTexture=texture;

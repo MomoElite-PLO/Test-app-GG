@@ -1,7 +1,7 @@
 import { CELL_SIZE, ROAD_WIDTH } from "../../core/config.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
-import {pointInAnyBuilding} from "../../physics/collision.js";
+import {pointInAnyBuilding,setSceneryObstacles} from "../../physics/collision.js";
 import {canTraverse,canTraverseSegment} from "../../map/terrain.js";
 
 const own=(id,label,x,y,long,yaw=0)=>Object.freeze({id,label,x,y,long,yaw});
@@ -200,7 +200,8 @@ function scaleGLB(B,root,model,s){
  const bounds=pivot.getHierarchyBoundingVectors(),a=bounds.min,b=bounds.max;
  const longest=Math.max(b.x-a.x,b.y-a.y,b.z-a.z);
  if(!(longest>1e-5&&Number.isFinite(longest)))throw Error("Model lacks finite bounds");
- const k=s.long/longest;pivot.scaling.setAll(k);
+ const isBuilding=["wedding-palace","della-carshack"].includes(s.id),isCreature=["grinwick","ratchet-07"].includes(s.id),height=b.y-a.y,horizontal=Math.max(b.x-a.x,b.z-a.z);
+ const k=Math.min(s.long/longest,isBuilding?Math.min(8/Math.max(.01,height),s.long/Math.max(.01,horizontal)):isCreature?2.05/Math.max(.01,height):Infinity);pivot.scaling.setAll(k);
  pivot.position.set(-(a.x+b.x)*k/2,-a.y*k,-(a.z+b.z)*k/2);
  pivot.parent=root;
  root.rotation.y=s.yaw+(s.id==="della-carshack"?Math.PI:0);
@@ -232,6 +233,7 @@ export function createCityCameos(B,scene,state){
    if(dead){model.dispose();return;}
    row.container=model;row.root=root(row.site);model.addAllToScene();scaleGLB(B,row.root,model,row.site);
    if(row.item.id==="ratchet-07"){row.idle=model.animationGroups?.[0]??null;row.idle?.stop();}
+   row.root.setEnabled(true);for(const m of model.meshes)m.computeWorldMatrix(true);const bounds=row.root.getHierarchyBoundingVectors();row.solid={x:bounds.min.x/WORLD_SCALE,y:bounds.min.z/WORLD_SCALE,w:(bounds.max.x-bounds.min.x)/WORLD_SCALE,h:(bounds.max.z-bounds.min.z)/WORLD_SCALE,camera:true};row.root.setEnabled(false);
    row.state="loaded";
   }).catch(e=>{
    if(dead)return;
@@ -264,12 +266,12 @@ export function createCityCameos(B,scene,state){
   update(dt,p){if(dead||!p)return;dt=Math.max(0,Math.min(.1,Number(dt)||0));t+=dt;
    for(const row of rows){if(!row.site)continue;const near=d(p,row.site)<(row.item.long>8?520:305);if(near)load(row);const visible=near&&!!row.root;
     if(visible!==row.visible){if(visible)row.idle?.start(true);else row.idle?.stop();}
-    row.visible=visible;row.root?.setEnabled(near);}
+    row.visible=visible;row.root?.setEnabled(near);const box=row.solid||{x:row.site.x,y:row.site.y,r:Math.max(3,row.item.long*4),camera:true};setSceneryObstacles(state.world,"cameo:"+row.item.id,visible?[box]:[]);}
    tickAir(dt);
   },
   reviewAnchors(){return [...rows.flatMap(r=>r.site?[r.site.review]:[]),{...AIR}];},
   reviewFlyby(){if(dead)return false;forced=4;flyby=.20;tickAir(0);return true;},
   status(){return [...rows.map(r=>({id:r.item.id,label:r.item.label,state:r.state,path:r.info?"assets/realism/cameos/"+r.info.file:null,source:r.info?.source??"original project artwork",visible:r.visible,x:r.site?.x,y:r.site?.y,error:r.error})),{id:AIR.id,label:AIR.label,state:airStatus,path:"assets/realism/cameos/airplane.glb",source:LICENSED.airplane.source,error:airError,visible:!!air?.isEnabled()}];},
-  dispose(){dead=true;for(const r of rows){r.release?.();r.root?.dispose();r.container?.dispose();}releaseAir?.();airContainer?.dispose();air?.dispose();for(const mat of Object.values(M||{}))mat.dispose();}
+  dispose(){dead=true;for(const r of rows){setSceneryObstacles(state.world,"cameo:"+r.item.id,[]);r.release?.();r.root?.dispose();r.container?.dispose();}releaseAir?.();airContainer?.dispose();air?.dispose();for(const mat of Object.values(M||{}))mat.dispose();}
  };
 }

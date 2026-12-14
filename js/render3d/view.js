@@ -1,7 +1,7 @@
 import {configureEnvironment,getSettings} from "../environment/climate.js";
 import {loadBabylon} from "./loader.js";
 import {build3DScene} from "./scene.js";
-import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,lockedShoulder,cameraClearDistance,WORLD_SCALE} from "./coordinates.js";
+import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,lockedShoulder,cameraClearDistance,cameraObstacles,WORLD_SCALE} from "./coordinates.js";
 import {shotFromPose} from "../physics/spatialAim.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {smoothMotion,assistedAim} from "../core/touchMath.js";
@@ -112,9 +112,10 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    const cafe=state.world.walkingSpeed?.anchors.cafe;
    const sidewalk=!!cafe&&Math.hypot(p.x-cafe.x,p.y-cafe.y)<430&&!intended;
    walkEye+=( (sidewalk?2.49:3.08)-walkEye)*(1-Math.exp(-dt*(intended?20:7)));
-   const requested=(input.precisionAim?4.2:sidewalk?4.9:6.1)/Math.max(.75,Math.min(1.3,input.cameraScale||1)),clear=cameraClearDistance(p,yaw,requested,state.world.buildings);
+   const obstacles=cameraObstacles(state.world,p);
+   const requested=(input.precisionAim?4.2:sidewalk?4.9:6.1)/Math.max(.75,Math.min(1.3,input.cameraScale||1)),clear=cameraClearDistance(p,yaw,requested,obstacles);
    boomDistance=boomDistance===null?clear:Math.min(clear,boomDistance+(clear-boomDistance)*(1-Math.exp(-dt*6)));
-   const offset=lockedShoulder(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),state.world.buildings);
+   const offset=lockedShoulder(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),obstacles);
    const transitioning=boomShoulder!==null&&boomShoulder*offset<0;
    const candidate=boomShoulder===null?offset:boomShoulder+(offset-boomShoulder)*(1-Math.exp(-dt*12));
    boomShoulder=transitioning?lockedShoulder(p,yaw,boomDistance,candidate,state.world.buildings):Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(candidate));

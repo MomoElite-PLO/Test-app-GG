@@ -1,6 +1,13 @@
+import {setSceneryObstacles} from "../../physics/collision.js";
 import { WORLD_SCALE as S } from "../coordinates.js";
 import { ensureGLTF } from "../characters/assetLoader.js";
 
+export function fitBuildingDimensions(bounds,lot,floors){
+ const w=bounds.max.x-bounds.min.x,d=bounds.max.z-bounds.min.z,h=bounds.max.y-bounds.min.y;if(![w,d,h].every(v=>Number.isFinite(v)&&v>.01))return null;
+ const sx=lot.w*S/w,sz=lot.h*S/d,sy=(floors*2.8+.35)/h;
+ if(Math.max(sx,sz)/Math.min(sx,sz)>2.5)return null;
+ return {sx,sy,sz,height:floors*2.8+.35};
+}
 const records = [
   { id:"tevy-storefront", x:3690, y:1456, yaw:Math.PI/2, scale:[.54,.53,.46], offset:[-6,0,-.64], range:525, zone:"ocean-drive" },
   { id:"deco_hotel_3f", x:3671, y:1883, yaw:Math.PI/2, scale:[.85,.82,.53], range:550, zone:"ocean-drive", frontageOf:60 },
@@ -26,7 +33,7 @@ export const DISTRICT_REVIEW_ANCHORS=Object.freeze(angles.map(x=>Object.freeze(x
 
 export function createCityScenery(B,scene,state,{cityArt,streets}={}){
  const permitted=state?.realismAssets===true&&state.districtAssets!==false;
- const list=records.map(spec=>({spec,path:"assets/realism/district/"+spec.id+".glb",state:permitted?"pending":"disabled",error:null,container:null,root:null,meshes:0,near:false}));
+ const list=records.map(spec=>({spec,path:"assets/realism/district/"+spec.id+".glb",state:permitted?(spec.laneOnly?"unified-road":"pending"):"disabled",error:null,container:null,root:null,meshes:0,near:false}));
  let disposed=false,activeLoads=0;
  function start(rec){
   if(disposed||rec.state!=="pending")return;
@@ -62,6 +69,29 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     if(s.laneOnly&&/Concrete curbs and sidewalks/i.test(m.name))m.setEnabled(false);
    }
    asset.addAllToScene();
+   if(s.frontageOf!=null&&s.replaceBase){
+    // Compute source dimensions after its rotation, then fit the complete
+    // structure to the same world rectangle used by movement and camera.
+    heading.scaling.set(1,1,1);heading.position.set(0,0,0);heading.setEnabled(true);
+    for(const m of visible)m.computeWorldMatrix(true);
+    const bounds=heading.getHierarchyBoundingVectors(),lot=state.world.buildings[s.frontageOf],floors=Number(s.id.match(/_(\d)f/)?.[1]||2);
+    const fit=lot&&fitBuildingDimensions(bounds,lot,floors);if(!fit)throw Error("Imported proportions incompatible with collision lot");
+    // Existing replacements have quarter-turn orientation. Scale along local
+    // axes so world-axis bounds match without distorting storey height.
+    const quarter=Math.abs(Math.sin(s.yaw))>.7;
+    heading.scaling.set(quarter?fit.sz:fit.sx,fit.sy,quarter?fit.sx:fit.sz);
+    heading.computeWorldMatrix(true);for(const m of visible)m.computeWorldMatrix(true);
+    const fitted=heading.getHierarchyBoundingVectors();heading.position.set((lot.x+lot.w/2)*S-(fitted.min.x+fitted.max.x)/2,.015-fitted.min.y,(lot.y+lot.h/2)*S-(fitted.min.z+fitted.max.z)/2);
+    heading.setEnabled(rec.near);
+   }
+   if(s.zone==="ocean-drive"&&!s.replaceBase){
+    heading.setEnabled(true);for(const m of visible)m.computeWorldMatrix(true);
+    const b=heading.getHierarchyBoundingVectors(),box={x:b.min.x/S,y:b.min.z/S,w:(b.max.x-b.min.x)/S,h:(b.max.z-b.min.z)/S,camera:true};
+    // Facade overlays must not spill into the road; trim their ground-level
+    // depth or keep the existing facade if the whole source is unsuitable.
+    if(![box.x,box.y,box.w,box.h].every(Number.isFinite)||box.w<=0||box.h<=0||box.x+box.w>3744-48+4)throw Error("Facade extends into carriageway");
+    rec.solid=box;heading.setEnabled(rec.near);
+   }
    rec.state="loaded";
    if(s.replaceBase&&rec.near)cityArt?.showBaseBuilding?.(s.frontageOf,false);
   }).catch(err=>{
@@ -79,7 +109,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     const near=d<r.spec.range+(r.near?75:0);
     if(r.near!==near&&r.state==="loaded"&&r.spec.replaceBase)cityArt?.showBaseBuilding?.(r.spec.frontageOf,!near);
     r.near=near;
-    r.root?.setEnabled(r.near);
+    r.root?.setEnabled(r.near);setSceneryObstacles(state.world,"district:"+r.spec.id,r.near&&r.state==="loaded"&&r.solid?[r.solid]:[]);
     if(r.near&&r.state==="pending")candidate.push({r,d});
    }
    // The coastline detail is concentrated near review points, avoiding all
@@ -96,7 +126,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
    disposed=true;
    for(const r of list){
     if(r.spec.replaceBase)cityArt?.showBaseBuilding?.(r.spec.frontageOf,true);
-    r.container?.dispose();r.root?.dispose();r.container=r.root=null;
+    setSceneryObstacles(state.world,"district:"+r.spec.id,[]);r.container?.dispose();r.root?.dispose();r.container=r.root=null;
    }
   }
  };

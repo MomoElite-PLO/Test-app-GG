@@ -1,4 +1,5 @@
 // Original world simulation remains x/y in pixels. Babylon displays x/z in metres-like units.
+import {sceneryObstacles} from "../physics/collision.js";
 export const WORLD_SCALE=1/16;
 export function worldTo3D(x,y,height=0){return {x:x*WORLD_SCALE,y:height,z:y*WORLD_SCALE};}
 export function screenVector(x,y,yaw){const c=Math.cos(yaw),s=Math.sin(yaw);return {x:s*x-c*y,y:-c*x-s*y};}
@@ -8,13 +9,21 @@ export function buildingHeight(b,index=0){
  const base={downtown:18,ocean_beach:9,little_havana:5.2,docks:6.4,suburbs:3.6}[b.districtId]||5;
  return base*ratio;
 }
+// Swept camera capsule, using a padded segment/AABB intersection rather
+// than discrete samples that can skip thin poles and facade projections.
+export function cameraObstacles(world,player){
+ const near=b=>Math.hypot(b.x+b.w/2-player.x,b.y+b.h/2-player.y)<260+Math.hypot(b.w,b.h)/2;
+ const box=b=>b.r!=null?{x:b.x-b.r,y:b.y-b.r,w:b.r*2,h:b.r*2}:b;
+ return [...world.buildings,...sceneryObstacles(world).filter(b=>b.camera!==false).map(box),...(world.palms||[]).map(p=>box({...p,r:3}))].filter(near);
+}
+export function cameraSegmentFraction(x,y,dx,dy,buildings,pad=7){
+ let fraction=1;
+ for(const b of buildings){let lo=0,hi=1;for(const [p,d,min,max] of [[x,dx,b.x-pad,b.x+b.w+pad],[y,dy,b.y-pad,b.y+b.h+pad]]){if(Math.abs(d)<1e-9){if(p<min||p>max){lo=1;hi=0;break;}}else{const a=(min-p)/d,z=(max-p)/d;lo=Math.max(lo,Math.min(a,z));hi=Math.min(hi,Math.max(a,z));if(lo>hi)break;}}if(lo<=hi&&hi>=0)fraction=Math.min(fraction,Math.max(0,lo));}
+ return fraction;
+}
 export function cameraClearDistance(player,yaw,distance,buildings){
- // Conservative footprint check for camera only, never modifies physical collision.
- for(let d=.65;d<distance;d+=.35){
-  const x=player.x-Math.cos(yaw)*d/WORLD_SCALE,y=player.y-Math.sin(yaw)*d/WORLD_SCALE;
-  if(buildings.some(b=>x>b.x-4&&x<b.x+b.w+4&&y>b.y-4&&y<b.y+b.h+4))return Math.max(.65,d-.45);
- }
- return distance;
+ const dx=-Math.cos(yaw)*distance/WORLD_SCALE,dy=-Math.sin(yaw)*distance/WORLD_SCALE,f=cameraSegmentFraction(player.x,player.y,dx,dy,buildings);
+ return f===1?distance:Math.max(.30,f*distance-.22);
 }
 
 // Camera state is visual-only. Shortest-angle smoothing never spins the long way around.
@@ -54,22 +63,15 @@ export function mobileFollowTarget({mode="smart",manual=false,aiming=false,vehic
 export const AIM_PLANE=1.27;
 export const AIM_PITCH_MIN=-.78,AIM_PITCH_MAX=.85;
 export function lockedCameraPose(x,z,yaw,distance,pitch,shoulder,range=9,eyeHeight=3.08){
- const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.65,distance),r=Math.max(4,range),p=Math.max(AIM_PITCH_MIN,Math.min(AIM_PITCH_MAX,pitch));
+ const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.30,distance),r=Math.max(4,range),p=Math.max(AIM_PITCH_MIN,Math.min(AIM_PITCH_MAX,pitch));
  const position={x:x-c*d+s*shoulder,y:eyeHeight,z:z-s*d-c*shoulder};
  const target={x:x+c*r,y:position.y-Math.tan(p)*Math.hypot(d+r,shoulder),z:z+s*r};
  return {position,target,aim:{x:c,y:s},pitch:p};
 }
 export function lockedShoulder(player,yaw,dist,desired,buildings){
- // Clip shoulder offset as well as the central boom near walls.
- const c=Math.cos(yaw),s=Math.sin(yaw);
- const side=desired<0?-1:1;
- for(let magnitude=Math.abs(desired);magnitude>.05;magnitude-=.15){
-  const offset=magnitude*side;
-  let clear=true;
-  for(let i=1;i<=12;i++){const t=i/12,x=player.x+(-c*dist+s*offset)*t/WORLD_SCALE,y=player.y+(-s*dist-c*offset)*t/WORLD_SCALE;
-   if(buildings.some(b=>x>b.x-4&&x<b.x+b.w+4&&y>b.y-4&&y<b.y+b.h+4)){clear=false;break;}}
-  if(clear)return offset;
- }
+ const c=Math.cos(yaw),s=Math.sin(yaw),side=desired<0?-1:1;
+ for(let magnitude=Math.abs(desired);magnitude>.05;magnitude-=.10){const offset=magnitude*side;
+ if(cameraSegmentFraction(player.x,player.y,(-c*dist+s*offset)/WORLD_SCALE,(-s*dist-c*offset)/WORLD_SCALE,buildings)===1)return offset;}
  return 0;
 }
 export function lockedLookDelta(dx,dy,width,height,sensitivity=1,inverted=false,precision=false){

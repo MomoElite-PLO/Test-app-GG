@@ -1,5 +1,5 @@
 import { WORLD_SIZE } from "../core/config.js";
-import { canTraverse, canTraverseSegment, terrainEnabled } from "../map/terrain.js";
+import { canTraverse, canTraverseSegment, terrainEnabled, surfaceAt } from "../map/terrain.js";
 
 export function pointInAnyBuilding(x, y, buildings, padding = 0) {
   for (let i = 0; i < buildings.length; i++) {
@@ -89,7 +89,7 @@ export function findVehicleExit(world,car,radius=15,accept=()=>true){
 // not trunk size; a three-pixel proxy corresponds to the visible trunk.
 export function sceneryObstacles(world){return Object.values(world.solidScenery||{}).flat();}
 export function staticObstacleHit(world,x,y,radius){
- for(const p of world.palms||[])if(canTraverse(p.x,p.y,{radius:5})&&Math.hypot(x-p.x,y-p.y)<radius+3)return true;
+ for(const p of world.palms||[])if(surfaceAt(p.x,p.y)==="land"&&canTraverse(p.x,p.y,{radius:5})&&Math.hypot(x-p.x,y-p.y)<radius+3)return true;
  for(const b of sceneryObstacles(world)){if(b.r!=null){if(Math.hypot(x-b.x,y-b.y)<radius+b.r)return true;}else if(circleBoxHit(x,y,radius,b))return true;}
  return false;
 }

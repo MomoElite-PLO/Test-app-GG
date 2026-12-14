@@ -1,3 +1,4 @@
+import {setSceneryObstacles} from "../../physics/collision.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 
@@ -54,10 +55,10 @@ export function createRealismProps(B,scene,state){
     if(rec.s.id==="coconut-palm"&&!backup)backup=palmBackup(B,scene,rec.s);
     load(rec);
    }
-   rec.root?.setEnabled(near);
+   rec.root?.setEnabled(near);const radius=rec.s.id==="bench"?7:rec.s.id==="hydrant"?3:rec.s.id==="coconut-palm"?3:0;setSceneryObstacles(state.world,"realism:"+rec.s.id,near&&radius&&(rec.state==="loaded"||rec.s.id==="coconut-palm"&&backup)?[{x:rec.s.x,y:rec.s.y,r:radius,camera:rec.s.id==="coconut-palm"}]:[]);
   }
  },status:()=>records.map(({s,path,state,error})=>({id:s.id,x:s.x,y:s.y,state,path,error})),dispose(){
   killed=true;backup?.dispose();backup=null;
-  for(const r of records){r.root?.dispose();r.container?.dispose();r.root=null;r.container=null;}
+  for(const r of records){setSceneryObstacles(state.world,"realism:"+r.s.id,[]);r.root?.dispose();r.container?.dispose();r.root=null;r.container=null;}
  }};
 }
