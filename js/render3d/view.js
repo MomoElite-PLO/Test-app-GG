@@ -1,7 +1,7 @@
 import {configureEnvironment,getSettings} from "../environment/climate.js";
 import {loadBabylon} from "./loader.js";
 import {build3DScene} from "./scene.js";
-import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,lockedShoulder,cameraClearDistance,WORLD_SCALE} from "./coordinates.js";
+import {screenVector,movementIntent,followAngle,followTarget,swipeDelta,mobileFollowTarget,lockedLookDelta,AIM_PITCH_MIN,AIM_PITCH_MAX,lockedCameraPose,cameraVolumes,cameraBoomClearance,cameraShoulderClearance,visualGroundHeight,WORLD_SCALE} from "./coordinates.js";
 import {shotFromPose} from "../physics/spatialAim.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {smoothMotion,assistedAim} from "../core/touchMath.js";
@@ -106,20 +106,22 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    }
   },
   prepareShot(dt){
+   if(active)scene?.prepareEnvironment?.(dt);
    const p=state.player,locked=active&&input.isTouch&&mode==="locked"&&input.touchSettings?.swipeLook&&p.inVehicleId===null&&!state.gameOver&&!state.paused&&!modal();
    if(!locked){input.aim3d=null;lockedPose=null;boomDistance=boomShoulder=null;return;}
    const intended=!!input.precisionAim||!!input.isFiring?.();
    const cafe=state.world.walkingSpeed?.anchors.cafe;
    const sidewalk=!!cafe&&Math.hypot(p.x-cafe.x,p.y-cafe.y)<430&&!intended;
    walkEye+=( (sidewalk?2.49:3.08)-walkEye)*(1-Math.exp(-dt*(intended?20:7)));
-   const requested=(input.precisionAim?4.2:sidewalk?4.9:6.1)/Math.max(.75,Math.min(1.3,input.cameraScale||1)),clear=cameraClearDistance(p,yaw,requested,state.world.buildings);
+   const volumes=cameraVolumes(state),lift=visualGroundHeight(state.world,p.x,p.y),eye=walkEye+lift;
+   const requested=(input.precisionAim?4.2:sidewalk?4.9:6.1)/Math.max(.75,Math.min(1.3,input.cameraScale||1)),clear=Math.max(.25,cameraBoomClearance(p,yaw,requested,eye,eye,volumes));
    boomDistance=boomDistance===null?clear:Math.min(clear,boomDistance+(clear-boomDistance)*(1-Math.exp(-dt*6)));
-   const offset=lockedShoulder(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),state.world.buildings);
+   const offset=cameraShoulderClearance(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),eye,volumes);
    const transitioning=boomShoulder!==null&&boomShoulder*offset<0;
    const candidate=boomShoulder===null?offset:boomShoulder+(offset-boomShoulder)*(1-Math.exp(-dt*12));
-   boomShoulder=transitioning?lockedShoulder(p,yaw,boomDistance,candidate,state.world.buildings):Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(candidate));
+   boomShoulder=transitioning?cameraShoulderClearance(p,yaw,boomDistance,candidate,eye,volumes):Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(candidate));
    const intentionalAim=input.precisionAim||input.manualFiring||input.frameFirePulse||input.mouseDown||input.keys.has(" ");
-   lockedPose=lockedCameraPose(p.x*WORLD_SCALE,p.y*WORLD_SCALE,yaw,boomDistance,pitch+(intentionalAim||reduceSway?0:walkSway),boomShoulder,9,walkEye);
+   lockedPose=lockedCameraPose(p.x*WORLD_SCALE,p.y*WORLD_SCALE,yaw,boomDistance,pitch+(intentionalAim||reduceSway?0:walkSway),boomShoulder,9,eye);lockedPose.groundHeight=lift;
    input.aim3d=shotFromPose(state,lockedPose,yaw,state.weapons?getActiveWeapon(state)?.range:1600);
   },
   render(dt){
