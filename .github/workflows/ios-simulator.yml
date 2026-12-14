@@ -1,0 +1,29 @@
+name: iOS simulator build
+on:
+  push:
+    branches: [feature/vice-grid-ios-3d]
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile/ios
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install locked dependencies and sync 3D assets
+        run: |
+          npm ci --ignore-scripts
+          npm run ios:sync
+      - name: Compile unsigned simulator app
+        run: |
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ViceGridBuild" CODE_SIGNING_ALLOWED=NO build
+          test -d "$RUNNER_TEMP/ViceGridBuild/Build/Products/Debug-iphonesimulator/App.app"
