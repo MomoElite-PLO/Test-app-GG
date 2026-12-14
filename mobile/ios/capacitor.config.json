@@ -1,0 +1,10 @@
+{
+  "appId": "com.momoelite.vicegridvi",
+  "appName": "VICE GRID VI",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#090b16"
+  }
+}
+
