@@ -1,7 +1,8 @@
 // Small, bounded local cosmetic profiles: no stats or handling state.
+import { COAST_PAINT } from "../environment/walkingProgress.js";
 import { VEHICLE_CATALOG } from "./vehicleCatalog.js";
 
-export const PAINTS = Object.freeze({"":"Factory", "#ed5e74":"Coral", "#36b8ae":"Lagoon", "#1e2e50":"Midnight", "#a385db":"Blue Hour", "#ffcb72":"Sunset Gold"});
+export const PAINTS = Object.freeze({"":"Factory", "#ed5e74":"Coral", "#36b8ae":"Lagoon", "#1e2e50":"Midnight", "#a385db":"Blue Hour", "#ffcb72":"Sunset Gold", [COAST_PAINT]:"Coastal Amber"});
 export const TRIMS = Object.freeze({"":"Factory", "#23222b":"Carbon", "#bac7cb":"Satin Silver", "#ba8a59":"Bronze"});
 export const WHEELS = Object.freeze({"":"Factory", classic:"Heritage five-spoke", turbine:"Turbine", split:"Split spoke", luxury:"Grand Touring"});
 const models = new Set(VEHICLE_CATALOG.map(m => m.id));

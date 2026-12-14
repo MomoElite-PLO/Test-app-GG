@@ -1,3 +1,4 @@
+import {COAST_PAINT} from "../environment/walkingProgress.js";
 import {VEHICLE_CATALOG,vehicleSpec} from "./vehicleCatalog.js";
 import {openMotorStudio} from "../render3d/vehicles/showroom.js";
 import {PAINTS,TRIMS,WHEELS,FAVORITE_LIMIT,garageState,sanitizeBuild,unlockTier,buildSignature} from "./garage.js";
@@ -43,7 +44,7 @@ export const features=[{id:"vehicles:motor-studio",init({state,hud,events}){
   const wheel=select(Object.entries(WHEELS),wheel=>{cfg.build={...cfg.build,wheel};sync();});row("Wheels",wheel);
   row("Lighting",select([["studio","Studio"],["daylight","Daylight"]],light=>cfg.light=light));
   const equip=button("Equip for this model",()=>{
-   const build=sanitizeBuild(cfg.build);if(!build||unlockTier(build)>milestones())return;
+   const build=sanitizeBuild(cfg.build);if(!build||locked(build))return;
    state.garage.equipped[build.modelId]=build;updateCars();saveProfile(state);
    feedback.textContent="Equipped. This finish appears when you drive this model.";
    events?.emit("garage:equipped",{modelId:build.modelId});
@@ -70,10 +71,11 @@ export const features=[{id:"vehicles:motor-studio",init({state,hud,events}){
    }
   }
   const milestones=()=>state.activityProgress?.completed?.length||0;
+  const locked=build=>unlockTier(build)>milestones()||(build?.paint===COAST_PAINT&&!state.walkingDiscovery?.errandDone);
   function sync(){
    model.value=cfg.index;paint.value=cfg.build.paint;trim.value=cfg.build.trim;wheel.value=cfg.build.wheel;
-   const tier=unlockTier(cfg.build);equip.disabled=tier>milestones();
-   feedback.textContent=equip.disabled?"Preview only: complete "+tier+" different city "+(tier===1?"activity.":"activities."):"";
+   const tier=unlockTier(cfg.build);equip.disabled=locked(cfg.build);
+   feedback.textContent=(cfg.build.paint===COAST_PAINT&&!state.walkingDiscovery?.errandDone)?"Preview only: bring a postcard back to the Ocean Drive café.":equip.disabled?"Preview only: complete "+tier+" different city "+(tier===1?"activity.":"activities."):"";
   }
   const details=node("details");details.append(node("summary","Inspection · condition, panels and zoom"));
   row("Condition",select([[0,"Pristine"],[25,"Scratched"],[50,"Damaged"],[75,"Severe"],[100,"Wrecked"]],v=>cfg.damage=+v),details);

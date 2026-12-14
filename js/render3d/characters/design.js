@@ -12,7 +12,8 @@ export const OUTFITS=[
  {name:"Ocean Drive",style:"tropical",shirt:"#EF8979",pants:"#E7D1AE",accent:"#4F9D99",shoe:"#F2EBDB"},
  {name:"Vice Classic",style:"varsity",shirt:"#B83D4F",pants:"#42678D",accent:"#F1E1C8",shoe:"#DADDE1"},
  {name:"Street Athlete",style:"sport",shirt:"#EC9148",pants:"#344153",accent:"#E1E7EB",shoe:"#248D9C"},
- {name:"Downtown Executive",style:"suit",shirt:"#27354B",pants:"#27354B",accent:"#F3E9D8",shoe:"#463B35"}
+ {name:"Downtown Executive",style:"suit",shirt:"#27354B",pants:"#27354B",accent:"#F3E9D8",shoe:"#463B35"},
+ {name:"Coastal Walk",style:"casual",shirt:"#334e4c",pants:"#3d3835",accent:"#667369",shoe:"#414744"}
 ];
 export const HATS=["none","cap","hood","helmet","sunhat","bandana","crown","beanie"];
 export const SHOES=["Outfit default","Classic sneaker","High top","Runner","Loafer","Boot","Canvas","Deck shoe"];

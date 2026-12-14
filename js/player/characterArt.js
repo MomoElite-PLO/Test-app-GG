@@ -77,7 +77,7 @@ export const factionLooks=Object.freeze({
  look("Coastal response","#485A61","#303D46","#A7C4C6","armor","helmet","pack")]
 });
 export const playerLooks=Object.freeze([
- look("Neon runner","#00cbdc","#29364e","#ff4fd8","jacket"),look("Midnight","#34436b","#20283b","#8ae5ff","coat"),look("Ocean drive","#f3aa59","#365c73","#71e1d7","shirt","cap"),look("Vice classic","#df5a9b","#3c3852","#ffe29a","jacket"),look("Street sport","#81d7a0","#394353","#e6f6ae","tank","cap"),look("Executive","#e0d9cf","#353d4f","#bd91fa","suit")
+ look("Neon runner","#00cbdc","#29364e","#ff4fd8","jacket"),look("Midnight","#34436b","#20283b","#8ae5ff","coat"),look("Ocean drive","#f3aa59","#365c73","#71e1d7","shirt","cap"),look("Vice classic","#df5a9b","#3c3852","#ffe29a","jacket"),look("Street sport","#81d7a0","#394353","#e6f6ae","tank","cap"),look("Executive","#e0d9cf","#353d4f","#bd91fa","suit"),look("Coastal Walk","#334e4c","#3d3835","#667369","shirt")
 ]);
 export const DIRECTIONS=8;
 export function facing8(angle){return ((Math.round((Number.isFinite(angle)?angle:0)/(Math.PI/4))%8)+8)%8;}

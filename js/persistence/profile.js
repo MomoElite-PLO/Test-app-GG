@@ -1,3 +1,4 @@
+import {walkingProgress} from "../environment/walkingProgress.js";
 import { SAVE_KEY } from "../core/config.js";
 
 import {garageState} from "../vehicles/garage.js";
@@ -12,6 +13,7 @@ export function saveProfile(state) {
       weaponIndex: state.player.weaponIndex,
       garage: garageState(state.garage),
       activities: activityProgress(state.activityProgress),
+      walkingDiscovery: walkingProgress(state.walkingDiscovery),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
   } catch {
@@ -26,6 +28,7 @@ export function loadSavedProfile(state) {
     const saved = JSON.parse(raw);
     state.garage = garageState(saved.garage);
     state.activityProgress = activityProgress(saved.activities);
+    state.walkingDiscovery = walkingProgress(saved.walkingDiscovery);
     if (typeof saved.cash === "number") state.player.cash = saved.cash;
     if (typeof saved.kills === "number") state.player.kills = saved.kills;
     if (saved.appearance) {

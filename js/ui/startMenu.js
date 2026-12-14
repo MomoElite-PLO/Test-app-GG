@@ -3,7 +3,7 @@
 export const MENU_GROUPS=Object.freeze([
  {name:"Explore",items:[["btn-map","City map & GPS","Navigate to landmarks"],["plugin-btn-missions-activities","City activities","Find local challenges"],["plugin-btn-environment-living-city","World & graphics","Time, weather and rendering quality"]]},
  {name:"Customize",items:[["plugin-btn-player-wardrobe","Character studio","Outfits, skin, hair and accessories"],["plugin-btn-vehicles-motor-studio","Motor Studio","Preview and save vehicle builds"],["plugin-btn-weapons-arsenal","Arsenal & equipment","Weapon settings and upgrades"]]},
- {name:"Settings",items:[["plugin-btn-render3d","Camera & graphics","Camera mode and quality"],["plugin-btn-ui-controls","Touch controls","Sensitivity, joystick and camera"],["plugin-btn-ui-layout3d","Control layout","Position, size and handedness"],["btn-mute","Sound effects","Toggle game audio"],["plugin-btn-ios-haptics","iPhone haptics","Toggle touch feedback"]]}
+ {name:"Settings",items:[["plugin-btn-render3d","Camera & graphics","Camera mode and quality"],["plugin-btn-ui-controls","Touch controls","Sensitivity, joystick and camera"],["plugin-btn-ui-layout3d","Control layout","Position, size and handedness"],["btn-mute","Sound effects","Toggle game audio"],["plugin-btn-audio-walking","Street sound","Adjust street ambience and footsteps"],["plugin-btn-ios-haptics","iPhone haptics","Toggle touch feedback"]]}
 ]);
 export function menuSections(actions){
  const byId=new Map(actions.map(a=>[a.id,a])),seen=new Set(),sections=[];

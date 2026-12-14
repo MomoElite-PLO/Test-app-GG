@@ -8,11 +8,12 @@ import { features as effects } from "../effects/features.js";
 import { features as physics } from "../physics/features.js";
 import { features as missions } from "../missions/features.js";
 import { features as economy } from "../economy/features.js";
+import { walkingDiscoveryFeature } from "../environment/walkingDiscovery.js";
 import { features as environment } from "../environment/features.js";
 import { features as audio } from "../audio/features.js";
 import { features as persistence } from "../persistence/features.js";
 import { features as ui } from "../ui/features.js";
-export function createFeatureRuntime(context, descriptors = [map, player, weapons, vehicles, npcs, police, effects, physics, missions, economy, environment, audio, persistence, ui].flat()) {
+export function createFeatureRuntime(context, descriptors = [map, player, weapons, vehicles, npcs, police, effects, physics, missions, economy, environment, walkingDiscoveryFeature, audio, persistence, ui].flat()) {
   const hooks = [], ids = new Set();
   for (const feature of descriptors) {
     if (!feature || typeof feature.id !== "string" || !feature.id.includes(":") || typeof feature.init !== "function") throw new TypeError("Invalid feature descriptor");

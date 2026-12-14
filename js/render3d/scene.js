@@ -6,6 +6,7 @@ import {weaponSession} from "../weapons/sandboxSettings.js";
 import {getActiveWeapon} from "../weapons/selection.js";
 import {createStreets} from "./environment/streets.js";
 import {premiumLighting} from "./environment/premiumLighting.js";
+import {createWalkingLife} from "./environment/walkingLife.js";
 import {createCityArt} from "./environment/cityArt.js";
 import {vehicleFactory} from "./vehicles/runtime.js";
 import {transitionPose,selectVehicleLOD} from "./vehicles/motion.js";
@@ -73,11 +74,13 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
  staticMeshes.clear();
  let streets=null;try{streets=createStreets(B,scene,state.world);}catch(e){console.warn("Street art fallback",e);}
+ const walkingLife=createWalkingLife(B,scene,state);
  const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets});
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene);let hdUnavailable=false,shotQueued=false;
  const npcLooks=new WeakMap();function stableLook(e){let look=npcLooks.get(e);if(!look){look=npcLook(e.type,e.id,getDistrictAt(e.x,e.y).id);npcLooks.set(e,look);}return look;}
- const offShot=events.on("player:shoot",()=>{shotQueued=true;});
+ let readyUntil=-1;
+ const offShot=events.on("player:shoot",()=>{shotQueued=true;readyUntil=state.time+1.05;});
  function actor(e,isPlayer=false,lod=0){
   if(!hdUnavailable)try{return hd.create(e,{player:isPlayer,npcLook:isPlayer?null:stableLook(e),lod});}catch(err){hdUnavailable=true;console.warn("HD rig unavailable; using compatible character",err);}
   return legacyActor(e,isPlayer);
@@ -137,15 +140,16 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   ()=>{if(!car||!cars.get(car)?.vehicleHD)return false;const old=cars.get(car);disposeRig(old);const fallback=legacyVehicle(car);cars.set(car,fallback);place(fallback.root,car);return true;}
  ],e=>recordRecovery("frame",e));}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
-  const p=state.player;streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const p=state.player;walkingLife.update(dt,p);streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   if(transition&&(state.gameOver||transition.v.wrecked||(transition.kind==="enter"&&car!==transition.v)||(transition.kind==="exit"&&(car||Math.hypot(p.x-transition.from.x,p.y-transition.from.y)>14))))transition=null;
   const tp=transition?transitionPose(transition.kind,state.time-transition.start):null;if(tp?.done)transition=null;
   const gun=getActiveWeapon(state),dir=aim3d?.direction,elevation=dir?Math.atan2(dir.z,Math.hypot(dir.x,dir.y)):0;
+  const readyPose=!car&&!transition&&(playerAiming||precision||state.time<readyUntil);
   playerModel.root.scaling.set(1,1,1);if(playerModel.hd)playerModel.shadow.setEnabled(!car&&!transition);
   playerModel.root.setEnabled((!car||playerModel.hd&&!driverDisabled)&&(playerModel.hd||!state.gameOver));
-  if(playerModel.hd&&!(car&&driverDisabled)){try{playerModel.animate(p,dt,{armed:!car&&!transition,aiming:!car&&!transition&&(playerAiming||precision),locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
-  if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
+  if(playerModel.hd&&!(car&&driverDisabled)){try{playerModel.animate(p,dt,{armed:readyPose,aiming:!car&&!transition&&(playerAiming||precision),locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
+  if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.setEnabled(readyPose);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
   shotQueued=false;
   const maxDist=[790,1050,1350][quality],near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   // Existing NPC AI owns movement and life state; renderer owns short collapse poses.
@@ -191,6 +195,6 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  }
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
- return {render,pick,aimPoint,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+ return {render,pick,aimPoint,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){lighting.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }

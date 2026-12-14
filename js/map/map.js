@@ -24,6 +24,7 @@ import { curateWaterfront, canTraverse, PROPOSED_CLEAR_CELLS } from "./terrain.j
 import { renderProposedWaterways, drawWaterfrontGround } from "./terrain-preview.js";
 import { sampleClimate } from "../environment/climate.js";
 import { drawBuildingShadow,drawPalmShadow,drawSurfaceDetails,drawGroundAtmosphere } from "../environment/lighting.js";
+import { planWalkingSpeed } from "./walkingSpeed.js";
 import { drawHarbor } from "./harbor-v4.js";
 
 function mulberry32(seed) {
@@ -205,6 +206,7 @@ export function generateWorld(state) {
   }
 
   state.world.buildings = curateWaterfront(applyRoadGeometry(curateBuildings(buildings)));
+  state.world.walkingSpeed = planWalkingSpeed(state.world);
   state.world.terrainEnabled = true;
   state.world.palms = palms;
   state.world.pads = pads;

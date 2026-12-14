@@ -5,10 +5,12 @@ export function lightingProfile(c,q){
  const day=clamp(c.day,0,1),warm=clamp(c.twilight,0,1),cloud=clamp(c.cloud,0,1),night=1-day;
  let sky=[mix(.075,.43,day)+warm*.12,mix(.105,.65,day)-warm*.10,mix(.19,.82,day)-warm*.17].map(v=>clamp(v,0,1));
  if(c.mood==="afternoon")sky=[.54,.67,.81];
- if(c.mood==="blue")sky=[.105,.205,.40];
+ if(c.mood==="blue")sky=[.17,.24,.405];
+ if(c.mood==="night")sky=c.brightNight?[.095,.122,.186]:[.054,.072,.118];
+ const nightLift=c.mood==="night"&&c.brightNight?.14:0;
  const fogColor=sky.map((v,i)=>mix(v,[.52,.61,.65][i],c.fog*.64));
  const fogEnd=[78,116,145][q]*(1-.54*c.fog-.18*c.rain);
- return {sky,fogColor,fogStart:fogEnd*.40,fogEnd,hemi:(c.mood==="blue"?.52:mix(.39,1.0,day))*(1-cloud*.22),sun:(c.mood==="blue"?.29:mix(.14,1.52,day))*(1-cloud*.65),sunColor:c.mood==="afternoon"?[1,.74,.48]:c.mood==="blue"?[.64,.76,1]:[mix(.52,1,day),mix(.65,.93,day)-warm*.18,mix(.89,.80,day)-warm*.30],ambient:[mix(.19,.46,day),mix(.24,.49,day),mix(.35,.54,day)],lamp:c.mood==="blue"?.68:night*.84+warm*.08,wet:c.wetEffects===false?0:c.rain,water:[mix(.10,.28,day),mix(.21,.56,day),mix(.32,.66,day)],sunDirection:c.mood==="afternoon"?[.72,-.36,.38]:[Math.cos((c.hour-6)*Math.PI/12)*.70,-Math.max(.26,Math.sin((c.hour-6)*Math.PI/12)),.38],lightning:c.reduceFlash?0:c.lightning};
+ return {sky,fogColor,fogStart:fogEnd*.40,fogEnd,hemi:(c.mood==="blue"?.62:mix(.43,1.0,day)+nightLift)*(1-cloud*.22),sun:(c.mood==="blue"?.29:mix(.14,1.52,day))*(1-cloud*.65),sunColor:c.mood==="afternoon"?[1,.74,.48]:c.mood==="blue"?[.74,.82,1]:[mix(.52,1,day),mix(.65,.93,day)-warm*.18,mix(.89,.80,day)-warm*.30],ambient:[mix(.21,.46,day)+nightLift,mix(.24,.49,day)+nightLift,mix(.31,.54,day)+nightLift],lamp:c.mood==="blue"?.68:night*.84+warm*.08,wet:c.wetEffects===false?0:c.rain,water:[mix(.10,.28,day),mix(.21,.56,day),mix(.32,.66,day)],sunDirection:c.mood==="afternoon"?[.72,-.36,.38]:[Math.cos((c.hour-6)*Math.PI/12)*.70,-Math.max(.26,Math.sin((c.hour-6)*Math.PI/12)),.38],lightning:c.reduceFlash?0:c.lightning};
 }
 export function newAdaptive(){return {quality:1,average:16.7,samples:0,elapsed:0,slow:0,fast:0,scaleStep:0,scaleSlow:0,scaleFast:0};}
 export function adaptiveStep(a,ms,seconds,mode="auto"){
@@ -38,22 +40,24 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
  // Optional camera-centered sky gradient. Fallback is the scene clear color;
  // no HDR environment download, postprocess or render-to-texture pass.
  try{
-  if(B.MeshBuilder.CreateSphere){skyTex=new B.DynamicTexture("vice-sky-gradient",{width:256,height:128},scene,false);skyMat=new B.StandardMaterial("vice-sky",scene);skyMat.disableLighting=true;skyMat.backFaceCulling=false;skyMat.emissiveTexture=skyTex;skyMat.diffuseColor=new B.Color3(0,0,0);skyMat.specularColor=new B.Color3(0,0,0);skyMat.disableDepthWrite=true;skyDome=B.MeshBuilder.CreateSphere("vice-sky-dome",{diameter:270,segments:20},scene);skyDome.material=skyMat;skyDome.infiniteDistance=true;skyDome.isPickable=false;skyDome.fogEnabled=false;}
+  if(B.MeshBuilder.CreateSphere){skyTex=new B.DynamicTexture("vice-sky-gradient",{width:256,height:128},scene,false);skyMat=new B.StandardMaterial("vice-sky",scene);skyMat.disableLighting=true;skyMat.backFaceCulling=false;skyMat.emissiveTexture=skyTex;skyMat.diffuseColor=new B.Color3(0,0,0);skyMat.specularColor=new B.Color3(0,0,0);skyMat.disableDepthWrite=true;skyMat.fogEnabled=false;skyDome=B.MeshBuilder.CreateSphere("vice-sky-dome",{diameter:270,segments:20},scene);skyDome.material=skyMat;skyDome.infiniteDistance=true;skyDome.isPickable=false;skyDome.applyFog=false;}
  }catch(e){skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();skyDome=skyMat=skyTex=null;}
  // Bounded reusable point lights near the player. No per-lamp light allocation.
  try{for(let i=0;i<4;i++){const l=new B.PointLight("local-streetlight-"+i,new B.Vector3(0,3,0),scene);l.diffuse=new B.Color3(1,.76,.43);l.range=8;l.intensity=0;l.setEnabled(false);lights.push(l);}}catch(e){for(const l of lights)l.dispose();lights.length=0;}
- const lamps=[...(streets?.lamps||[]),...(cityArt?.props||[]).filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.2,y:3.59,z:p.y*S}))];
- const puddleSites=(streets?.plan?.patches||[]).filter((a,i)=>a.kind==="road"&&i%11===3).map((a,i)=>{
+ const lamps=[...(cityArt?.practicalLights||[]),...(streets?.practicalLights||[]),...(streets?.lamps||[]),...(cityArt?.props||[]).filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.2,y:3.59,z:p.y*S}))];
+ const awnings=[...(cityArt?.sheltered||[]),...(streets?.sheltered||[])];
+ const dry=(x,z)=>awnings.some(r=>x>=r.x1&&x<=r.x2&&z>=r.z1&&z<=r.z2);
+ const puddleSites=[...(streets?.wetSites||[]),...(streets?.plan?.patches||[]).filter((a,i)=>a.kind==="road"&&i%11===3).map((a,i)=>{
   const dx=a.x2-a.x1,dz=a.y2-a.y1,vertical=dx>dz,k=(i%2?1:-1)*.22;
   return {x:((a.x1+a.x2)*.5+(vertical?dx*k:0))*S,z:((a.y1+a.y2)*.5+(vertical?0:dz*k))*S,angle:vertical?0:Math.PI*.5};
- });
+ })].filter(p=>!dry(p.x,p.z));
  const puddles=[];let puddleMaterials=[],wetAt=-1,wetTier=-1;
  function releasePuddles(){for(const m of puddles)m.dispose();puddles.length=0;for(const m of puddleMaterials)m.dispose();puddleMaterials=[];}
  // Reuse six small ground patches. Tinted highlights are deliberately not render-to-texture mirrors.
  try{
   if(puddleSites.length&&B.MeshBuilder.CreateDisc){
    for(let i=0;i<2;i++){const m=new B.StandardMaterial("wet-road-shine-"+i,scene);m.disableLighting=true;m.disableDepthWrite=true;m.emissiveColor=color([.2,.3,.4]);puddleMaterials.push(m);}
-   for(let i=0;i<6;i++){const m=B.MeshBuilder.CreateDisc("wet-road-puddle-"+i,{radius:1,tessellation:9},scene);m.rotation.x=Math.PI/2;m.scaling.set(.32+i%3*.11,.75+i%2*.31,1);m.material=puddleMaterials[i%2];m.isPickable=false;m.setEnabled(false);puddles.push(m);}
+   for(let i=0;i<6;i++){const m=B.MeshBuilder.CreateDisc("wet-road-puddle-"+i,{radius:1,tessellation:8},scene);m.rotation.x=Math.PI/2;m.scaling.set(.32+i%3*.11,.75+i%2*.31,1);m.material=puddleMaterials[i%2];m.isPickable=false;m.setEnabled(false);puddles.push(m);}
   }
  }catch(e){releasePuddles();}
  function wetHighlights(focus,p){
@@ -64,12 +68,12 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
    const near=budget?puddleSites.map(site=>({site,d:(site.x-focus.x)**2+(site.z-focus.z)**2})).filter(s=>s.d<280).sort((a,b)=>a.d-b.d).slice(0,budget):[];
    for(let i=0;i<puddles.length;i++){
     const s=near[i]?.site,m=puddles[i];m.setEnabled(!!s);
-    if(s){m.position.set(s.x,.024,s.z);m.rotation.z=s.angle;}
+    if(s){m.position.set(s.x,.024,s.z);m.rotation.z=s.angle||0;m.scaling.x=s.width??(.22+i%3*.11);m.scaling.y=s.length??(.62+i%2*.34);}
    }
    wetAt=clock;wetTier=tier;
   }
   for(let i=0;i<puddleMaterials.length;i++){
-   const m=puddleMaterials[i];m.alpha=p.wet*(i?.21:.16);
+   const m=puddleMaterials[i];m.alpha=p.wet*(i?.16:.12);
    m.emissiveColor=color(p.sky.map((v,c)=>clamp(v*.64+p.lamp*(i?[.60,.35,.17]:[.13,.29,.40])[c],0,1)));
   }
  }
@@ -103,13 +107,22 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   quality=adaptiveStep(adaptive,ms,dt,mode);const scale=[1.85,1.35,1][quality]+adaptive.scaleStep*.13;if(scale!==lastScale){engine.setHardwareScalingLevel(scale);lastScale=scale;}setTier(quality);
   const c=sampleClimate(state,canvas),p=lightingProfile(c,quality);scene.clearColor=new B.Color4(...p.sky,1);scene.fogColor=color(p.fogColor);scene.fogStart=p.fogStart;scene.fogEnd=p.fogEnd;scene.ambientColor=color(p.ambient);
   sun.intensity=p.sun+p.lightning;sun.diffuse=color(p.sunColor);hemi.intensity=p.hemi;hemi.groundColor=color(p.ambient.map(v=>v*.60));sun.direction.set(...p.sunDirection);
-  if(skyDome&&(skyAt<0||clock-skyAt>1)){try{const ctx=skyTex.getContext(),css=v=>"rgb("+v.map(x=>Math.round(clamp(x,0,1)*255)).join(",")+")",g=ctx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(p.sky.map(v=>v*.54)));g.addColorStop(.47,css(p.sky));g.addColorStop(.64,css(p.fogColor.map((v,i)=>v+c.twilight*[.28,.11,.025][i]+c.day*.12)));g.addColorStop(1,css(p.fogColor.map(v=>v*.82)));ctx.fillStyle=g;ctx.fillRect(0,0,256,128);skyTex.update();skyAt=clock;}catch(e){skyDome.dispose();skyMat.dispose();skyTex.dispose();skyDome=skyMat=skyTex=null;}}
+  if(skyDome&&(skyAt<0||clock-skyAt>1)){try{const ctx=skyTex.getContext(),css=v=>"rgb("+v.map(x=>Math.round(clamp(x,0,1)*255)).join(",")+")",g=ctx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(p.sky.map(v=>v*.54)));g.addColorStop(.43,css(p.sky));g.addColorStop(.53,css(p.sky.map((v,i)=>v+(c.mood==="blue"?[.29,.18,.20][i]:c.twilight*[.21,.08,.025][i])+c.day*.10)));g.addColorStop(.66,css(p.fogColor.map((v,i)=>v+c.twilight*[.14,.07,.025][i])));g.addColorStop(1,css(p.fogColor.map(v=>v*.82)));ctx.fillStyle=g;ctx.fillRect(0,0,256,128);
+    // Subtle static wisps give a coast horizon room to breathe, one canvas upload per second at most.
+    const cloudAlpha=(c.mood==="blue"?.049:c.mood==="afternoon"?.04:.02)*(1-c.fog*.5);
+    for(let i=0;i<25;i++){
+     const x=(i*103+23)%256,y=37+(i*19)%31,w=18+(i*13)%58;
+     const edge=ctx.createLinearGradient(x-w,0,x+w,0);
+     edge.addColorStop(0,"rgba(202,175,183,0)");edge.addColorStop(.48,"rgba(202,175,183,"+cloudAlpha+")");edge.addColorStop(1,"rgba(202,175,183,0)");
+     ctx.fillStyle=edge;ctx.fillRect(x-w,y,w*2,1+i%4);
+    }
+    skyTex.update();skyAt=clock;}catch(e){skyDome.dispose();skyMat.dispose();skyTex.dispose();skyDome=skyMat=skyTex=null;}}
   if(sea){seaMat.diffuseColor=color(p.water);seaTex.uOffset=clock*.018%1;seaTex.vOffset=clock*.011%1;}
   if(streets?.surfaceMaterial){streets.surfaceMaterial.specularColor=color([.04+p.wet*.22,.04+p.wet*.22,.04+p.wet*.24]);streets.surfaceMaterial.specularPower=32+48*p.wet;}
   if(streets?.lampMaterial)streets.lampMaterial.emissiveColor=color([p.lamp,p.lamp*.74,p.lamp*.42]);
   wetHighlights(focus,p);
-  const count=[0,2,4][quality];if(clock-lampAt>.25||lampAt<0){near=count?lamps.map(l=>({...l,d:Math.hypot(l.x-focus.x,l.z-focus.z)})).filter(l=>l.d<23).sort((a,b)=>a.d-b.d).slice(0,4):[];lampAt=clock;}
-  for(let i=0;i<lights.length;i++){const l=lights[i],v=near[i];if(i<count&&v&&p.lamp>.04){l.position.set(v.x,v.y,v.z);l.intensity=p.lamp*1.1;l.setEnabled(true);}else{l.intensity=0;l.setEnabled(false);}}
+  const count=[0,2,4][quality];if(clock-lampAt>.25||lampAt<0){near=count?lamps.map(l=>({...l,d:Math.hypot(l.x-focus.x,l.z-focus.z)})).filter(l=>l.d<23).sort((a,b)=>(a.d-(a.kind==="cafe"?4:0))-(b.d-(b.kind==="cafe"?4:0))).slice(0,4):[];lampAt=clock;}
+  for(let i=0;i<lights.length;i++){const l=lights[i],v=near[i];if(i<count&&v&&p.lamp>.04){l.position.set(v.x,v.y,v.z);l.range=v.range??(v.kind==="cafe"?5.5:8);l.diffuse.set(1,v.kind==="cafe"?.69:.77,v.kind==="cafe"?.37:.49);l.intensity=p.lamp*(v.kind==="cafe"?1.30:1.04);l.setEnabled(true);}else{l.intensity=0;l.setEnabled(false);}}
   if(shadow){
    sun.position.set(focus.x-p.sunDirection[0]*35,Math.max(30,-p.sunDirection[1]*45),focus.z-p.sunDirection[2]*35);
    shadow.darkness=mix(.52,.24,c.day);
@@ -117,7 +130,7 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   }
   // Light rain uses a single camera-local line mesh, updated at 12 Hz.
   if(p.wet>.10&&quality>0&&(!rainMesh||clock-rainAt>.083)){
-   try{const n=quality===2?60:26,lines=[];if(rainMesh&&rainCount!==n){rainMesh.dispose();rainMesh=null;}for(let i=0;i<n;i++){const x=focus.x+Math.sin(i*7.13+clock*.71)*9,z=focus.z+Math.cos(i*3.27+clock*.57)*9,y=.4+((i*.73-clock*7)%6+6)%6;lines.push([new B.Vector3(x,y,z),new B.Vector3(x-.08,y-.44,z-.04)]);}rainMesh=B.MeshBuilder.CreateLineSystem("weather-rain",{lines,updatable:true,...(rainMesh?{instance:rainMesh}:{})},scene);rainCount=n;rainAt=clock;rainMesh.color=new B.Color3(.62,.79,.88);rainMesh.alpha=p.wet*.36;rainMesh.isPickable=false;}catch(e){rainMesh?.dispose();rainMesh=null;}
+   try{const n=quality===2?60:26,lines=[];for(let i=0;i<n;i++){const x=focus.x+Math.sin(i*7.13+clock*.71)*9,z=focus.z+Math.cos(i*3.27+clock*.57)*9,y=.4+((i*.73-clock*7)%6+6)%6;const y0=dry(x,z)?-1:y;lines.push([new B.Vector3(x,y0,z),new B.Vector3(x-.08,y0-.44,z-.04)]);}if(rainMesh&&rainCount!==lines.length){rainMesh.dispose();rainMesh=null;}if(!lines.length)return quality;rainMesh=B.MeshBuilder.CreateLineSystem("weather-rain",{lines,updatable:true,...(rainMesh?{instance:rainMesh}:{})},scene);rainCount=lines.length;rainAt=clock;rainMesh.color=new B.Color3(.62,.79,.88);rainMesh.alpha=p.wet*.36;rainMesh.isPickable=false;}catch(e){rainMesh?.dispose();rainMesh=null;}
   }else if((p.wet<=.10||quality===0)&&rainMesh){rainMesh.dispose();rainMesh=null;}
   return quality;
  }

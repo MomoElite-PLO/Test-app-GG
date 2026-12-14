@@ -20,3 +20,10 @@ test('lighting moods are distinct and disabling wet FX keeps simulation climate 
  assert.equal(configureEnvironment(s,{wetEffects:false,quality:'smooth'}).quality,'low');
  const c=sampleClimate(s);assert.ok(c.rain>0);assert.equal(lightingProfile(c,1).wet,0);
 });
+test('golden block drizzle is lighter than rain and bright night preserves dark sky',()=>{
+ const state={};
+ const pick=(weather,brightNight)=>{configureEnvironment(state,{time:'night',weather,brightNight});const c=sampleClimate(state);return {c,p:lightingProfile(c,1)}};
+ const dry=pick('clear',false),drizzle=pick('drizzle',false),rain=pick('rain',false),lift=pick('clear',true);
+ assert.ok(dry.p.wet<drizzle.p.wet&&drizzle.p.wet<rain.p.wet);
+ assert.ok(lift.p.hemi>dry.p.hemi&&lift.p.sky[2]<.2);
+});

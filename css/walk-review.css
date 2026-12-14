@@ -1,0 +1,15 @@
+/* Optional screenshot view. The normal HUD and all input remain unchanged. */
+html.vg-review-clean #hud-top-right,
+html.vg-review-clean #minimap-wrap,
+html.vg-review-clean #mobile-controls,
+html.vg-review-clean .vg35-dock,
+html.vg-review-clean #weapon-bar-wrap,
+html.vg-review-clean #toast-banner,
+html.vg-review-clean #active-weapon-pill,
+html.vg-review-clean .vg3-reticle,
+html.vg-review-clean .vg3-build,
+html.vg-review-clean .vg3-compass,
+html.vg-review-clean .vg-walk-discovery {
+  visibility:hidden !important;
+  pointer-events:none !important;
+}

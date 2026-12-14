@@ -16,6 +16,7 @@ import { createHud } from "./ui/hud.js";
 import { initIPhoneShell } from "./ios/iphoneShell.js";
 import { audio } from "./audio/audio.js";
 import { saveProfile } from "./persistence/profile.js";
+import { createWalkReview, moveToWalkAnchor } from "./core/walkReview.js";
 
 const canvas = document.getElementById("game-canvas");
 
@@ -30,6 +31,8 @@ window.addEventListener("resize", resizeCanvas);
 const state = createInitialState();
 generateWorld(state);
 spawnInitialVehicles(state);
+const reviewMode = !globalThis.Capacitor?.isNativePlatform?.() && new URLSearchParams(location.search).get("walk")==="1";
+if (reviewMode) moveToWalkAnchor(state,"crosswalk");
 
 const minimap = createMinimap();
 const hud = createHud(state, minimap);
@@ -45,12 +48,20 @@ const input = createInput(canvas, {
 const features = createFeatureRuntime({ state, events, hud, minimap, input, canvas });
 const view3d = create3DView({state,input,hud,canvas,events});
 const ios = initIPhoneShell({state,input,hud,events,audio,saveProfile});
+const walkingReview=reviewMode?createWalkReview(state,input,view3d):null;
+if(walkingReview){
+  const style=document.createElement("link");style.rel="stylesheet";
+  style.href=new URL("../css/walk-review.css",import.meta.url);
+  document.head.append(style);
+  walkingReview.api.mood("blue");
+}
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 4.2",
+  build: "3D 4.3 · Walking Speed",
   state,
   graphicsDiagnostics:()=>view3d.diagnostics(),
+  ...(walkingReview ? {walkingReview:walkingReview.api} : {}),
   events,
   hud,
   minimap,
@@ -65,10 +76,11 @@ function tick(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
   // A native lifecycle pause does not overwrite the game/menu pause state.
-  if (ios?.blocking()) { requestAnimationFrame(tick); return; }
+  if (ios?.blocking()) { walkingReview?.pause(); requestAnimationFrame(tick); return; }
   // Do not advance simulation behind the loading/error overlay.
-  if (!view3d.ready()) { requestAnimationFrame(tick); return; }
-  if (hud.isMenuOpen()) { input.sample(state,0); hud.update(); minimap.render(state,canvas); requestAnimationFrame(tick); return; }
+  if (!view3d.ready()) { walkingReview?.pause(); requestAnimationFrame(tick); return; }
+  if (hud.isMenuOpen()) { walkingReview?.pause(); input.sample(state,0); hud.update(); minimap.render(state,canvas); requestAnimationFrame(tick); return; }
+  walkingReview?.sample(now);
   state.time += dt;
 
   input.sample(state,dt);

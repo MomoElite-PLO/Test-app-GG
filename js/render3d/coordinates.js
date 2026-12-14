@@ -53,16 +53,18 @@ export function mobileFollowTarget({mode="smart",manual=false,aiming=false,vehic
 // Fixed shoulder boom: elevation rotates the center ray, not the camera position.
 export const AIM_PLANE=1.27;
 export const AIM_PITCH_MIN=-.78,AIM_PITCH_MAX=.85;
-export function lockedCameraPose(x,z,yaw,distance,pitch,shoulder,range=9){
+export function lockedCameraPose(x,z,yaw,distance,pitch,shoulder,range=9,eyeHeight=3.08){
  const c=Math.cos(yaw),s=Math.sin(yaw),d=Math.max(.65,distance),r=Math.max(4,range),p=Math.max(AIM_PITCH_MIN,Math.min(AIM_PITCH_MAX,pitch));
- const position={x:x-c*d+s*shoulder,y:3.08,z:z-s*d-c*shoulder};
+ const position={x:x-c*d+s*shoulder,y:eyeHeight,z:z-s*d-c*shoulder};
  const target={x:x+c*r,y:position.y-Math.tan(p)*Math.hypot(d+r,shoulder),z:z+s*r};
  return {position,target,aim:{x:c,y:s},pitch:p};
 }
 export function lockedShoulder(player,yaw,dist,desired,buildings){
  // Clip shoulder offset as well as the central boom near walls.
  const c=Math.cos(yaw),s=Math.sin(yaw);
- for(let offset=desired;offset>.05;offset-=.15){
+ const side=desired<0?-1:1;
+ for(let magnitude=Math.abs(desired);magnitude>.05;magnitude-=.15){
+  const offset=magnitude*side;
   let clear=true;
   for(let i=1;i<=12;i++){const t=i/12,x=player.x+(-c*dist+s*offset)*t/WORLD_SCALE,y=player.y+(-s*dist-c*offset)*t/WORLD_SCALE;
    if(buildings.some(b=>x>b.x-4&&x<b.x+b.w+4&&y>b.y-4&&y<b.y+b.h+4)){clear=false;break;}}

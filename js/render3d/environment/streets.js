@@ -3,6 +3,7 @@ import {getDistrictForCell} from "../../map/districts.js";
 import {blockedRects,canTraverse,PROPOSED_CLEAR_CELLS,CROSSINGS} from "../../map/terrain.js";
 import {ROAD_SITES,roadCenterlines} from "../../map/roads-v3.js";
 import {OPEN_SITES,LUXURY_SITES} from "../../map/layout.js";
+import {planWalkingSpeed} from "../../map/walkingSpeed.js";
 import {WORLD_SCALE as S} from "../coordinates.js";
 const H=R/2,overlap=(a,b)=>a.x1<b.x2&&a.x2>b.x1&&a.y1<b.y2&&a.y2>b.y1;
 const rect=(x,y,w,h)=>({x1:x-w/2,y1:y-h/2,x2:x+w/2,y2:y+h/2});
@@ -53,7 +54,8 @@ export function planStreets(world){
    if((row*3+col+side)%5===0){const [px,py]=point(270,side?3:-3);prop(col%2?"bin":"bollard",px,py,3,p);}
   }
  }
- return {patches,props,customRoads:roadCenterlines()};
+ const walk=world.walkingSpeed??planWalkingSpeed(world);
+ return {patches:[...patches,...walk.patches],props:[...props,...walk.props],customRoads:roadCenterlines()};
 }
 // Original high-frequency asphalt/paving texture; no image asset dependencies.
 // Ambient life is render-only: no additions to the save, traffic or actor pools.
@@ -143,8 +145,9 @@ export function createStreets(B,scene,world){
  const group=(x,y,kind)=>{const key=Math.floor(x/(2*C))+","+Math.floor(y/(2*C))+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
  function face(g,p,n,color){const i=g.p.length/3;for(const a of p){g.p.push(...a);g.n.push(...n);g.c.push(...rgb(color),1);g.uv.push(a[0]*.85,a[2]*.85);}g.i.push(i,i+1,i+2,i,i+2,i+3);}
- function tile(a){const g=group((a.x1+a.x2)/2,(a.y1+a.y2)/2,a.kind==="road"||a.kind==="walk"?"surface":"detail"),x=a.x1*S,z=a.y1*S,X=a.x2*S,Z=a.y2*S,y=a.height;
-  face(g,[[x,y,Z],[X,y,Z],[X,y,z],[x,y,z]],[0,1,0],a.color);
+ function tile(a){const g=group((a.x1+a.x2)/2,(a.y1+a.y2)/2,["road","walk","golden-slab","golden-asphalt-patch","golden-passage","golden-lookout"].includes(a.kind)?"surface":"detail"),x=a.x1*S,z=a.y1*S,X=a.x2*S,Z=a.y2*S,y=a.height;
+  const left=a.slope===1?.025:y,right=a.slope===-1?.025:y;
+  face(g,[[x,left,Z],[X,right,Z],[X,right,z],[x,left,z]],[0,1,0],a.color);
   if(a.raised){face(g,[[x,0,z],[x,0,Z],[x,y,Z],[x,y,z]],[-1,0,0],a.color);face(g,[[X,0,Z],[X,0,z],[X,y,z],[X,y,Z]],[1,0,0],a.color);face(g,[[x,0,Z],[X,0,Z],[X,y,Z],[x,y,Z]],[0,0,1],a.color);face(g,[[X,0,z],[x,0,z],[x,y,z],[X,y,z]],[0,0,-1],a.color);}
  }
  // Accent the existing curved/circular connectors using their canonical
@@ -161,10 +164,17 @@ export function createStreets(B,scene,world){
  lampMaterial=new B.StandardMaterial("street-lamp-glass",scene);lampMaterial.diffuseColor=B.Color3.FromHexString("#E9D4AD");materials.push(lampMaterial);
  const pieces=new Map();
  function part(p,mesh,mat,x,y,z){loose.push(mesh);mesh.position.set(x,y,z);mesh.material=mat;mesh.isPickable=false;const key=Math.floor(p.x/(2*C))+","+Math.floor(p.y/(2*C))+mat.name;if(!pieces.has(key))pieces.set(key,[]);pieces.get(key).push(mesh);}
- for(const p of plan.props){const x=p.x*S,z=p.y*S;if(p.kind==="lamp"){part(p,B.MeshBuilder.CreateCylinder("lamp-pole",{height:3.8,diameterTop:.075,diameterBottom:.14,tessellation:8},scene),metal,x,1.9,z);part(p,B.MeshBuilder.CreateBox("lamp-arm",{width:.52,height:.10,depth:.12},scene),metal,x+.18,3.74,z);part(p,B.MeshBuilder.CreateBox("lamp-lens",{width:.27,height:.075,depth:.18},scene),lampMaterial,x+.39,3.66,z);}
+ for(const p of plan.props){const x=p.x*S,z=p.y*S;if(p.kind==="lamp"||p.kind==="golden-lane-lamp"||p.kind==="golden-lookout-lamp"){part(p,B.MeshBuilder.CreateCylinder("lamp-pole",{height:3.8,diameterTop:.075,diameterBottom:.14,tessellation:8},scene),metal,x,1.9,z);part(p,B.MeshBuilder.CreateBox("lamp-arm",{width:.52,height:.10,depth:.12},scene),metal,x+.18,3.74,z);part(p,B.MeshBuilder.CreateBox("lamp-lens",{width:.27,height:.075,depth:.18},scene),lampMaterial,x+.39,3.66,z);}
+ else if(p.kind==="golden-rail-post"){part(p,B.MeshBuilder.CreateBox("overlook-post",{width:.095,height:1.03,depth:.095},scene),metal,x,.52,z);}
+ else if(p.kind==="golden-rail-run"){for(const h of [.44,1.0])part(p,B.MeshBuilder.CreateBox("overlook-rail",{width:.075,height:.075,depth:3.07},scene),metal,x,h,z);}
+ else if(p.kind==="golden-passage-cart"){
+  part(p,B.MeshBuilder.CreateBox("delivery-cart-bed",{width:.52,height:.08,depth:.46},scene),metal,x,.24,z);
+  part(p,B.MeshBuilder.CreateBox("delivery-cart-box",{width:.43,height:.28,depth:.38},scene),metal,x,.42,z);
+  for(const off of [-.19,.19])part(p,B.MeshBuilder.CreateBox("delivery-cart-handle",{width:.035,height:.64,depth:.045},scene),metal,x+off,.5,z+.21);
+ }
  else{const h=p.kind==="bin"?.65:.55;part(p,B.MeshBuilder.CreateCylinder(p.kind,{height:h,diameterTop:p.kind==="bin"?.30:.12,diameterBottom:p.kind==="bin"?.34:.15,tessellation:10},scene),metal,x,h/2,z);}}
  for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}else for(const m of list){m.freezeWorldMatrix();meshes.push(m);}}
  updateAmbient=addDistrictLife(B,scene,world,materials);
- return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
+ return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>["lamp","golden-lane-lamp","golden-lookout-lamp"].includes(p.kind)).map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
  }catch(e){for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }
