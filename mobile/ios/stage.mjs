@@ -32,7 +32,7 @@ for (const entry of ['index.html', 'js', 'css', 'assets']) {
 mkdirSync(join(web, 'vendor'));
 for (const { module, filename, asset, original, cdn } of sources) {
   copyFileSync(asset, join(web, 'vendor', filename));
-  const patched = original.replace(JSON.stringify(cdn), 'new URL("vendor/' + filename + '", document.baseURI).href');
+  const patched = original.replace(JSON.stringify(cdn), 'new globalThis.URL("vendor/' + filename + '", document.baseURI).href');
   if (patched === original) throw new Error('Could not patch ' + module);
   writeFileSync(join(web, module), patched);
   for (const [label, names] of [['LICENSE', ['license.md', 'LICENSE', 'LICENSE.md', 'LICENSE.txt']], ['NOTICE', ['NOTICE.md', 'NOTICE', 'NOTICE.txt']]]) {
