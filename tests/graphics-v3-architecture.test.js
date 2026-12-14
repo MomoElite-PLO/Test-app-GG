@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {architecturePlan,buildCityGeometry,cityMaterialProfile} from "../js/render3d/environment/cityArt.js";
+import {buildingHeight,WORLD_SCALE as S} from "../js/render3d/coordinates.js";
+const districts=["ocean_beach","downtown","little_havana","docks","suburbs"];
+const building=(districtId,index=0)=>({x:500+index*416,y:500,w:80,h:80,districtId});
+const world=buildings=>({buildings,terrainEnabled:true,pads:[],palms:[],barrels:[]});
+test("fifteen deterministic architectural families and district roof profiles",()=>{
+ const families=new Set();
+ for(const district of districts){const group=new Set();for(let i=0;i<120;i++){const b=building(district),a=architecturePlan(b,i);group.add(a.family);families.add(a.family);assert.equal(a.h,buildingHeight(b,i));assert.ok(a.wallTop>0&&a.wallTop<a.h&&a.baseH<=a.wallTop);}
+ assert.equal(group.size,3);}
+ assert.equal(families.size,15);
+});
+test("roof choices preserve canonical height and use flat roofs on small commercial homes",()=>{
+ const b=building("suburbs");const roofs=new Set(Array.from({length:30},(_,i)=>architecturePlan(b,i).roof));assert.ok(roofs.has("hip")&&roofs.has("gable")&&roofs.has("flat"));
+ for(let i=0;i<30;i++)assert.equal(architecturePlan(b,i,{commercial:true}).roof,"flat");
+});
+test("new geometry remains inside original building bounds and maximum height",()=>{
+ for(const district of districts){
+  for(let i=0;i<4;i++){
+   const b=building(district),buildings=[...Array.from({length:i},(_,j)=>({x:1500+j*120,y:1500,w:48,h:48,districtId:"suburbs"})),b],w=world(buildings);
+   const geo=buildCityGeometry(w,{isolatedBuildings:[i]});
+   const parts=geo.chunks.filter(c=>c.buildingOwner===i);assert.ok(parts.length>0);
+   for(const p of parts)for(let k=0;k<p.positions.length;k+=3){
+    const [x,y,z]=p.positions.slice(k,k+3);assert.ok(Number.isFinite(x)&&Number.isFinite(y)&&Number.isFinite(z));
+    assert.ok(x>=b.x*S-1e-6&&x<=(b.x+b.w)*S+1e-6&&z>=b.y*S-1e-6&&z<=(b.y+b.h)*S+1e-6,"footprint "+district);
+    assert.ok(y>=-1e-6&&y<=buildingHeight(b,i)+1e-6,"height "+district+" "+y);
+   }
+  }
+ }
+});
+test("architecture changes do not mutate source map or alter published prop collisions",()=>{
+ const w=world(districts.map((d,i)=>building(d,i))),before=JSON.stringify(w);
+ const old=buildCityGeometry(w,{architecture:false}),next=buildCityGeometry(w);
+ assert.equal(JSON.stringify(w),before);assert.deepEqual(next.colliders,old.colliders);assert.deepEqual(next.groundPatches,old.groundPatches);assert.equal(next.plan.shops.length,old.plan.shops.length);assert.equal(next.architectureBuildings.length,5);
+});
+test("batch topology, normals and UVs are finite and index-safe",()=>{
+ const w=world(districts.map((d,i)=>building(d,i)));const g=buildCityGeometry(w);
+ for(const c of g.chunks){const n=c.positions.length/3;assert.equal(c.normals.length,3*n);assert.equal(c.colors.length,4*n);assert.equal(c.uvs.length,2*n);assert.ok(c.indices.every(i=>i>=0&&i<n));assert.ok([...c.positions,...c.normals,...c.colors,...c.uvs].every(Number.isFinite));}
+});
+test("enhanced mode adds roof/metal finishes and compatibility mode keeps legacy building geometry",()=>{
+ const w=world([building("suburbs"),building("downtown",1)]),g=buildCityGeometry(w),legacy=buildCityGeometry(w,{enhanced:false});
+ assert.equal(legacy.architectureBuildings.length,0);assert.equal(g.architectureBuildings.length,2);assert.ok(g.chunks.some(c=>c.kind==="roof"));assert.ok(cityMaterialProfile("metal").metallic>0);assert.equal(cityMaterialProfile("roof").metallic,0);
+});
+test("architecture batching remains bounded compared to original for synthetic districts",()=>{
+ const w=world(districts.flatMap((d,j)=>Array.from({length:6},(_,i)=>({x:500+i*416,y:500+j*416,w:80,h:80,districtId:d}))));
+ const old=buildCityGeometry(w,{architecture:false}),next=buildCityGeometry(w);
+ const triangles=g=>g.chunks.reduce((n,c)=>n+c.indices.length/3,0);
+ assert.ok(triangles(next)<triangles(old)*2.2);assert.ok(next.chunks.length<old.chunks.length*2.2);
+});
