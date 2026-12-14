@@ -26,7 +26,7 @@ export function architecturePlan(b,index,{commercial=false,hero=false}={}){
  const roof=hero?"flat":district==="suburbs"&&!commercial?(family==="gable-home"?"gable":family==="hip-roof-home"?"hip":"flat"):district==="docks"&&family==="sawtooth-warehouse"?"sawtooth":district==="ocean_beach"||district==="downtown"?"stepped":"flat";
  const roofH=roof==="gable"||roof==="hip"?Math.min(h*.30,narrow*.19):roof==="sawtooth"?Math.min(h*.23,narrow*.14):roof==="stepped"?Math.min(h*.15,1.55):Math.min(.58,h*.12);
  const wallTop=h-roofH,baseH=Math.min(wallTop,commercial?3.35:district==="downtown"?3.25:district==="docks"?3.15:2.65);
- const inset=Math.min(.34,narrow*.055),baseInset=Math.min(.09,inset*.45);
+ const inset=Math.min(.34,Math.max(.13,narrow*.055)),baseInset=.085;
  return {district,family,front,w,d,h,roof,roofH,wallTop,baseH,inset,baseInset,commercial,hero};
 }
 export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,architecture=true}={}){
@@ -278,7 +278,7 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,arch
  }
  function entrance(f,width,height,frame,seed,{garage=false,industrial=false}={}){
   const w=Math.min(f.width-.34,width),h=Math.min(height,2.72);if(w<.48||h<.75)return;
-  panel(f,0,h/2,w+.10,h+.08,.016,frame);
+  panel(f,0,h/2+.04,w+.10,h+.08,.016,frame);
   if(garage||industrial){panel(f,0,h/2,w,h,.032,industrial?"#596A6C":"#A7A7A0");
    for(let j=1;j<Math.min(16,Math.floor(h/.15));j++)panel(f,0,j*h/Math.min(16,Math.floor(h/.15)),w-.06,.022,.041,"#737D7B");
    panel(f,0,h-.13,w-.05,.055,.05,"#444F52");
@@ -365,7 +365,9 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,arch
    if(!isShop){
     panel(ground,0,.16,ground.width,.29,.018,dark);
     if(district==="docks"){
-     if(primary)entrance(ground,ground.width*.57,baseH-.30,edge,seed,{industrial:true});
+     if(primary)entrance(ground,ground.width*(family==="logistics-depot"?.72:family==="industrial-workshop"?.44:.57),baseH-.30,edge,seed,{industrial:true});
+     if(family==="logistics-depot"){for(const u of [-ground.width*.39,ground.width*.39])panel(ground,u,baseH*.79,.18,.30,.044,"#D6AE67");}
+     if(family==="industrial-workshop"&&ground.width>4){for(const u of [-ground.width*.34,ground.width*.34])facadeWindow(ground,u,baseH*.66,.75,.64,edge,glass,seed);}
      // Repeating ribs break up the metal building at ground level.
      const count=Math.max(1,Math.min(12,Math.floor(ground.width/.75)));
      for(let k=0;k<count;k++){const u=(k+.5)*ground.width/count-ground.width/2;if(!primary||Math.abs(u)>ground.width*.32)panel(ground,u,baseH*.53,.045,baseH*.80,.032,dark,"metal");}
@@ -380,6 +382,8 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,arch
      if(primary&&district==="little_havana"&&ground.width>3.0){
       // Original abstract ceramic facade motif, shallow and noninteractive.
       for(let k=0;k<8;k++)panel(ground,(k-3.5)*.28,.47,.26,.19,.038,["#C99062","#2D7876","#D2B45F","#C5D6C7"][k%4],"tile");
+      if(family==="tropical-market"){panel(ground,0,baseH-.10,ground.width*.82,.15,.044,"#D5B675");for(let j=0;j<7;j++)panel(ground,(j-3)*ground.width/8,baseH-.10,ground.width/17,.14,.052,"#408C79");}
+      if(family==="havana-apartments"){for(const side of [-1,1])panel(ground,side*(ground.width*.45),baseH*.5,.12,baseH*.75,.055,edge);}
      }
     }
    }
@@ -397,7 +401,7 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,arch
      const u=(j-(count-1)/2)*gap,ww=Math.min(gap*.62,district==="docks"?1.65:1.28);
      const lit=hash(seed+floor*31+j)%7===0&&district!=="docks";
      facadeWindow(upper,u,y,ww,wh,fr,glass,seed+floor*31+j,{lit,shutter:primary&&district==="little_havana"&&gap>1.75,arch:district==="little_havana"&&family==="colonial-rowhouse"});
-     if(primary&&district==="ocean_beach"&&family!=="deco-hotel"&&floorH>1.55&&gap>1.1&&j%2===0)balcony(upper,u,y-wh*.57,Math.min(gap*.88,1.55),edge);
+     if(primary&&(district==="ocean_beach"&&family!=="deco-hotel"||district==="little_havana"&&family==="havana-apartments")&&floorH>1.55&&gap>1.1&&j%2===0)balcony(upper,u,y-wh*.57,Math.min(gap*.88,1.55),edge);
     }
     const bandY=baseH+(floor+1)*floorH-.07;
     panel(upper,0,bandY,upper.width,.10,.062,district==="ocean_beach"?tint(edge,1.08):dark);

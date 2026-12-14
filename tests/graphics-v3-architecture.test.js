@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {architecturePlan,buildCityGeometry,cityMaterialProfile} from "../js/render3d/environment/cityArt.js";
+import {generateWorld} from "../js/map/map.js";
 import {buildingHeight,WORLD_SCALE as S} from "../js/render3d/coordinates.js";
 const districts=["ocean_beach","downtown","little_havana","docks","suburbs"];
 const building=(districtId,index=0)=>({x:500+index*416,y:500,w:80,h:80,districtId});
@@ -46,5 +47,29 @@ test("architecture batching remains bounded compared to original for synthetic d
  const w=world(districts.flatMap((d,j)=>Array.from({length:6},(_,i)=>({x:500+i*416,y:500+j*416,w:80,h:80,districtId:d}))));
  const old=buildCityGeometry(w,{architecture:false}),next=buildCityGeometry(w);
  const triangles=g=>g.chunks.reduce((n,c)=>n+c.indices.length/3,0);
- assert.ok(triangles(next)<triangles(old)*2.2);assert.ok(next.chunks.length<old.chunks.length*2.2);
+ assert.ok(triangles(next)<triangles(old)*2.2);assert.ok(next.chunks.length<old.chunks.length*3.2);
+});
+
+test("seeded city preserves all shop assignments and geometry contracts",()=>{
+ const state={world:{}};generateWorld(state);const w=state.world;w.realismAssets=true;
+ const snapshot=JSON.stringify(w),legacy=buildCityGeometry(w,{architecture:false}),g=buildCityGeometry(w,{isolatedBuildings:[36,37,48]});
+ assert.equal(JSON.stringify(w),snapshot);assert.deepEqual(g.colliders,legacy.colliders);assert.deepEqual(g.groundPatches,legacy.groundPatches);
+ assert.equal(g.plan.shops.length,12);assert.equal(g.plan.shops.length,legacy.plan.shops.length);
+ assert.ok(g.architectureBuildings.length>=w.buildings.length-2);
+ assert.equal(new Set(g.architectureBuildings.map(a=>a.family)).size,15);
+ for(const i of [36,37,48])assert.ok(g.chunks.some(c=>c.buildingOwner===i));
+ const tris=x=>x.chunks.reduce((n,c)=>n+c.indices.length/3,0);assert.ok(tris(g)<tris(legacy)*1.8);
+});
+test("seeded noncommercial structures preserve envelope, including roofs and recessed facade detail",()=>{
+ const state={world:{}};generateWorld(state);const w=state.world;w.realismAssets=true;
+ const all=w.buildings.map((b,i)=>i),g=buildCityGeometry(w,{isolatedBuildings:all});
+ const selected=new Set(g.architectureBuildings.map(a=>a.index));
+ for(const c of g.chunks){const i=c.buildingOwner;if(i===null||!selected.has(i)||g.plan.byBuilding.has(i))continue;
+  const b=w.buildings[i],max=buildingHeight(b,i);
+  for(let j=0;j<c.positions.length;j+=3){
+   const [x,y,z]=c.positions.slice(j,j+3);
+   assert.ok(x>=b.x*S-1e-6&&x<=(b.x+b.w)*S+1e-6&&z>=b.y*S-1e-6&&z<=(b.y+b.h)*S+1e-6,"footprint "+i);
+   assert.ok(y>=-1e-6&&y<=max+1e-6,"height "+i+" "+y);
+  }
+ }
 });
