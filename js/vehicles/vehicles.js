@@ -4,7 +4,7 @@ import { CELL_SIZE, GRID_COLS, GRID_ROWS, WORLD_SIZE } from "../core/config.js";
 import { audio } from "../audio/audio.js";
 import { sampleClimate } from "../environment/climate.js";
 import { events } from "../core/events.js";
-import { isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
+import { isMovementClear, isTerrainSegmentClear, isEnvironmentClear, isEnvironmentSegmentClear, findVehicleExit } from "../physics/collision.js";
 import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
@@ -17,7 +17,7 @@ let nextVehicleId = 1;
 // Three swept circles approximate the oriented chassis conservatively while
 // preserving the original terrain and wall query contracts.
 export function vehicleFootprint(v,x=v.x,y=v.y,angle=v.angle||0){const radius=vehicleClearance(v),offset=Math.max(0,(v.w||52)/2-radius);return [-offset,0,offset].map(t=>({x:x+Math.cos(angle)*t,y:y+Math.sin(angle)*t,radius}));}
-function footprintClear(world,v,x,y,angle,previous=null){const now=vehicleFootprint(v,x,y,angle),old=previous&&vehicleFootprint(v,previous.x,previous.y,previous.angle);return now.every((p,i)=>p.x>=24&&p.x<=WORLD_SIZE-180&&p.y>=24&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"vehicle",p.radius)&&(!old||isTerrainSegmentClear(world,old[i],p,"vehicle",p.radius)));}
+function footprintClear(world,v,x,y,angle,previous=null){const now=vehicleFootprint(v,x,y,angle),old=previous&&vehicleFootprint(v,previous.x,previous.y,previous.angle);return now.every((p,i)=>p.x>=24&&p.x<=WORLD_SIZE-180&&p.y>=24&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"vehicle",p.radius)&&(!old||(isTerrainSegmentClear(world,old[i],p,"vehicle",p.radius)&&isEnvironmentSegmentClear(world,old[i],p,p.radius))));}
 
  
 // Oriented chassis rectangles use each model's length, width and heading.
@@ -199,6 +199,16 @@ export function updateVehicles(state, input, dt) {
   dt=Math.min(.05,dt);
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
+    // Static scenery is built after parked vehicles spawn. Recover an
+    // overlapping vehicle to a nearby safe pose; never push another car.
+    if(!vehicleFootprint(v).every(p=>isEnvironmentClear(state.world,p.x,p.y,p.radius))){
+      let safe=null;
+      for(let d=4;d<=128&&!safe;d+=4)for(let n=0;n<16;n++){
+        const a=n*Math.PI/8,x=v.x+Math.cos(a)*d,y=v.y+Math.sin(a)*d;
+        if(footprintClear(state.world,v,x,y,v.angle)&&firstVehicleContact(state.vehicles,v,{x,y},{x,y},v.angle)===null){safe={x,y};break;}
+      }
+      if(safe){v.x=safe.x;v.y=safe.y;v.speed=0;resetDriving(v);}
+    }
     const previous={x:v.x,y:v.y,angle:v.angle};
     if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;resetDriving(v);continue;}
 
