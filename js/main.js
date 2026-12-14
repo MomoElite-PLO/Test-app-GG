@@ -30,6 +30,10 @@ window.addEventListener("resize", resizeCanvas);
 // Initialize core game state & world
 const state = createInitialState();
 generateWorld(state);
+// The branch defaults to the confined asset pilot; -- assets=0 restores the old art.
+const assetParams = new URLSearchParams(location.search);
+state.realismAssets = assetParams.get("assets") !== "0";
+state.world.realismAssets = state.realismAssets;
 spawnInitialVehicles(state);
 const reviewMode = !globalThis.Capacitor?.isNativePlatform?.() && new URLSearchParams(location.search).get("walk")==="1";
 if (reviewMode) moveToWalkAnchor(state,"crosswalk");
@@ -58,9 +62,10 @@ if(walkingReview){
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 4.3 · Walking Speed",
+  build: "3D 4.3 · Ocean Drive Asset Pilot",
   state,
   graphicsDiagnostics:()=>view3d.diagnostics(),
+  realismReport:()=>view3d.realismReport?.()??{status:state.realismAssets?"loading":"disabled"},
   ...(walkingReview ? {walkingReview:walkingReview.api} : {}),
   events,
   hud,

@@ -1,7 +1,7 @@
 name: iOS simulator build
 on:
   push:
-    branches: [feature/vice-grid-ios-3d, feature/vice-grid-walking-speed]
+    branches: [feature/vice-grid-ios-3d, feature/vice-grid-walking-speed, feature/vice-grid-realism-assets]
 permissions:
   contents: read
 jobs:

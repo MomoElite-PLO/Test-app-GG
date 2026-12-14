@@ -139,13 +139,49 @@ function addDistrictLife(B,scene,world,materials){
  return update;
 }
 function grain(B,scene){const t=new B.DynamicTexture("street-grain",{width:128,height:128},scene,true),ctx=t.getContext();ctx.fillStyle="#FFFFFF";ctx.fillRect(0,0,128,128);for(let i=0;i<1700;i++){const n=hash(i*53+7),v=220+n%36;ctx.fillStyle="rgb("+v+","+v+","+v+")";ctx.fillRect(n%128,(n>>>8)%128,1+(n%2),1);}t.update();return t;}
+// Comparison scope is one foreground stretch; these are visual surfaces only.
+export function planRealismGround(world, plan) {
+ if(world.realismAssets!==true)return [];
+ const X=9*C,N=3*C;
+ // Put the finish on top of the existing showcase top surfaces, below
+ // its painted stripes, tactile dots, high grout seams and curb edges.
+ const concrete=[-1,1].map(side=>{
+  const center=X+side*(H+8);
+  return {kind:"comparison-sidewalk",x1:center-7.95,x2:center+7.95,
+   y1:N+H+.4,y2:N+C-H-.4,color:"#ffffff",height:.0915,realism:"concrete_pavement"};
+ });
+ // One uninterrupted carriageway per reference block. The centre stripe
+ // is already a raised painted mesh; cutting gaps generated visual lanes.
+ const asphalt={kind:"comparison-road",x1:X-H+.75,x2:X+H-.75,y1:N+.5,y2:N+C-.5,
+   color:"#ffffff",height:.014,realism:"worn_asphalt"};
+ return [...concrete,asphalt];
+}
+function makeComparisonGroundMaterial(B,scene,kind,materials,textures){
+ const m=new B.PBRMaterial("realism-ground-"+kind,scene);materials.push(m);
+ const map=(suffix,linear)=>{
+  const t=new B.Texture(new URL("../../../assets/realism/ground/"+kind+"-"+suffix+".jpg",import.meta.url).href,scene);
+  textures.push(t);t.gammaSpace=!linear;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;
+  t.anisotropicFilteringLevel=4;return t;
+ };
+ m.albedoTexture=map("albedo",false);
+ m.bumpTexture=map("normal",true);m.bumpTexture.level=kind==="concrete_pavement"?.46:.37;
+ m.metallicTexture=map("roughness",true);
+ m.useRoughnessFromMetallicTextureAlpha=false;
+ m.useRoughnessFromMetallicTextureGreen=true;
+ m.useMetallnessFromMetallicTextureBlue=false;
+ m.metallic=0;m.roughness=.91;m.backFaceCulling=false;
+ m.albedoColor=B.Color3.FromHexString(kind==="concrete_pavement"?"#f0e3d6":"#e8e7e5");
+ m.specularIntensity=.32;
+ return m;
+}
 export function createStreets(B,scene,world){
  const plan=planStreets(world),groups=new Map(),meshes=[],materials=[],tex=[];
  let lampMaterial,updateAmbient;const loose=[];
  const group=(x,y,kind)=>{const key=Math.floor(x/(2*C))+","+Math.floor(y/(2*C))+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
- function face(g,p,n,color){const i=g.p.length/3;for(const a of p){g.p.push(...a);g.n.push(...n);g.c.push(...rgb(color),1);g.uv.push(a[0]*.85,a[2]*.85);}g.i.push(i,i+1,i+2,i,i+2,i+3);}
- function tile(a){const g=group((a.x1+a.x2)/2,(a.y1+a.y2)/2,["road","walk","golden-slab","golden-asphalt-patch","golden-passage","golden-lookout"].includes(a.kind)?"surface":"detail"),x=a.x1*S,z=a.y1*S,X=a.x2*S,Z=a.y2*S,y=a.height;
+ function face(g,p,n,color){const i=g.p.length/3;for(const a of p){g.p.push(...a);g.n.push(...n);g.c.push(...rgb(color),1);const uv=g.realism?(g.kind==="concrete_pavement"?.43:.28):.85;g.uv.push(a[0]*uv,a[2]*uv);}g.i.push(i,i+1,i+2,i,i+2,i+3);}
+ function tile(a){const g=group((a.x1+a.x2)/2,(a.y1+a.y2)/2,a.realism??(["road","walk","golden-slab","golden-asphalt-patch","golden-passage","golden-lookout"].includes(a.kind)?"surface":"detail")),x=a.x1*S,z=a.y1*S,X=a.x2*S,Z=a.y2*S,y=a.height;
+  if(a.realism)g.realism=true;
   const left=a.slope===1?.025:y,right=a.slope===-1?.025:y;
   face(g,[[x,left,Z],[X,right,Z],[X,right,z],[x,left,z]],[0,1,0],a.color);
   if(a.raised){face(g,[[x,0,z],[x,0,Z],[x,y,Z],[x,y,z]],[-1,0,0],a.color);face(g,[[X,0,Z],[X,0,z],[X,y,z],[X,y,Z]],[1,0,0],a.color);face(g,[[x,0,Z],[X,0,Z],[X,y,Z],[x,y,Z]],[0,0,1],a.color);face(g,[[X,0,z],[x,0,z],[x,y,z],[X,y,z]],[0,0,-1],a.color);}
@@ -154,11 +190,14 @@ export function createStreets(B,scene,world){
  // centerlines only; retain the atlas road surface, use dashed paint ribbons.
  for(const road of plan.customRoads)for(let i=0;i<road.points.length-1;i++){const a=road.points[i],b=road.points[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1)continue;for(let t=2;t<d-2;t+=22){const l=Math.min(10,d-t),x=a.x+dx*t/d,y=a.y+dy*t/d;if(!canTraverse(x,y,{radius:2}))continue;const g=group(x,y,"detail"),nx=-dy/d*.7,nz=dx/d*.7,ex=x+dx*l/d,ez=y+dy*l/d;face(g,[[ (x+nx)*S,.022,(y+nz)*S],[(ex+nx)*S,.022,(ez+nz)*S],[(ex-nx)*S,.022,(ez-nz)*S],[(x-nx)*S,.022,(y-nz)*S]],[0,1,0],"#E5C782");}}
  try{
+ const real=B.PBRMaterial&&B.Texture?planRealismGround(world,plan):[];
  for(const a of plan.patches)tile(a);
+ for(const a of real)tile(a);
+ const realistic=new Map([...new Set(real.map(a=>a.realism))].map(kind=>[kind,makeComparisonGroundMaterial(B,scene,kind,materials,tex)]));
  const texture=grain(B,scene);tex.push(texture);
  const surface=new B.StandardMaterial("street-surface",scene),detail=new B.StandardMaterial("street-detail",scene);materials.push(surface,detail);
  for(const m of [surface,detail]){m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(.04,.04,.04);m.backFaceCulling=false;}surface.diffuseTexture=texture;
- for(const [key,g] of groups){const m=new B.Mesh("street-"+key,scene);meshes.push(m);const vd=new B.VertexData();vd.positions=g.p;vd.normals=g.n;vd.colors=g.c;vd.uvs=g.uv;vd.indices=g.i;vd.applyToMesh(m,false);m.material=g.kind==="surface"?surface:detail;m.useVertexColors=true;m.hasVertexAlpha=false;m.isPickable=false;m.receiveShadows=true;m.freezeWorldMatrix();}
+ for(const [key,g] of groups){const m=new B.Mesh("street-"+key,scene);meshes.push(m);const vd=new B.VertexData();vd.positions=g.p;vd.normals=g.n;vd.colors=g.c;vd.uvs=g.uv;vd.indices=g.i;vd.applyToMesh(m,false);m.material=realistic.get(g.kind)??(g.kind==="surface"?surface:detail);m.useVertexColors=!g.realism;m.hasVertexAlpha=false;m.isPickable=false;m.receiveShadows=true;m.freezeWorldMatrix();}
  // Furniture is batched by material/cell; nearby lamp points drive the light pool.
  const metal=new B.StandardMaterial("street-metal",scene);metal.diffuseColor=B.Color3.FromHexString("#53676D");materials.push(metal);
  lampMaterial=new B.StandardMaterial("street-lamp-glass",scene);lampMaterial.diffuseColor=B.Color3.FromHexString("#E9D4AD");materials.push(lampMaterial);
