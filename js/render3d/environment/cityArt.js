@@ -5,15 +5,33 @@ import {replacesPilotPalm} from "./realismProps.js";
 import {CELL_SIZE,ROAD_WIDTH} from "../../core/config.js";
 import {canTraverse} from "../../map/terrain.js";
 import {WORLD_SCALE as S,buildingHeight} from "../coordinates.js";
-import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,planShowcase,propPlan} from "./showcase.js";
+import {SHOPS,PALETTES,OCEAN_DRIVE,hash,faceOf,frontageSide,planShowcase,propPlan} from "./showcase.js";
 // Indexed vertex-color geometry, accumulated by world chunk and material.
 // Grounded scenery proxies are published separately from canonical buildings.
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
 const tint=(h,k)=>"#"+rgb(h).map(v=>Math.round(Math.max(0,Math.min(1,v*k))*255).toString(16).padStart(2,"0")).join("");
 const vsub=(a,b)=>a.map((x,i)=>x-b[i]),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],unit=a=>a.map(x=>x/(Math.hypot(...a)||1));
-export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={}){
+// Original modular architectural grammar. Every roof and added building
+// detail stays at or below the existing canonical height; no new map cells.
+const ARCH_FAMILIES=Object.freeze({
+ ocean_beach:["deco-hotel","streamline-apartments","coastal-condo"],
+ downtown:["glass-office","stone-office","setback-tower"],
+ little_havana:["colonial-rowhouse","tropical-market","havana-apartments"],
+ docks:["sawtooth-warehouse","logistics-depot","industrial-workshop"],
+ suburbs:["gable-home","hip-roof-home","modern-ranch"]
+});
+export function architecturePlan(b,index,{commercial=false,hero=false}={}){
+ const district=ARCH_FAMILIES[b.districtId]?b.districtId:"suburbs",family=ARCH_FAMILIES[district][hash(index*29+19)%3];
+ const w=b.w*S,d=b.h*S,h=buildingHeight(b,index),narrow=Math.min(w,d),front=frontageSide(b);
+ const roof=hero?"flat":district==="suburbs"&&!commercial?(family==="gable-home"?"gable":family==="hip-roof-home"?"hip":"flat"):district==="docks"&&family==="sawtooth-warehouse"?"sawtooth":district==="ocean_beach"||district==="downtown"?"stepped":"flat";
+ const roofH=roof==="gable"||roof==="hip"?Math.min(h*.30,narrow*.19):roof==="sawtooth"?Math.min(h*.23,narrow*.14):roof==="stepped"?Math.min(h*.15,1.55):Math.min(.58,h*.12);
+ const wallTop=h-roofH,baseH=Math.min(wallTop,commercial?3.35:district==="downtown"?3.25:district==="docks"?3.15:2.65);
+ const inset=Math.min(.34,Math.max(.13,narrow*.055)),baseInset=.085;
+ return {district,family,front,w,d,h,roof,roofH,wallTop,baseH,inset,baseInset,commercial,hero};
+}
+export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,architecture=true}={}){
  const isolate=new Set(isolatedBuildings);let buildingOwner=null;
- const goldenLights=[],sheltered=[],colliders=[],groundPatches=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
+ const goldenLights=[],sheltered=[],colliders=[],groundPatches=[],architectureBuildings=[],chunks=new Map(),plan=planShowcase(world),props=propPlan(world);
  const useReal=world.realismAssets===true,allPlaster=useReal&&enhanced,hero=plan.shops.find(s=>s.showcase&&s.shopIndex===0);
  const heroPatio=useReal&&hero?props.filter(p=>p.kind==="cafe"&&p.y>=OCEAN_DRIVE.start&&p.y<OCEAN_DRIVE.start+CELL_SIZE).sort((a,b)=>Math.abs(a.y*S-(hero.face.z+hero.u))-Math.abs(b.y*S-(hero.face.z+hero.u)))[0]:null;
  let chunk="0,0",batchOverride=null;
@@ -21,7 +39,7 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={})
  function group(kind){const key=chunk+":"+kind+(buildingOwner===null?"":":"+buildingOwner);if(!chunks.has(key))chunks.set(key,{kind,buildingOwner,positions:[],normals:[],colors:[],uvs:[],indices:[]});return chunks.get(key);}
  function polygon(points,color,kind="solid",uv=null){
   const g=group(batchOverride||kind),i=g.positions.length/3,n=unit(cross(vsub(points[1],points[0]),vsub(points[2],points[0]))),col=rgb(color);if(Math.hypot(...n)<.1){if(points.length===4){polygon([points[0],points[2],points[3]],color,kind,uv?[uv[0],uv[2],uv[3]]:null);}return;}
-  points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||[0,0]));});
+  points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||(kind==="roof"?[p[0]*.62,p[2]*.62]:[0,0])));});
   for(let j=1;j<points.length-1;j++)g.indices.push(i,i+j,i+j+1);
  }
  function box(x,y,z,w,h,d,color,kind="solid"){
@@ -37,7 +55,7 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={})
  function cylinder(x,y,z,height,top,bottom,color,n=10){
   for(let j=0;j<n;j++){const a=j*2*Math.PI/n,b=(j+1)*2*Math.PI/n,pt=(t,r,h)=>[x+Math.cos(t)*r,y+h,z+Math.sin(t)*r];polygon([pt(a,bottom,-height/2),pt(a,top,height/2),pt(b,top,height/2),pt(b,bottom,-height/2)],color);polygon([[x,y+height/2,z],pt(b,top,height/2),pt(a,top,height/2)],tint(color,1.06));}
  }
- function shell(x,z,w,d,h,color,rounded=false){
+ function shell(x,z,w,d,h,color,rounded=false,baseY=0,finishOverride=null){
   const b=Math.min(.12,w*.04,d*.04);let p=[[-w/2+b,-d/2],[w/2-b,-d/2],[w/2,-d/2+b],[w/2,d/2-b],[w/2-b,d/2],[-w/2+b,d/2],[-w/2,d/2-b],[-w/2,-d/2+b]];
   if(rounded){
    const r=Math.min(.62,w*.15,d*.15);p=[];
@@ -48,9 +66,9 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={})
   }
   let wallU=0;
   for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],pt=(v,y)=>[x+v[0],y,z+v[1]],len=Math.hypot(b[0]-a[0],b[1]-a[1])*.5;
-   const finish=allPlaster?"scanned-plaster":rounded?(useReal?"scanned-plaster":"stucco"):"solid";
-   const uv=allPlaster?[[wallU+len,0],[wallU,0],[wallU,h*.5],[wallU+len,h*.5]]:rounded?[[0,0],[1,0],[1,h*.45],[0,h*.45]]:null;
-   polygon([pt(b,0),pt(a,0),pt(a,h),pt(b,h)],!rounded&&i%2?tint(color,.96):color,finish,uv);wallU+=len;
+   const finish=finishOverride||(allPlaster?"scanned-plaster":rounded?(useReal?"scanned-plaster":"stucco"):"solid");
+   const span=h-baseY,uv=allPlaster||finishOverride?[[wallU+len,0],[wallU,0],[wallU,span*.5],[wallU+len,span*.5]]:rounded?[[0,0],[1,0],[1,span*.45],[0,span*.45]]:null;
+   polygon([pt(b,baseY),pt(a,baseY),pt(a,h),pt(b,h)],!rounded&&i%2?tint(color,.96):color,finish,uv);wallU+=len;
   }
   polygon(p.slice().reverse().map(v=>[x+v[0],h,z+v[1]]),tint(color,.86));
  }
@@ -230,10 +248,182 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={})
   // Small wall lamps and door threshold stay on facade edge.
   for(const side of [-1,1]){trim(f,u+side*(doorW/2+.08),doorH-.15,.09,.17,.13,"#E0BB7E",.08);}
  }
+
+ // Architectural details use inset planes and shallow relief, inside the
+ // existing solid footprint. Upper floor inset provides real facade depth.
+ function insetFace(b,side,inset){
+  const f=faceOf(b,side);return {...f,x:f.x-f.nx*inset,z:f.z-f.nz*inset,width:Math.max(.1,f.width-2*inset)};
+ }
+ function facadeWindow(f,u,y,w,h,frame,glass,seed,{shutter=false,arch=false,lit=false,glassWall=false}={}){
+  if(w<.24||h<.32)return;
+  const fw=Math.min(.12,w*.12),fh=Math.min(.10,h*.10);
+  panel(f,u,y,w+fw,h+fh,.018,frame);
+  if(arch&&h>w*.6){
+   const r=Math.min(w*.46,h*.32),low=y-h/2,top=y+h/2-r,points=[fp(f,u-w/2,low,.035),fp(f,u+w/2,low,.035)];
+   for(let k=0;k<=8;k++){const a=k*Math.PI/8;points.push(fp(f,u+Math.cos(a)*w/2,top+Math.sin(a)*r,.035));}
+   polygon(points,glass,"glass");
+  }else panel(f,u,y,w,h,.036,glass,"glass");
+  if(lit){panel(f,u,y,w*.90,h*.88,.040,"#DBB77F","window-lit");panel(f,u,y-h*.26,w*.90,.055,.046,"#766552");}
+  else if(!glassWall){
+   // Deterministic curtains and subdued glazing highlights, no transparent
+   // doorway or interior access implied.
+   const shade=hash(seed)%3;if(shade!==0)panel(f,u+(shade===1?-1:1)*w*.31,y,w*.23,h*.86,.041,shade===1?"#9BA9A5":"#798C91","glass");
+  }
+  panel(f,u,y,.028,h,.047,frame);
+  if(!glassWall)panel(f,u,y-h*.48,w+.13,.045,.053,frame);
+  if(shutter){for(const side of [-1,1]){
+    const v=u+side*(w*.5+.12);panel(f,v,y,.19,h,.045,"#47756B","cloth");
+    for(let j=1;j<=5;j++)panel(f,v,y-h*.5+j*h/6,.17,.018,.050,"#76948A");
+   }}
+ }
+ function entrance(f,width,height,frame,seed,{garage=false,industrial=false}={}){
+  const w=Math.min(f.width-.34,width),h=Math.min(height,2.72);if(w<.48||h<.75)return;
+  panel(f,0,h/2+.04,w+.10,h+.08,.016,frame);
+  if(garage||industrial){panel(f,0,h/2,w,h,.032,industrial?"#596A6C":"#A7A7A0");
+   for(let j=1;j<Math.min(16,Math.floor(h/.15));j++)panel(f,0,j*h/Math.min(16,Math.floor(h/.15)),w-.06,.022,.041,"#737D7B");
+   panel(f,0,h-.13,w-.05,.055,.05,"#444F52");
+  }else{
+   panel(f,0,h/2,w,h,.032,"#46595D","glass");
+   panel(f,0,h*.30,w*.90,h*.40,.04,seed%2?"#6D7772":"#8F7563");
+   panel(f,w*.34,h*.46,.035,.13,.053,"#D8BC87");
+   panel(f,0,h+.07,w+.10,.06,.055,frame);
+  }
+ }
+ function balcony(f,u,y,w,frame){
+  // Platform projects from the recessed upper shell but remains within
+  // the canonical plan; rail is a separate geometric silhouette.
+  const slab=Math.min(.24,Math.max(.08,(f.inset||.30)-.04));
+  trim(f,u,y,w,.095,slab,frame,.005);
+  panel(f,u,y+.28,w,.045,slab,"#657E80");
+  panel(f,u,y+.52,w,.055,slab,"#657E80");
+  for(let k=0;k<4;k++)panel(f,u+(k-1.5)*w/4,y+.27,.027,.48,slab,"#657E80");
+ }
+ function roofShape(a,x,z,base,edge,dark,index){
+  const {w,d,h,wallTop,roof,roofH}=a,wi=w-.08,di=d-.08,halfX=wi/2,halfZ=di/2;
+  const top=h-.025,low=wallTop+.018,roofCol=a.district==="suburbs"?(index%2?"#926A55":"#9D7058"):a.district==="docks"?"#737C80":"#B6AE9F";
+  if(roof==="gable"||roof==="hip"){
+   const longX=w>=d;
+   const u=longX?halfX:halfZ,v=longX?halfZ:halfX,rr=roof==="hip"?u*.56:u;
+   const P=(a,b,y)=>longX?[x+a,y,z+b]:[x+b,y,z+a];
+   polygon([P(-u,-v,low),P(u,-v,low),P(rr,0,top),P(-rr,0,top)],roofCol,"roof");
+   polygon([P(u,v,low),P(-u,v,low),P(-rr,0,top),P(rr,0,top)],tint(roofCol,.84),"roof");
+   polygon([P(-u,v,low),P(-u,-v,low),P(-rr,0,top)],roof==="hip"?tint(roofCol,.90):edge,roof==="hip"?"roof":"solid");
+   polygon([P(u,-v,low),P(u,v,low),P(rr,0,top)],roof==="hip"?roofCol:edge,roof==="hip"?"roof":"solid");
+   // Roof ridge and shallow fascia follow the real silhouette.
+   if(longX)box(x,top-.035,z,Math.max(.2,rr*2),.055,.11,tint(roofCol,.80),"roof");
+   else box(x,top-.035,z,.11,.055,Math.max(.2,rr*2),tint(roofCol,.80),"roof");
+   box(x,wallTop-.035,z,wi,.07,di,edge);
+   return;
+  }
+  if(roof==="sawtooth"){
+   const n=Math.max(2,Math.min(4,Math.floor(di/2))),step=di/n;
+   for(let j=0;j<n;j++){
+    const z0=z-halfZ+j*step,z1=z0+step,hi=z0+step*.73;
+    polygon([[x-halfX,low,z0],[x+halfX,low,z0],[x+halfX,top,hi],[x-halfX,top,hi]],roofCol,"roof");
+    polygon([[x-halfX,top,hi],[x+halfX,top,hi],[x+halfX,low,z1],[x-halfX,low,z1]],"#718A95","glass");
+    for(const side of [-1,1])polygon([[x+side*halfX,low,z0],[x+side*halfX,top,hi],[x+side*halfX,low,z1]],dark);
+   }
+   return;
+  }
+  const rim=Math.min(.17,Math.min(w,d)*.05),rh=Math.min(.22,roofH*.48);
+  box(x,wallTop+.035,z,wi,.07,di,"#A8A69B","roof");
+  // Parapets enclose a usable-looking flat roof. No access is added.
+  for(const side of [-1,1]){
+   box(x+side*(halfX-rim/2),wallTop+rh/2,z,rim,rh,di,edge);
+   box(x,wallTop+rh/2,z+side*(halfZ-rim/2),wi-2*rim,rh,rim,edge);
+  }
+  if(roof==="stepped"){
+   const cw=wi*(a.family==="setback-tower"?.61:.82),cd=di*.65,capH=Math.max(.06,roofH*.60);
+   box(x,wallTop+capH/2,z,cw,capH,cd,base);
+   box(x,wallTop+capH+.035,z,cw+.04,.07,cd+.04,edge);
+   if(a.district==="ocean_beach"){
+    // Art Deco stepped crown and central vertical accent.
+    const finH=Math.min(roofH*.32,h-wallTop-capH-.07);
+    if(finH>.04)box(x,wallTop+capH+.07+finH/2,z,cw*.38,finH,cd*.67,edge);
+   }
+  }
+  // Mechanical housings, vents, and rooftop equipment are below canonical
+  // height. Reuse compact geometry, no independent render objects.
+  const acH=Math.min(.30,roofH*.35),acW=Math.min(1.10,wi*.19),acD=Math.min(.82,di*.19);
+  if(wi>1.6&&di>1.6&&acH>.07){
+   const ax=x-wi*.27,az=z+di*.26;
+   box(ax,wallTop+.07+acH/2,az,acW,acH,acD,"#A3AAA7","metal");
+   for(let j=0;j<4;j++)box(ax-acW*.31+j*acW*.20,wallTop+.07+acH+.012,az,.025,.024,acD*.74,"#626E70","metal");
+  }
+ }
+ function renderArchitecture(b,i,a,x,z,base,edge,dark,commercial,featured){
+  const {w,d,h,wallTop,baseH,inset,baseInset,district,family,front}=a;
+  const wallKind=district==="docks"?"metal":district==="downtown"&&family==="glass-office"?"solid":allPlaster?"scanned-plaster":"stucco";
+  shell(x,z,w-2*baseInset,d-2*baseInset,baseH,base,false,0,wallKind);
+  if(wallTop>baseH+.025)shell(x,z,w-2*inset,d-2*inset,wallTop,base,district==="ocean_beach"&&family==="streamline-apartments",baseH,wallKind);
+  if(wallTop>baseH+.025)box(x,baseH-.035,z,w-2*baseInset,.07,d-2*baseInset,edge);
+  roofShape(a,x,z,base,edge,dark,i);
+  const glassColors=["#547989","#6B8995","#456977","#8CA4A7"],fr=family==="glass-office"?"#CAD1CD":edge;
+  for(let side=0;side<4;side++){
+   const ground=insetFace(b,side,baseInset),upper={...insetFace(b,side,inset),inset},primary=side===front||featured&&side===0,isShop=commercial.some(s=>s.side===side);
+   const seed=i*97+side*19,glass=glassColors[hash(seed)%glassColors.length];
+   if(!isShop){
+    panel(ground,0,.16,ground.width,.29,.018,dark);
+    if(district==="docks"){
+     if(primary)entrance(ground,ground.width*(family==="logistics-depot"?.72:family==="industrial-workshop"?.44:.57),baseH-.30,edge,seed,{industrial:true});
+     if(family==="logistics-depot"){for(const u of [-ground.width*.39,ground.width*.39])panel(ground,u,baseH*.79,.18,.30,.044,"#D6AE67");}
+     if(family==="industrial-workshop"&&ground.width>4){for(const u of [-ground.width*.34,ground.width*.34])facadeWindow(ground,u,baseH*.66,.75,.64,edge,glass,seed);}
+     // Repeating ribs break up the metal building at ground level.
+     const count=Math.max(1,Math.min(12,Math.floor(ground.width/.75)));
+     for(let k=0;k<count;k++){const u=(k+.5)*ground.width/count-ground.width/2;if(!primary||Math.abs(u)>ground.width*.32)panel(ground,u,baseH*.53,.045,baseH*.80,.032,dark,"metal");}
+    }else{
+     if(primary)entrance(ground,district==="suburbs"?.93:1.25,baseH-.22,dark,seed,{garage:district==="suburbs"&&family==="modern-ranch"});
+     const count=Math.max(1,Math.min(5,Math.floor(ground.width/1.85))),gap=ground.width/(count+1),wh=Math.min(1.13,baseH*.44);
+     for(let j=0;j<count;j++){
+      const u=(j-(count-1)/2)*gap,ww=Math.min(district==="downtown"?1.65:1.12,gap*.62);
+      if(primary&&Math.abs(u)<.65+ww/2)continue;
+      facadeWindow(ground,u,Math.min(baseH-.58,1.43),ww,wh,fr,glass,seed+j,{shutter:primary&&(district==="suburbs"||district==="little_havana")&&gap>1.65,arch:district==="little_havana"&&family==="colonial-rowhouse"});
+     }
+     if(primary&&district==="little_havana"&&ground.width>3.0){
+      // Original abstract ceramic facade motif, shallow and noninteractive.
+      for(let k=0;k<8;k++)panel(ground,(k-3.5)*.28,.47,.26,.19,.038,["#C99062","#2D7876","#D2B45F","#C5D6C7"][k%4],"tile");
+      if(family==="tropical-market"){panel(ground,0,baseH-.10,ground.width*.82,.15,.044,"#D5B675");for(let j=0;j<7;j++)panel(ground,(j-3)*ground.width/8,baseH-.10,ground.width/17,.14,.052,"#408C79");}
+      if(family==="havana-apartments"){for(const side of [-1,1])panel(ground,side*(ground.width*.45),baseH*.5,.12,baseH*.75,.055,edge);}
+     }
+    }
+   }
+   if(wallTop<=baseH+.18)continue;
+   const span=wallTop-baseH,floors=Math.max(1,Math.min(8,Math.round(span/(district==="downtown"?2.65:district==="docks"?2.4:2.35)))),floorH=span/floors;
+   const curtain=district==="downtown"&&family!=="stone-office";
+   const count=Math.max(1,Math.min(primary?8:5,Math.floor(upper.width/(curtain?1.38:district==="docks"?2.1:1.72)))),gap=upper.width/(count+1);
+   for(let floor=0;floor<floors;floor++){
+    const y=baseH+(floor+.5)*floorH,wh=Math.min(floorH*.69,curtain?1.95:district==="docks"?.68:1.38);
+    if(curtain){
+     panel(upper,0,y,upper.width-.08,Math.min(floorH*.80,2.22),.017,"#43616E","glass");
+     for(let j=0;j<count+1;j++)panel(upper,(j-count/2)*upper.width/(count+1),y,.045,Math.min(floorH*.80,2.22),.045,"#BAC6C9","metal");
+     if(hash(seed+floor)%3===0)panel(upper,upper.width*.22,y,Math.min(gap*.65,.88),wh*.85,.035,"#C5B48C","window-lit");
+    }else for(let j=0;j<count;j++){
+     const u=(j-(count-1)/2)*gap,ww=Math.min(gap*.62,district==="docks"?1.65:1.28);
+     const lit=hash(seed+floor*31+j)%7===0&&district!=="docks";
+     facadeWindow(upper,u,y,ww,wh,fr,glass,seed+floor*31+j,{lit,shutter:primary&&district==="little_havana"&&gap>1.75,arch:district==="little_havana"&&family==="colonial-rowhouse"});
+     if(primary&&(district==="ocean_beach"&&family!=="deco-hotel"||district==="little_havana"&&family==="havana-apartments")&&floorH>1.55&&gap>1.1&&j%2===0)balcony(upper,u,y-wh*.57,Math.min(gap*.88,1.55),edge);
+    }
+    const bandY=baseH+(floor+1)*floorH-.07;
+    panel(upper,0,bandY,upper.width,.10,.062,district==="ocean_beach"?tint(edge,1.08):dark);
+   }
+   if(district==="ocean_beach"||district==="downtown"){
+    for(const side of [-1,1])panel(upper,side*(upper.width/2-.12),baseH+span*.5,.18,span*.92,.07,edge);
+   }else if(district==="docks"){
+    for(let k=0;k<count;k++)panel(upper,(k-(count-1)/2)*gap,baseH+span*.5,.08,span*.9,.062,dark,"metal");
+   }
+  }
+ }
  world.buildings.forEach((b,i)=>{
   buildingOwner=isolate.has(i)?i:null;
   select(b.x,b.y);const x=(b.x+b.w/2)*S,z=(b.y+b.h/2)*S,w=b.w*S,d=b.h*S,h=buildingHeight(b,i),district=b.districtId,palette=PALETTES[district]||PALETTES.suburbs,base=palette[hash(i+71)%palette.length],edge=tint(base,1.12),dark=tint(base,.72),featured=plan.featured.has(i),commercial=plan.byBuilding.get(i)||[];
   const hero=commercial.some(s=>s.showcase&&s.shopIndex===0);
+  const a=architecturePlan(b,i,{commercial:commercial.length>0,hero});
+  if(enhanced&&architecture&&!hero&&Math.min(w,d)>1.2){
+   architectureBuildings.push({index:i,district:a.district,family:a.family,roof:a.roof,front:a.front,height:a.h});
+   renderArchitecture(b,i,a,x,z,base,edge,dark,commercial,featured);
+   for(const s of commercial)storefront(s,h);
+   return;
+  }
   shell(x,z,w,d,h,hero?"#D4B9A2":base,hero);
   box(x,h+.06,z,w+.06,.12,d+.06,edge);box(x,h+.135,z,w*.84,.08,d*.84,tint(base,.79));
   // Upper architecture. Distinct city families, spaced windows, sills and trim.
@@ -328,13 +518,13 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true}={})
  }
  // Two distinctive gateway signs, inside the promenade rather than the road.
  for(const row of [3,5]){const x=(road+69)*S,z=(row*CELL_SIZE+(row===3?62:-62))*S;select(road,row*CELL_SIZE);const f={x,z,ux:0,uz:1,nx:-1,nz:0};cylinder(x,1.15,z-.52,2.3,.055,.07,"#6A8B92");cylinder(x,1.15,z+.52,2.3,.055,.07,"#6A8B92");trim(f,0,2.18,1.24,.46,.10,"#2C7478");sign(f,0,2.18,1.19,.42,12,.106);}
- return {chunks:[...chunks.values()],plan,props,colliders,groundPatches,practicalLights:goldenLights,sheltered,heroPatio};
+ return {chunks:[...chunks.values()],plan,props,colliders,groundPatches,practicalLights:goldenLights,sheltered,heroPatio,architectureBuildings};
 }
 export function cityMaterialProfile(kind){
- return ({solid:{roughness:.82,metallic:0},glass:{roughness:.17,metallic:.12},stucco:{roughness:.91,metallic:0},"scanned-plaster":{roughness:.88,metallic:0},tile:{roughness:.57,metallic:0},cloth:{roughness:.96,metallic:0},"patio-fallback":{roughness:.80,metallic:0}})[kind]||null;
+ return ({solid:{roughness:.82,metallic:0},glass:{roughness:.17,metallic:.12},stucco:{roughness:.91,metallic:0},"scanned-plaster":{roughness:.88,metallic:0},tile:{roughness:.57,metallic:0},cloth:{roughness:.96,metallic:0},roof:{roughness:.88,metallic:0},metal:{roughness:.61,metallic:.28},"patio-fallback":{roughness:.80,metallic:0}})[kind]||null;
 }
 export function createCityArt(B,scene,world,options={}){
- const {chunks,plan,props,colliders,groundPatches,practicalLights,sheltered,heroPatio}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
+ const {chunks,plan,props,colliders,groundPatches,practicalLights,sheltered,heroPatio,architectureBuildings}=buildCityGeometry(world,options),materials={},meshes=[],finishTextures=[],isolatedMeshes=new Map();
  const patioFallback=[];let patioContainer=null,disposed=false;
  let atlas;try{
  atlas=new B.DynamicTexture("vice-original-sign-atlas",{width:2048,height:1024},scene,false);const c=atlas.getContext();
@@ -346,11 +536,11 @@ export function createCityArt(B,scene,world,options={}){
  }
  atlas.update(true);
  const pbrKinds=new Set(),usePBR=options.enhanced!==false&&world.realismAssets===true&&!!B.PBRMaterial;
- for(const kind of ["solid","glass","sign","lobby","stucco","tile","cloth","scanned-plaster","patio-fallback"]){
+ for(const kind of ["solid","glass","sign","lobby","stucco","tile","cloth","scanned-plaster","patio-fallback","roof","metal","window-lit"]){
   const profile=cityMaterialProfile(kind);let m;
   if(usePBR&&profile)try{m=new B.PBRMaterial("vice-city-"+kind,scene);Object.assign(m,profile);m.albedoColor=new B.Color3(1,1,1);m.specularIntensity=kind==="glass"?.85:.4;m.environmentIntensity=kind==="glass"?.85:.65;pbrKinds.add(kind);}catch{m?.dispose();m=null;}
   if(!m){m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;}
-  m.backFaceCulling=false;if(kind==="lobby"){m.emissiveColor=new B.Color3(.15,.095,.048);m.specularColor=new B.Color3(.08,.06,.04);}if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;
+  m.backFaceCulling=false;if(kind==="window-lit"){m.emissiveColor=new B.Color3(.06,.04,.018);}if(kind==="lobby"){m.emissiveColor=new B.Color3(.15,.095,.048);m.specularColor=new B.Color3(.08,.06,.04);}if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;
  }
  const baseTexture=(kind,t)=>{const m=materials[kind];if(pbrKinds.has(kind))m.albedoTexture=t;else m.diffuseTexture=t;};
  if(B.Texture)for(const finish of ["stucco","tile","cloth"]){
@@ -364,6 +554,16 @@ export function createCityArt(B,scene,world,options={}){
   });
   finishTextures.push(t);baseTexture(finish,t);
   if(finish==="tile"&&!pbrKinds.has(finish)){m.specularColor=new B.Color3(.19,.19,.17);m.specularPower=37;}
+ }
+ // One small shared original roof-grain texture. Mipmaps and world-space
+ // UVs keep the surface from looking like a single solid plastic slab.
+ if(architectureBuildings.length&&B.DynamicTexture){
+  let roofTexture;
+  try{roofTexture=new B.DynamicTexture("vice-original-roof-grain",{width:128,height:128},scene,true);
+   const rc=roofTexture.getContext();rc.fillStyle="#D6D4CD";rc.fillRect(0,0,128,128);
+   for(let i=0;i<1900;i++){const n=hash(i*71+31),v=186+n%48;rc.fillStyle="rgb("+v+","+v+","+Math.max(0,v-4)+")";rc.fillRect(n%128,(n>>>9)%128,1+n%2,1);}
+   roofTexture.update();finishTextures.push(roofTexture);baseTexture("roof",roofTexture);
+  }catch{roofTexture?.dispose();}
  }
  const asset=name=>new URL("../../../assets/realism/cafe/"+name,import.meta.url).href;
  const realism={plaster:false,patio:0};
@@ -401,9 +601,9 @@ export function createCityArt(B,scene,world,options={}){
  const realismReady=Promise.all([finishReady,patioReady]).then(()=>{if(!disposed){scene.metadata??={};scene.metadata.cafeRealism={...realism};}return {...realism};});
  let lastLamp=-1,lastWet=-1;
  function updateMaterials(wet,lamp){
-  if(Math.abs(lamp-lastLamp)>.025){lastLamp=lamp;materials.lobby.emissiveColor=new B.Color3(.15+.65*lamp,.095+.32*lamp,.048+.12*lamp);materials.sign.emissiveColor=new B.Color3(.24+.50*lamp,.24+.50*lamp,.24+.50*lamp);}
+  if(Math.abs(lamp-lastLamp)>.025){lastLamp=lamp;materials.lobby.emissiveColor=new B.Color3(.15+.65*lamp,.095+.32*lamp,.048+.12*lamp);materials["window-lit"].emissiveColor=new B.Color3(.045+.64*lamp,.03+.40*lamp,.015+.17*lamp);materials.sign.emissiveColor=new B.Color3(.24+.50*lamp,.24+.50*lamp,.24+.50*lamp);}
   if(Math.abs(wet-lastWet)>.025){lastWet=wet;for(const kind of ["solid","tile","glass","scanned-plaster"]){if(pbrKinds.has(kind)){const p=cityMaterialProfile(kind);materials[kind].roughness=Math.max(.10,p.roughness-wet*(kind==="tile"?.20:.10));}}}
  }
- return {meshes,plan,props,groundPatches,practicalLights,sheltered,realismReady,updateMaterials,showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
+ return {meshes,plan,props,groundPatches,practicalLights,sheltered,realismReady,updateMaterials,architectureReport:()=>({buildings:architectureBuildings.length,families:[...new Set(architectureBuildings.map(b=>b.family))].sort(),roofs:[...new Set(architectureBuildings.map(b=>b.roof))].sort(),triangles:chunks.reduce((n,c)=>n+c.indices.length/3,0)}),showBaseBuilding(id,visible){for(const m of isolatedMeshes.get(id)??[])m.setEnabled(visible);},dispose(){disposed=true;setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);patioContainer?.dispose();for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas.dispose();}};
  }catch(error){setEnvironmentColliders(world,"city-art",[]);setEnvironmentColliders(world,"imported-patio",[]);for(const m of meshes)m.dispose();for(const m of Object.values(materials))m.dispose();for(const t of finishTextures)t.dispose();atlas?.dispose();throw error;}
 }
