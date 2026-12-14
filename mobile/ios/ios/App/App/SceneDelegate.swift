@@ -48,7 +48,7 @@ final class ViceBridgeViewController: CAPBridgeViewController {
 final class ViceHaptics: CAPPlugin, CAPBridgedPlugin {
     let identifier = "ViceHaptics"
     let jsName = "ViceHaptics"
-    let pluginMethods = [CAPPluginMethod(name: "pulse", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "pulse", returnType: CAPPluginReturnPromise)].compactMap { $0 }
     private var lastPulse = Date.distantPast
 
     @objc func pulse(_ call: CAPPluginCall) {
