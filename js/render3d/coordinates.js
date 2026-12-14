@@ -1,4 +1,5 @@
 // Original world simulation remains x/y in pixels. Babylon displays x/z in metres-like units.
+import {surfaceAt} from "../map/terrain.js";
 import {sceneryObstacles} from "../physics/collision.js";
 export const WORLD_SCALE=1/16;
 export function worldTo3D(x,y,height=0){return {x:x*WORLD_SCALE,y:height,z:y*WORLD_SCALE};}
@@ -14,7 +15,7 @@ export function buildingHeight(b,index=0){
 export function cameraObstacles(world,player){
  const near=b=>Math.hypot(b.x+b.w/2-player.x,b.y+b.h/2-player.y)<260+Math.hypot(b.w,b.h)/2;
  const box=b=>b.r!=null?{x:b.x-b.r,y:b.y-b.r,w:b.r*2,h:b.r*2}:b;
- return [...world.buildings,...sceneryObstacles(world).filter(b=>b.camera!==false).map(box),...(world.palms||[]).map(p=>box({...p,r:3}))].filter(near);
+ return [...(world.buildings||[]),...sceneryObstacles(world).filter(b=>b.camera!==false).map(box),...(world.palms||[]).filter(p=>surfaceAt(p.x,p.y)==="land"&&p.x<3824).map(p=>box({...p,r:3}))].filter(near);
 }
 export function cameraSegmentFraction(x,y,dx,dy,buildings,pad=7){
  let fraction=1;

@@ -1,7 +1,7 @@
 import { CELL_SIZE, ROAD_WIDTH } from "../../core/config.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
-import {pointInAnyBuilding,setSceneryObstacles} from "../../physics/collision.js";
+import {pointInAnyBuilding,setSceneryObstacles,circleBoxHit} from "../../physics/collision.js";
 import {canTraverse,canTraverseSegment} from "../../map/terrain.js";
 
 const own=(id,label,x,y,long,yaw=0)=>Object.freeze({id,label,x,y,long,yaw});
@@ -234,6 +234,8 @@ export function createCityCameos(B,scene,state){
    row.container=model;row.root=root(row.site);model.addAllToScene();scaleGLB(B,row.root,model,row.site);
    if(row.item.id==="ratchet-07"){row.idle=model.animationGroups?.[0]??null;row.idle?.stop();}
    row.root.setEnabled(true);for(const m of model.meshes)m.computeWorldMatrix(true);const bounds=row.root.getHierarchyBoundingVectors();row.solid={x:bounds.min.x/WORLD_SCALE,y:bounds.min.z/WORLD_SCALE,w:(bounds.max.x-bounds.min.x)/WORLD_SCALE,h:(bounds.max.z-bounds.min.z)/WORLD_SCALE,camera:true};row.root.setEnabled(false);
+   if(![row.solid.x,row.solid.y,row.solid.w,row.solid.h].every(Number.isFinite)||row.solid.w<=0||row.solid.h<=0)throw Error("Invalid scenery footprint");
+   if((state.vehicles||[]).some(v=>circleBoxHit(v.x,v.y,Math.hypot(v.w||52,v.h||26)/2,row.solid))){row.root.dispose();row.container.dispose();row.root=row.container=null;row.state="blocked-site";return;}
    row.state="loaded";
   }).catch(e=>{
    if(dead)return;

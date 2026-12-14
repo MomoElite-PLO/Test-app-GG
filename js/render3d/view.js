@@ -118,7 +118,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    const offset=lockedShoulder(p,yaw,boomDistance,walkShoulder*Math.min(input.precisionAim?1.35:1.65,boomDistance*.35),obstacles);
    const transitioning=boomShoulder!==null&&boomShoulder*offset<0;
    const candidate=boomShoulder===null?offset:boomShoulder+(offset-boomShoulder)*(1-Math.exp(-dt*12));
-   boomShoulder=transitioning?lockedShoulder(p,yaw,boomDistance,candidate,state.world.buildings):Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(candidate));
+   boomShoulder=transitioning?lockedShoulder(p,yaw,boomDistance,candidate,obstacles):Math.sign(offset)*Math.min(Math.abs(offset),Math.abs(candidate));
    const intentionalAim=input.precisionAim||input.manualFiring||input.frameFirePulse||input.mouseDown||input.keys.has(" ");
    lockedPose=lockedCameraPose(p.x*WORLD_SCALE,p.y*WORLD_SCALE,yaw,boomDistance,pitch+(intentionalAim||reduceSway?0:walkSway),boomShoulder,9,walkEye);
    input.aim3d=shotFromPose(state,lockedPose,yaw,state.weapons?getActiveWeapon(state)?.range:1600);

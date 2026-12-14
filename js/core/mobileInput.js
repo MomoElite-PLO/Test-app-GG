@@ -84,6 +84,8 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
   if(blocked||driving!==wasDriving){if(!wasBlocked||driving!==wasDriving){reset();cancelPath();}}wasDriving=driving;wasBlocked=blocked;
   shell.classList.toggle("vg-touch-driving",driving);shell.classList.toggle("vg3-swipe-look",!!input.thirdPerson&&settings.swipeLook);shell.classList.toggle("vg3-locked",!!input.thirdPerson&&settings.swipeLook&&settings.cameraMode==="locked");shell.classList.toggle("vg-tap-mode",settings.tapMove&&!driving);
   shell.style.setProperty("--vg-joystick-size",settings.joystickSize+"px");shell.style.setProperty("--vg-fire-inset",settings.fireInset+"px");shell.style.setProperty("--vg-fire-bottom",settings.fireBottom+"px");
+  const activeVehicle=driving?state.vehicles?.find(v=>v.id===state.player.inVehicleId):null;
+  if(activeVehicle){gas.textContent=activeVehicle.speed< -4?"GAS · R":"GAS · D";}else gas.textContent="GAS";
   fire.hidden=driving||(!input.thirdPerson&&settings.autoFire);for(const b of [gas,brake,hand,horn])b.hidden=!driving;tapMode.hidden=driving;
   const label=settings.tapMove?"JOYSTICK":"TAP MOVE";if(tapMode.textContent!==label)tapMode.textContent=label;
   const a=contextAction(state);action.disabled=a.kind==="none";if(action.textContent!==a.label)action.textContent=a.label;const prompt=a.kind==="vehicle"&&a.target?.name?"Enter "+a.target.name:a.label;

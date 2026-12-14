@@ -78,7 +78,7 @@ export function findVehicleExit(world,car,radius=15,accept=()=>true){
   if(!isMovementClear(world,p.x,p.y,"foot",radius)||!isTerrainSegmentClear(world,car,p,"foot",radius))continue;
   // Do not exit through a solid wall. Sample the short exit path conservatively.
   const steps=Math.ceil(d/4);let blocked=false;
-  for(let i=1;i<=steps;i++){const f=i/steps;if(pointInAnyBuilding(car.x+(p.x-car.x)*f,car.y+(p.y-car.y)*f,world.buildings,radius)){blocked=true;break;}}
+  for(let i=1;i<=steps;i++){const f=i/steps;if(pointInAnyBuilding(car.x+(p.x-car.x)*f,car.y+(p.y-car.y)*f,world.buildings,radius)||staticObstacleHit(world,car.x+(p.x-car.x)*f,car.y+(p.y-car.y)*f,radius)){blocked=true;break;}}
   if(!blocked&&accept(p))return p;
  }
  return null;
@@ -89,7 +89,7 @@ export function findVehicleExit(world,car,radius=15,accept=()=>true){
 // not trunk size; a three-pixel proxy corresponds to the visible trunk.
 export function sceneryObstacles(world){return Object.values(world.solidScenery||{}).flat();}
 export function staticObstacleHit(world,x,y,radius){
- for(const p of world.palms||[])if(surfaceAt(p.x,p.y)==="land"&&canTraverse(p.x,p.y,{radius:5})&&Math.hypot(x-p.x,y-p.y)<radius+3)return true;
+ for(const p of world.palms||[])if(surfaceAt(p.x,p.y)==="land"&&p.x<3832-8&&canTraverse(p.x,p.y,{radius:5})&&Math.hypot(x-p.x,y-p.y)<radius+3)return true;
  for(const b of sceneryObstacles(world)){if(b.r!=null){if(Math.hypot(x-b.x,y-b.y)<radius+b.r)return true;}else if(circleBoxHit(x,y,radius,b))return true;}
  return false;
 }

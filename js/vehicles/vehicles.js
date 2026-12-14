@@ -58,7 +58,7 @@ export function tryToggleVehicle(state) {
       const exit=findVehicleExit(state.world,car,p.radius,point=>exitClearOfOtherCars(car,point,state.vehicles,p.radius??15));
       if(!exit){events.emit("hud:toast","NO SAFE EXIT — MOVE VEHICLE");return;}
       p.x=exit.x;p.y=exit.y;
-      car.speed=0;car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
+      car.speed=0;car.reverseHold=0;car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
     }
     p.inVehicleId = null;
     if (typeof window !== "undefined") audio.playUiClick();
@@ -70,7 +70,7 @@ export function tryToggleVehicle(state) {
   if (closest) {
     const from={x:p.x,y:p.y,angle:p.angle};
     p.inVehicleId = closest.id;
-    closest.speed=0;closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
+    closest.speed=0;closest.reverseHold=0;closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
     if (typeof window !== "undefined") audio.playUiClick();
     events.emit("hud:toast", `ENTERED ${closest.name}`);
     events.emit("vehicle:toggle", { inVehicle: true, vehicle: closest, from });
@@ -84,7 +84,7 @@ export function updateVehicles(state, input, dt) {
     if (v.wrecked) continue;
     const previous={x:v.x,y:v.y,angle:v.angle};
     const carsClear=(x,y,a)=>!state.vehicles.some(other=>other!==v&&vehiclesOverlap(v,other,x,y,a));
-    if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;continue;}
+    if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;v.reverseHold=0;continue;}
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;

@@ -5,7 +5,7 @@ import { WORLD_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
 import { getDistrictAt } from "../map/districts.js";
-import { pointInAnyBuilding, resolveFootMovement, isMovementClear } from "../physics/collision.js";
+import { pointInAnyBuilding, resolveFootMovement, isMovementClear, footPositionClear } from "../physics/collision.js";
 import { addWantedHeat, updateWanted } from "../police/wanted.js";
 export { addWantedHeat } from "../police/wanted.js";
 import { spawnFloatingText, spawnParticles } from "../effects/effects.js";
@@ -53,7 +53,7 @@ function spawnEnemyNearPlayer(state, typeKey) {
     const dist = 420 + Math.random() * 340;
     const x = Math.max(40, Math.min(WORLD_SIZE - 200, p.x + Math.cos(angle) * dist));
     const y = Math.max(40, Math.min(WORLD_SIZE - 40, p.y + Math.sin(angle) * dist));
-    if (isMovementClear(state.world,x,y,"foot",20)) {
+    if (footPositionClear(state.world,x,y,20,state.vehicles||[])) {
       const npc = {
         id: nextEnemyId++,
         type: typeKey,
