@@ -39,7 +39,7 @@ export function buildCityGeometry(world,{isolatedBuildings=[],enhanced=true,arch
  function group(kind){const key=chunk+":"+kind+(buildingOwner===null?"":":"+buildingOwner);if(!chunks.has(key))chunks.set(key,{kind,buildingOwner,positions:[],normals:[],colors:[],uvs:[],indices:[]});return chunks.get(key);}
  function polygon(points,color,kind="solid",uv=null){
   const g=group(batchOverride||kind),i=g.positions.length/3,n=unit(cross(vsub(points[1],points[0]),vsub(points[2],points[0]))),col=rgb(color);if(Math.hypot(...n)<.1){if(points.length===4){polygon([points[0],points[2],points[3]],color,kind,uv?[uv[0],uv[2],uv[3]]:null);}return;}
-  points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||[0,0]));});
+  points.forEach((p,j)=>{g.positions.push(...p);g.normals.push(...n);g.colors.push(...col,1);g.uvs.push(...(uv?.[j]||(kind==="roof"?[p[0]*.62,p[2]*.62]:[0,0])));});
   for(let j=1;j<points.length-1;j++)g.indices.push(i,i+j,i+j+1);
  }
  function box(x,y,z,w,h,d,color,kind="solid"){
@@ -554,6 +554,16 @@ export function createCityArt(B,scene,world,options={}){
   });
   finishTextures.push(t);baseTexture(finish,t);
   if(finish==="tile"&&!pbrKinds.has(finish)){m.specularColor=new B.Color3(.19,.19,.17);m.specularPower=37;}
+ }
+ // One small shared original roof-grain texture. Mipmaps and world-space
+ // UVs keep the surface from looking like a single solid plastic slab.
+ if(architectureBuildings.length&&B.DynamicTexture){
+  let roofTexture;
+  try{roofTexture=new B.DynamicTexture("vice-original-roof-grain",{width:128,height:128},scene,true);
+   const rc=roofTexture.getContext();rc.fillStyle="#D6D4CD";rc.fillRect(0,0,128,128);
+   for(let i=0;i<1900;i++){const n=hash(i*71+31),v=186+n%48;rc.fillStyle="rgb("+v+","+v+","+Math.max(0,v-4)+")";rc.fillRect(n%128,(n>>>9)%128,1+n%2,1);}
+   roofTexture.update();finishTextures.push(roofTexture);baseTexture("roof",roofTexture);
+  }catch{roofTexture?.dispose();}
  }
  const asset=name=>new URL("../../../assets/realism/cafe/"+name,import.meta.url).href;
  const realism={plaster:false,patio:0};

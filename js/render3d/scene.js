@@ -240,7 +240,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  function pick(x,y,rect){const sx=x-rect.left,sy=y-rect.top;const ray=scene.createPickingRay(sx,sy,B.Matrix.Identity(),camera);if(Math.abs(ray.direction.y)<1e-5)return null;const t=-ray.origin.y/ray.direction.y;if(t<=0)return null;return {x:(ray.origin.x+ray.direction.x*t)/S,y:(ray.origin.z+ray.direction.z*t)/S};}
  function aimPoint(p,rect){const q=worldTo3D(p.x+Math.cos(p.angle)*160,p.y+Math.sin(p.angle)*160,1.27);const point=B.Vector3.Project(new B.Vector3(q.x,q.y,q.z),B.Matrix.Identity(),scene.getTransformMatrix(),camera.viewport.toGlobal(engine.getRenderWidth(),engine.getRenderHeight()));const x=rect.left+point.x/engine.getRenderWidth()*rect.width,y=rect.top+point.y/engine.getRenderHeight()*rect.height;return {x,y,visible:point.z>=0&&point.z<=1&&x>=rect.left&&x<=rect.right&&y>=rect.top&&y<=rect.bottom};}
  function realismReport(){
-  if(state.realismAssets!==true)return {status:"disabled",graphics:lighting.graphicsReport()};
+  if(state.realismAssets!==true)return {status:"disabled",graphics:lighting.graphicsReport(),architecture:cityArt?.architectureReport?.()??null};
   const ground=["concrete_pavement","worn_asphalt"].map(key=>{
    const m=scene.getMaterialByName("realism-ground-"+key);
    return {key,ready:!!m&&[m.albedoTexture,m.bumpTexture,m.metallicTexture].every(t=>!!t?.isReady?.())};
@@ -248,7 +248,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   const cafe=scene.metadata?.cafeRealism||null,props=realismProps.status();
   const ready=ground.every(g=>g.ready)&&cafe?.plaster===true&&cafe?.patio===1&&props.every(x=>x.state==="loaded");
   const failed=props.some(x=>x.state==="error")||performance.now()-pilotStarted>23500;
-  return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,graphics:lighting.graphicsReport(),playerHead:playerModel?.realismHead?.()===true};
+  return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,graphics:lighting.graphicsReport(),architecture:cityArt?.architectureReport?.()??null,playerHead:playerModel?.realismHead?.()===true};
  }
  return {render,pick,aimPoint,realismReport,districtReport,graphicsReport:lighting.graphicsReport,
   districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],

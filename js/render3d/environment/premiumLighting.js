@@ -92,7 +92,7 @@ export function createCinematicPipeline(B,scene,engine,camera,{compatibility=fal
  return {update,report,drop,dispose(){if(disposed)return;drop();disposed=true;hdr?.dispose();hdr=null;}};
 }
 export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets,camera,compatibility=false}){
- let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",lastScale=-1,quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>/vice-city-(solid|stucco|scanned-plaster|wall|tile|cloth)/.test(m.material?.name||""))||[];
+ let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",lastScale=-1,quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>/vice-city-(solid|stucco|scanned-plaster|wall|tile|cloth|roof|metal)/.test(m.material?.name||""))||[];
  const cinematic=createCinematicPipeline(B,scene,engine,camera,{compatibility});
  const color=v=>new B.Color3(...v);
  let sea=null,seaTex=null,seaMat=null,rainMesh=null,rainCount=0,rainAt=-1,lampAt=-1,near=[],skyDome=null,skyTex=null,skyMat=null,skyAt=-1;

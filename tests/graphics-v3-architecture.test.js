@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {architecturePlan,buildCityGeometry,cityMaterialProfile} from "../js/render3d/environment/cityArt.js";
+import {architecturePlan,buildCityGeometry,cityMaterialProfile,createCityArt} from "../js/render3d/environment/cityArt.js";
 import {generateWorld} from "../js/map/map.js";
 import {buildingHeight,WORLD_SCALE as S} from "../js/render3d/coordinates.js";
 const districts=["ocean_beach","downtown","little_havana","docks","suburbs"];
@@ -72,4 +72,20 @@ test("seeded noncommercial structures preserve envelope, including roofs and rec
    assert.ok(y>=-1e-6&&y<=max+1e-6,"height "+i+" "+y);
   }
  }
+});
+
+test("new roof texture, materials and architecture mesh resources dispose cleanly",()=>{
+ const resources=[],ctx={fillRect(){},strokeRect(){},fillText(){},measureText(s){return {width:s.length*12};}};
+ class Resource{constructor(name){this.name=name;resources.push(this);}dispose(){this.disposed=true;}}
+ class Texture extends Resource{getContext(){return ctx;}update(){this.updated=true;}}
+ class Mesh extends Resource{freezeWorldMatrix(){}setEnabled(v){this.enabled=v;}}
+ class Material extends Resource{}
+ class VertexData{applyToMesh(m){m.data=this;}}
+ class Color{constructor(...v){this.v=v;}}
+ const B={DynamicTexture:Texture,StandardMaterial:Material,Mesh,VertexData,Color3:Color},w=world([building("suburbs"),building("downtown",1)]);
+ const art=createCityArt(B,{},w,{isolatedBuildings:[0]});const report=art.architectureReport();
+ assert.equal(report.buildings,2);assert.ok(report.triangles>0&&report.families.length===2);
+ const roof=resources.find(r=>r.name==="vice-original-roof-grain");assert.ok(roof?.updated);
+ art.showBaseBuilding(0,false);assert.ok(art.meshes.some(m=>m.enabled===false));art.showBaseBuilding(0,true);
+ art.updateMaterials(.5,1);art.dispose();assert.ok(resources.every(x=>x.disposed));
 });
