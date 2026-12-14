@@ -36,3 +36,26 @@
 #game-shell.vg35 .vg35-dock .vg3-weapon-icon svg{width:26px;height:11px}
 #game-shell.vg35 .vg35-dock .vg-swipe-weapon::before,#game-shell.vg35 .vg35-dock .vg-swipe-weapon::after{display:none}
 @media(max-height:480px) and (orientation:landscape){#game-shell.vg35 .vg35-dock #active-weapon-pill{width:92px;max-width:92px;min-height:42px;padding:4px}#game-shell.vg35 .vg35-weapon-label{font-size:9px}#game-shell.vg35 .vg35-dock #active-weapon-name{font-size:9px}}
+
+/* Prioritize movement and navigation; elevate status only when play changes. */
+#game-shell.vg35 .vg35-left #hud-top-right:not(.vg35-vitals):not(.vg35-pursuit){display:none}
+#game-shell.vg35 .vg35-left #stats-row,
+#game-shell.vg35 .vg35-left #hud-top-right:not(.vg35-vitals) .bars-stack,
+#game-shell.vg35 .vg35-left #hud-top-right:not(.vg35-pursuit) #wanted-stars{display:none}
+#game-shell.vg35 .vg35-left #minimap-wrap{border-color:#74dcd684;overflow:hidden;cursor:pointer}
+#game-shell.vg35 .vg35-left .vg-gps-status{font-weight:800;letter-spacing:.055em;min-height:17px;text-align:center;color:#a8c8ce}
+#game-shell.vg35 .vg35-left [data-navigation]:not([data-navigation=idle]) .vg-gps-status{background:#0c3d42;color:#d1fff5}
+#game-shell.vg35 #minimap-canvas:focus-visible,
+#game-shell.vg35 .vg35-dock :focus-visible,
+.vg35-menu :focus-visible{outline:2px solid #7ff9de;outline-offset:-3px}
+#game-shell.vg35 .vg-vehicle[hidden]{display:none!important}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:540px){
+ #game-shell.vg35 .vg35-left{top:calc(env(safe-area-inset-top,0px) + 7px);left:calc(env(safe-area-inset-left,0px) + 8px)}
+ #game-shell.vg35 .vg35-dock{top:calc(env(safe-area-inset-top,0px) + 7px);right:calc(env(safe-area-inset-right,0px) + 8px)}
+ #game-shell.vg35 .vg35-dock .vg35-start,#game-shell.vg35 .vg35-dock #active-weapon-pill{min-height:44px}
+ #game-shell.vg35 .vg35-left .vg-map-tools,#game-shell.vg35 .vg3-compass{display:none}
+ #game-shell.vg35 .vg35-left .vg-gps-status{white-space:nowrap;letter-spacing:0;font-size:9px;padding:3px 1px}
+ #game-shell.vg35 .vg-vehicle:not([hidden]){top:calc(env(safe-area-inset-top,0px) + 7px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);padding:4px 10px;width:auto;min-width:68px;gap:0;pointer-events:none;text-align:center;white-space:nowrap}
+ #game-shell.vg35 .vg-vehicle>strong,#game-shell.vg35 .vg-vehicle>small,#game-shell.vg35 .vg-vehicle .vg-condition,#game-shell.vg35 .vg-vehicle .vg-car-actions{display:none}
+ #game-shell.vg35 .vg-vehicle .vg-speed{font-size:16px;line-height:1.15}
+}

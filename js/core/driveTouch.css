@@ -1,0 +1,24 @@
+/* Broad pedals leave the rest of the right half open for camera gestures.
+   Held state reflects pointer ownership, not the browser's :active heuristics. */
+#game-shell.vg-touch-driving .vg-touch-pedal {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+#game-shell.vg-touch-driving .vg-gas,
+#game-shell.vg-touch-driving .vg-brake {
+  background: linear-gradient(170deg,#233650ed,#101725ed);
+  box-shadow: 0 3px 12px #0008, inset 0 1px #ffffff16;
+  font-size: 13px;
+  letter-spacing: .05em;
+}
+#game-shell.vg-touch-driving .vg-gas.vg-pedal-held {
+  background: #165644;
+  box-shadow: inset 0 0 0 2px #a7f7c8, 0 0 12px #5ee5a94d;
+}
+#game-shell.vg-touch-driving .vg-brake.vg-pedal-held,
+#game-shell.vg-touch-driving .vg-hand.vg-pedal-held {
+  background: #6b3c32;
+  box-shadow: inset 0 0 0 2px #ffb284;
+}

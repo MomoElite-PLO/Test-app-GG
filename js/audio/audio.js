@@ -4,11 +4,12 @@ class SoundEngine {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.appActive = true;
     this.lastFlameTime = 0;
   }
 
   ensureContext() {
-    if (this.muted) return null;
+    if (this.muted || !this.appActive || typeof window === "undefined") return null;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) this.ctx = new AudioCtx();
@@ -17,6 +18,17 @@ class SoundEngine {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  setAppActive(active) {
+    if (this.appActive === active) return;
+    this.appActive = active;
+    // Drop scheduled sounds rather than playing a stale queue after resuming.
+    if (!active && this.ctx) {
+      const old = this.ctx;
+      this.ctx = null;
+      old.close?.().catch(()=>{});
+    }
   }
 
   toggleMute() {

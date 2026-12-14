@@ -9,14 +9,16 @@ export const QUALITY=Object.freeze({
  medium:Object.freeze({lamps:26,headlights:6,rain:100,fog:6,reflections:36,texture:1}),
  high:Object.freeze({lamps:48,headlights:12,rain:180,fog:10,reflections:70,texture:2})
 });
-export const DEFAULTS=Object.freeze({time:"auto",weather:"auto",quality:"auto",reduceFlash:true});
-const keys={time:["auto","sunrise","day","sunset","night"],weather:["auto","clear","rain","storm","fog"],quality:["auto","low","medium","high"]};
-const fixed={sunrise:6.5,day:12,sunset:18.5,night:0};
+export const DEFAULTS=Object.freeze({time:"auto",weather:"auto",quality:"auto",reduceFlash:true,wetEffects:true});
+const keys={time:["auto","sunrise","day","sunset","afternoon","blue","night"],weather:["auto","clear","rain","storm","fog"],quality:["auto","low","medium","high"]};
+const fixed={sunrise:6.5,day:12,sunset:18.5,afternoon:16.4,blue:18.8,night:0};
 export function getSettings(state){return {...(sessions.get(state)?.settings||DEFAULTS)};}
 export function configureEnvironment(state,changes={}){
  const s=sessions.get(state)||{elapsed:0,windClock:0,settings:{...DEFAULTS}};
+ changes={...changes,quality:({smooth:"low",balanced:"medium",showcase:"high"})[changes.quality]??changes.quality};
  for(const k of Object.keys(keys))if(keys[k].includes(changes[k]))s.settings[k]=changes[k];
  if(typeof changes.reduceFlash==="boolean")s.settings.reduceFlash=changes.reduceFlash;
+ if(typeof changes.wetEffects==="boolean")s.settings.wetEffects=changes.wetEffects;
  sessions.set(state,s);return {...s.settings};
 }
 export function advanceEnvironment(state,dt){
@@ -33,7 +35,7 @@ export function sampleClimate(state,viewport={}){
  const day=smooth(clamp((sun+.16)/.48));
  const twilight=clamp(1-Math.abs(sun)*4.8);
  const night=1-day;
- const phaseName=hour>=5&&hour<8?"Sunrise":hour>=8&&hour<17?"Daytime":hour>=17&&hour<20?"Sunset":"Night";
+ const phaseName=settings.time==="afternoon"?"Late afternoon":settings.time==="blue"?"Blue hour":hour>=5&&hour<8?"Sunrise":hour>=8&&hour<17?"Daytime":hour>=17&&hour<20?"Sunset":"Night";
  const weatherIndex=Math.floor(elapsed/100),weatherProgress=elapsed%100/100;
  const current=cycle[weatherIndex%cycle.length],next=cycle[(weatherIndex+1)%cycle.length];
  const blend=smooth(clamp((weatherProgress-.84)/.16));
@@ -45,5 +47,5 @@ export function sampleClimate(state,viewport={}){
  const quality=settings.quality==="auto"?(Math.min(viewport.width||1280,viewport.height||720)<600?"medium":pixels>2500000?"medium":"high"):settings.quality;
  const angle=(hour-12)*Math.PI/12,shadowLen=8+27*twilight+6*night;
  const lightning=weather==="storm"&&!settings.reduceFlash?Math.max(0,1-Math.abs(elapsed%19-16)/.22)*.12:0;
- return {elapsed,vegetationTime:s?.windClock??(Number.isFinite(state.time)?state.time*.85:0),hour,phaseName,weather,day,night,twilight,rain,fog,cloud,wind,windX:.7+.25*Math.sin(elapsed*.025),windY:.23+.18*Math.cos(elapsed*.031),shadowX:Math.sin(angle)*shadowLen,shadowY:(.45+.55*Math.cos(angle))*shadowLen,lightning,quality,budget:QUALITY[quality],reduceFlash:settings.reduceFlash};
+ return {mood:settings.time,wetEffects:settings.wetEffects,elapsed,vegetationTime:s?.windClock??(Number.isFinite(state.time)?state.time*.85:0),hour,phaseName,weather,day,night,twilight,rain,fog,cloud,wind,windX:.7+.25*Math.sin(elapsed*.025),windY:.23+.18*Math.cos(elapsed*.031),shadowX:Math.sin(angle)*shadowLen,shadowY:(.45+.55*Math.cos(angle))*shadowLen,lightning,quality,budget:QUALITY[quality],reduceFlash:settings.reduceFlash};
 }

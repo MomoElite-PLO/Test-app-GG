@@ -107,8 +107,9 @@ export function buildVehicleGeometry(v,lod=0){
   const out=x+side*tw*.53;
   torus(part,"chrome",out,R,z,R*.64,.018,"x",n,6);
   if(detail){surface(part,"rotor",n,2,(u,t)=>{const a=t*Math.PI*2,rr=mix(.025,R*.55,u);return [out-side*.025,R+rr*Math.cos(a),z+rr*Math.sin(a)];},side<0);box(part,"caliper",out-side*.014,R+R*.35,z+.07,.028,.10,.085);}
-  const count=({turbine:9,split:10,classic:5,steel:6,luxury:12,utility:8})[m.rim]||6;
-  for(let i=0;i<(mid?count:5);i++){const a=i*Math.PI*2/(mid?count:5),b=a+(m.rim==="turbine"?.24:.05);surface(part,"chrome",2,2,(u,t)=>{const rr=mix(R*.17,R*.61,t),angle=mix(a,b,t)+(u-.5)*(.12+(1-t)*.20);return [out+side*.006,R+rr*Math.cos(angle),z+rr*Math.sin(angle)];},side<0);}
+  const style=v.garageBuild?.wheel||m.rim;
+  const count=({turbine:9,split:10,classic:5,steel:6,luxury:12,utility:8})[style]||6;
+  for(let i=0;i<(mid?count:5);i++){const a=i*Math.PI*2/(mid?count:5),b=a+(style==="turbine"?.24:.05);surface(part,"chrome",2,2,(u,t)=>{const rr=mix(R*.17,R*.61,t),angle=mix(a,b,t)+(u-.5)*(.12+(1-t)*.20);return [out+side*.006,R+rr*Math.cos(angle),z+rr*Math.sin(angle)];},side<0);}
   if(mid)ell(part,"chrome",out,R,z,.034,R*.17,R*.17,mid?12:8,6);
   if(detail){for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ell(part,"trim",out+side*.027,R+R*.11*Math.cos(a),z+R*.11*Math.sin(a),.013,.015,.015,6,4);}for(let i=0;i<32;i++){const a=i*Math.PI/16;surface(part,"tread",1,1,(u,t)=>[x+(u-.5)*tw*.86,R+(R+.001)*Math.cos(a+t*.025),z+(R+.001)*Math.sin(a+t*.025)]);}}
  }

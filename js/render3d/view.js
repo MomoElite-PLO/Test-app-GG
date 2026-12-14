@@ -18,9 +18,9 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  button("CENTER",recenter);
  const follow=button("LOCKED",()=>{mode=mode==="locked"?"smart":mode==="smart"?"free":mode==="free"?"follow":"locked";input.touchSettings.cameraMode=mode;input.saveTouchPreferences?.();follow.textContent=mode.toUpperCase();pitch=mode==="locked"?.12:.28;targetYaw=yaw;input.resetTouchMotion();});
  follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
- const modes=["auto","low","medium","high"];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+mode.toUpperCase();});
+ const modes=["auto","low","medium","high"],qualityLabel=m=>({auto:"AUTO",low:"SMOOTH",medium:"BALANCED",high:"SHOWCASE"})[m];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+qualityLabel(mode);});
  shell.append(panel);
- const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+getSettings(state).quality.toUpperCase();if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
+ const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+qualityLabel(getSettings(state).quality);if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
  const title=document.createElement("strong");title.textContent="VICE GRID VI · 3D V4.1.1";title.style.cssText="font-size:24px;color:#82e9e4;";
@@ -103,7 +103,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
    try{
     const p=state.player,v=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked),focus=v||p;
     const changed=vehicleId!==p.inVehicleId;vehicleId=p.inVehicleId;
-    if(changed){previous={x:focus.x,y:focus.y};input.resetTouchMotion();lastHeading=null;if(mode!=="free"){targetYaw=focus.angle;manualUntil=clock;}if(mode==="locked"&&input.isTouch){pitch=v?.28:.12;yaw=targetYaw;}}
+    if(changed){previous={x:focus.x,y:focus.y};input.resetTouchMotion();lastHeading=null;manualUntil=clock;drag=null;touchLook=false;if(v||mode!=="free")targetYaw=focus.angle;if(mode==="locked"&&input.isTouch){pitch=v?.28:.12;if(!v)yaw=targetYaw;}}
     const dx=previous?focus.x-previous.x:0,dy=previous?focus.y-previous.y:0;previous={x:focus.x,y:focus.y};
     const locked=input.isTouch&&!v&&mode==="locked"&&input.touchSettings?.swipeLook;
     const manual=!!drag||touchLook||clock<manualUntil,aiming=!!input.precisionAim||!!input.mouseDown||input.keys.has(" ")||input.manualFiring||input.frameFirePulse||(!locked&&Math.hypot(input.aimX,input.aimY)>.14);

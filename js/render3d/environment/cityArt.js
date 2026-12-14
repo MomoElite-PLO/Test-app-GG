@@ -67,6 +67,29 @@ export function buildCityGeometry(world){
    for(const side of [-1,1]){
     const v=u+side*(doorW/2+.17+winW/2);
     window(f,v,.32+winH/2,winW,winH,shop.trim,shop.kind==="club"?"#5F527D":"#567D8F");
+    if(s.showcase){
+     // Layer a warm ceiling and floor in shallow perspective behind the
+     // existing frame. All geometry is visual, inside the facade envelope.
+     const warm=shop.kind==="club"?"#9270AF":shop.kind==="fashion"?"#F1CC9D":"#EDAD65";
+     panel(f,v,.31+winH/2,winW*.93,winH*.93,.091,shop.kind==="club"?"#463655":"#5C493D","glass");
+     const low=.36,high=.29+winH,outer=winW*.44,inner=winW*.28;
+     polygon([fp(f,v-outer,high,.093),fp(f,v+outer,high,.093),fp(f,v+inner,high-.19,.094),fp(f,v-inner,high-.19,.094)],warm,"lobby");
+     polygon([fp(f,v-outer,low,.093),fp(f,v+outer,low,.093),fp(f,v+inner,low+.26,.094),fp(f,v-inner,low+.26,.094)],tint(warm,.66),"lobby");
+     for(let k=-1;k<=1;k++){const q=v+k*winW*.27;
+      panel(f,q,high-.135,Math.min(.2,winW*.12),.045,.095,"#FFF2CC","lobby");
+      panel(f,q,high-.28,.021,.19,.096,"#42342D","glass");
+      panel(f,q,high-.39,Math.min(.29,winW*.15),.085,.097,k===0?warm:"#E3C9A0","lobby");
+     }
+     if(shop.kind==="cafe"||shop.kind==="diner"){
+      panel(f,v,.86,winW*.86,.12,.099,"#896257","glass");
+      for(const j of [-1,1]){panel(f,v+j*winW*.26,.68,winW*.20,.20,.100,shop.trim,"glass");panel(f,v+j*winW*.26,.88,winW*.27,.055,.102,"#F4DABC","lobby");}
+     }else if(shop.kind==="motel"){
+      panel(f,v,.87,winW*.77,.21,.099,"#799195","glass");
+      panel(f,v,.99,winW*.80,.045,.101,"#FFE4AA","lobby");
+     }
+     panel(f,v+winW*.31,.37+winH*.49,winW*.052,winH*.81,.104,"#8DA1A8","glass");
+     trim(f,v,.32+winH/2,.038,winH,.107,shop.trim,.01);
+    }
     // Graphic displays behind glass: product silhouettes, menu cards, shelves.
     for(let k=0;k<4;k++){const q=v+(k-1.5)*winW*.20,colors=[shop.accent,"#E5D5B5",shop.trim,"#A8C7C7"];panel(f,q,.54+(k%2)*.14,winW*.14,.32+(k%2)*.17,.095,colors[k],"glass");}
     panel(f,v,.43,winW*.92,.055,.098,"#E7D9C1","glass");
@@ -163,7 +186,7 @@ export function createCityArt(B,scene,world){
   c.textAlign="center";c.textBaseline="middle";c.fillStyle="#FFF2DC";c.font="bold 48px sans-serif";let size=48;while(c.measureText(s.name.toUpperCase()).width>455&&size>22)c.font="bold "+(--size)+"px sans-serif";c.fillText(s.name.toUpperCase(),x+256,y+106);c.font="600 22px sans-serif";c.fillStyle=s.accent;c.fillText(s.subtitle,x+256,y+169);c.fillRect(x+188,y+199,136,3);
  }
  atlas.update(true);
- for(const kind of ["solid","glass","sign"]){const m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;m.backFaceCulling=false;if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;}
+ for(const kind of ["solid","glass","sign","lobby"]){const m=new B.StandardMaterial("vice-city-"+kind,scene);m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(...(kind==="glass"?[.32,.34,.36]:[.06,.06,.06]));m.specularPower=kind==="glass"?44:18;m.backFaceCulling=false;if(kind==="lobby"){m.emissiveColor=new B.Color3(.15,.095,.048);m.specularColor=new B.Color3(.08,.06,.04);}if(kind==="sign"){m.diffuseTexture=atlas;m.emissiveColor=new B.Color3(.24,.24,.24);}materials[kind]=m;}
  for(let i=0;i<chunks.length;i++){
   const g=chunks[i];if(!g.indices.length)continue;
   const m=new B.Mesh("vice-city-chunk-"+i,scene),data=new B.VertexData();meshes.push(m);data.positions=g.positions;data.normals=g.normals;data.colors=g.colors;data.uvs=g.uvs;data.indices=g.indices;data.applyToMesh(m,false);m.material=materials[g.kind];m.isPickable=false;m.useVertexColors=true;m.hasVertexAlpha=false;m.freezeWorldMatrix();

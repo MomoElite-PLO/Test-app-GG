@@ -1,5 +1,8 @@
 import { SAVE_KEY } from "../core/config.js";
 
+import {garageState} from "../vehicles/garage.js";
+import {activityProgress} from "../missions/activities.js";
+
 export function saveProfile(state) {
   try {
     const payload = {
@@ -7,6 +10,8 @@ export function saveProfile(state) {
       kills: state.player.kills,
       appearance: state.player.appearance,
       weaponIndex: state.player.weaponIndex,
+      garage: garageState(state.garage),
+      activities: activityProgress(state.activityProgress),
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
   } catch {
@@ -19,6 +24,8 @@ export function loadSavedProfile(state) {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
+    state.garage = garageState(saved.garage);
+    state.activityProgress = activityProgress(saved.activities);
     if (typeof saved.cash === "number") state.player.cash = saved.cash;
     if (typeof saved.kills === "number") state.player.kills = saved.kills;
     if (saved.appearance) {

@@ -13,6 +13,9 @@ import { updateEnemies } from "./npcs/enemies.js";
 import { updateEffects } from "./effects/effects.js";
 import { createMinimap } from "./ui/minimap.js";
 import { createHud } from "./ui/hud.js";
+import { initIPhoneShell } from "./ios/iphoneShell.js";
+import { audio } from "./audio/audio.js";
+import { saveProfile } from "./persistence/profile.js";
 
 const canvas = document.getElementById("game-canvas");
 
@@ -41,10 +44,11 @@ const input = createInput(canvas, {
 
 const features = createFeatureRuntime({ state, events, hud, minimap, input, canvas });
 const view3d = create3DView({state,input,hud,canvas,events});
+const ios = initIPhoneShell({state,input,hud,events,audio,saveProfile});
 
 // Expose clean debug & plugin API on window for devtools / future feature modules
 window.VICE_GRID = {
-  build: "3D 4.1.1",
+  build: "3D 4.2",
   state,
   graphicsDiagnostics:()=>view3d.diagnostics(),
   events,
@@ -60,6 +64,8 @@ let lastTime = performance.now();
 function tick(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
+  // A native lifecycle pause does not overwrite the game/menu pause state.
+  if (ios?.blocking()) { requestAnimationFrame(tick); return; }
   // Do not advance simulation behind the loading/error overlay.
   if (!view3d.ready()) { requestAnimationFrame(tick); return; }
   if (hud.isMenuOpen()) { input.sample(state,0); hud.update(); minimap.render(state,canvas); requestAnimationFrame(tick); return; }
@@ -77,6 +83,7 @@ function tick(now) {
   updateEnemies(state, dt);
   updateEffects(state, dt);
   if (!state.paused && !state.gameOver) features.update(dt);
+  ios?.update();
 
   // Smooth camera follow + screen shake
   const targetZoom = (state.player.inVehicleId !== null ? 0.86 : 1.04) * input.cameraScale;

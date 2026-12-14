@@ -11,9 +11,9 @@ export const features=[{
    root.style.cssText="display:grid;gap:12px;padding:6px;color:inherit;text-align:left";
    const intro=document.createElement("p");intro.textContent="Living City • visual settings only. Changes apply immediately for this session.";root.append(intro);
    const fields=[
-    ["time","Time of day",[["auto","Dynamic cycle (8 minutes)"],["sunrise","Sunrise"],["day","Daytime"],["sunset","Sunset"],["night","Night"]]],
+    ["time","Time of day",[["auto","Dynamic cycle (8 minutes)"],["sunrise","Sunrise"],["day","Daytime"],["sunset","Sunset"],["afternoon","Late afternoon"],["blue","Blue hour"],["night","Night"]]],
     ["weather","Weather",[["auto","Dynamic weather"],["clear","Clear"],["rain","Rain"],["storm","Thunderstorm"],["fog","Coastal fog"]]],
-    ["quality","Graphics quality",[["auto","Automatic"],["low","Low"],["medium","Medium"],["high","High"]]]
+    ["quality","Graphics quality",[["auto","Automatic"],["low","Smooth"],["medium","Balanced"],["high","Showcase"]]]
    ];
    const settings=getSettings(state);
    for(const [key,name,opts] of fields){
@@ -24,8 +24,9 @@ export const features=[{
    }
    const label=document.createElement("label");label.style.cssText="display:flex;align-items:center;gap:10px";
    const check=document.createElement("input");check.type="checkbox";check.checked=settings.reduceFlash;check.addEventListener("change",()=>configureEnvironment(state,{reduceFlash:check.checked}));label.append(check,document.createTextNode("Reduce lightning flashes (recommended)"));root.append(label);
-   const info=document.createElement("p");info.textContent="Auto quality adapts render resolution, shadow budget and visible effects to sustained frame time. Low/Medium/High locks a tier. Weather and lighting are cosmetic; movement and combat physics do not change.";root.append(info);
-   const reset=document.createElement("button");reset.className="icon-btn";reset.textContent="RESET DEFAULTS";reset.addEventListener("click",()=>{configureEnvironment(state,{time:"auto",weather:"auto",quality:"auto",reduceFlash:true});open();});root.append(reset);
+   const wet=document.createElement("label"),wetCheck=document.createElement("input");wetCheck.type="checkbox";wetCheck.checked=settings.wetEffects;wetCheck.addEventListener("change",()=>configureEnvironment(state,{wetEffects:wetCheck.checked}));wet.append(wetCheck,document.createTextNode(" Show rain and wet-road effects"));root.append(wet);
+   const info=document.createElement("p");info.textContent="Auto quality adapts render resolution, shadow budget and visible effects to sustained frame time. Smooth/Balanced/Showcase lock a tier. Weather and lighting are cosmetic; movement and combat physics do not change.";root.append(info);
+   const reset=document.createElement("button");reset.className="icon-btn";reset.textContent="RESET DEFAULTS";reset.addEventListener("click",()=>{configureEnvironment(state,{time:"auto",weather:"auto",quality:"auto",reduceFlash:true,wetEffects:true});open();});root.append(reset);
    hud.openPluginModal("LIVING CITY",root);
   }
   if(hud?.registerHudAction&&typeof document!=="undefined")button=hud.registerHudAction({id:"environment-living-city",label:"WORLD",onClick:open});

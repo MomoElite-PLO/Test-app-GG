@@ -37,5 +37,18 @@ test("locked touch controller keeps aim, movement and fire coherent through gest
  fire.dispatch("pointerdown",4,800,340);fire.dispatch("pointerup",4,800,340);step();assert.equal(input.isFiring(),true);step();assert.equal(input.isFiring(),false);
  canvas.dispatch("pointerdown",5,60,280);canvas.dispatch("pointermove",5,60,230);step(8);blocked=true;state.paused=true;step();
  assert.equal(input.stickMove.id,null);assert.equal(input.isFiring(),false);
+ blocked=false;state.paused=false;
+ state.vehicles=[{id:77,x:100,y:100,angle:0,name:"Test"}];state.player.inVehicleId=77;step();
+ const gas=root.children.find(b=>b.textContent==="GAS"), brake=root.children.find(b=>b.textContent==="BRAKE");
+ canvas.dispatch("pointerdown",6,70,280);canvas.dispatch("pointermove",6,111,280);
+ gas.dispatch("pointerdown",7,800,325);step();
+ assert.ok(input.throttle);assert.ok(input.steer>0);
+ const yawBefore=frames.at(-1).yaw;
+ gas.dispatch("pointermove",7,780,325);gas.dispatch("pointermove",7,760,325);step();
+ assert.notEqual(frames.at(-1).yaw,yawBefore);
+ brake.dispatch("pointerdown",8,725,325);step();assert.ok(input.serviceBrake);
+ gas.dispatch("lostpointercapture",7,760,325);assert.equal(input.throttle,false);assert.ok(input.serviceBrake);
+ input.mobileReset();assert.equal(input.serviceBrake,false);assert.equal(input.steer,0);assert.equal(input.stickMove.id,null);
+
  }finally{for(const [k,d] of Object.entries(originals))if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
 });

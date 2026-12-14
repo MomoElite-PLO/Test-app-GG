@@ -1,3 +1,4 @@
+import { nearestBoardableVehicle } from "../vehicles/interaction.js";
 // Pure mobile input helpers, independent of browser events.
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function stickVector(origin,point,radius,sensitivity=1,follow=true){
@@ -36,8 +37,8 @@ export function assistedAim(x,y,player,enemies,buildings,strength){
 export function contextAction(state){
  const p=state.player,d=q=>Math.hypot(q.x-p.x,q.y-p.y);
  if(p.inVehicleId!==null)return {kind:"vehicle",label:"EXIT"};
- const car=state.vehicles.filter(v=>!v.wrecked&&d(v)<64).sort((a,b)=>d(a)-d(b))[0];
- if(car)return {kind:"vehicle",label:"ENTER"};
+ const car=nearestBoardableVehicle(state);
+ if(car)return {kind:"vehicle",label:"ENTER",target:car};
  const pick=state.pickups.filter(q=>q.life>0&&d(q)<100).sort((a,b)=>d(a)-d(b))[0];
  const pad=state.world.pads.filter(q=>d(q)<q.r+55).sort((a,b)=>d(a)-d(b))[0];
  if(pick&&(!pad||d(pick)<d(pad)))return {kind:"pickup",label:"COLLECT",target:pick};

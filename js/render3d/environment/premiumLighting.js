@@ -3,22 +3,28 @@ import {WORLD_SCALE as S} from "../coordinates.js";
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t;
 export function lightingProfile(c,q){
  const day=clamp(c.day,0,1),warm=clamp(c.twilight,0,1),cloud=clamp(c.cloud,0,1),night=1-day;
- const sky=[mix(.075,.43,day)+warm*.12,mix(.105,.65,day)-warm*.10,mix(.19,.82,day)-warm*.17].map(v=>clamp(v,0,1));
+ let sky=[mix(.075,.43,day)+warm*.12,mix(.105,.65,day)-warm*.10,mix(.19,.82,day)-warm*.17].map(v=>clamp(v,0,1));
+ if(c.mood==="afternoon")sky=[.54,.67,.81];
+ if(c.mood==="blue")sky=[.105,.205,.40];
  const fogColor=sky.map((v,i)=>mix(v,[.52,.61,.65][i],c.fog*.64));
  const fogEnd=[78,116,145][q]*(1-.54*c.fog-.18*c.rain);
- return {sky,fogColor,fogStart:fogEnd*.40,fogEnd,hemi:mix(.39,1.0,day)*(1-cloud*.22),sun:mix(.14,1.52,day)*(1-cloud*.65),sunColor:[mix(.52,1,day),mix(.65,.93,day)-warm*.18,mix(.89,.80,day)-warm*.30],ambient:[mix(.19,.46,day),mix(.24,.49,day),mix(.35,.54,day)],lamp:night*.84+warm*.08,wet:c.rain,water:[mix(.10,.28,day),mix(.21,.56,day),mix(.32,.66,day)],sunDirection:[Math.cos((c.hour-6)*Math.PI/12)*.70,-Math.max(.26,Math.sin((c.hour-6)*Math.PI/12)),.38],lightning:c.reduceFlash?0:c.lightning};
+ return {sky,fogColor,fogStart:fogEnd*.40,fogEnd,hemi:(c.mood==="blue"?.52:mix(.39,1.0,day))*(1-cloud*.22),sun:(c.mood==="blue"?.29:mix(.14,1.52,day))*(1-cloud*.65),sunColor:c.mood==="afternoon"?[1,.74,.48]:c.mood==="blue"?[.64,.76,1]:[mix(.52,1,day),mix(.65,.93,day)-warm*.18,mix(.89,.80,day)-warm*.30],ambient:[mix(.19,.46,day),mix(.24,.49,day),mix(.35,.54,day)],lamp:c.mood==="blue"?.68:night*.84+warm*.08,wet:c.wetEffects===false?0:c.rain,water:[mix(.10,.28,day),mix(.21,.56,day),mix(.32,.66,day)],sunDirection:c.mood==="afternoon"?[.72,-.36,.38]:[Math.cos((c.hour-6)*Math.PI/12)*.70,-Math.max(.26,Math.sin((c.hour-6)*Math.PI/12)),.38],lightning:c.reduceFlash?0:c.lightning};
 }
-export function newAdaptive(){return {quality:1,average:16.7,samples:0,elapsed:0,slow:0,fast:0};}
+export function newAdaptive(){return {quality:1,average:16.7,samples:0,elapsed:0,slow:0,fast:0,scaleStep:0,scaleSlow:0,scaleFast:0};}
 export function adaptiveStep(a,ms,seconds,mode="auto"){
- if(mode!=="auto"){a.quality=({low:0,medium:1,high:2})[mode]??1;a.slow=a.fast=0;return a.quality;}
- if(!Number.isFinite(ms)||ms<=0||ms>200)return a.quality;
+ if(mode!=="auto"){a.quality=({low:0,medium:1,high:2})[mode]??1;a.slow=a.fast=a.scaleSlow=a.scaleFast=a.scaleStep=0;return a.quality;}
+ if(!Number.isFinite(ms)||ms<=0||ms>200||!Number.isFinite(seconds)||seconds<=0)return a.quality;
  a.average=mix(a.average,ms,.07);a.samples++;a.elapsed+=Math.min(seconds,.1);
  if(a.samples<45)return a.quality;
+ const before=a.quality;
+ if(a.average>22){a.scaleSlow+=seconds;a.scaleFast=0;}else if(a.average<18){a.scaleFast+=seconds;a.scaleSlow=0;}else{a.scaleSlow=a.scaleFast=0;}
+ if(a.scaleSlow>1.8&&a.scaleStep<2){a.scaleStep++;a.scaleSlow=0;}
+ if(a.scaleFast>6&&a.scaleStep>0){a.scaleStep--;a.scaleFast=0;}
  if(a.average>29){a.slow+=seconds;a.fast=0;}else if(a.average<18.5){a.fast+=seconds;a.slow=0;}else{a.slow=a.fast=0;}
- if(a.slow>2.5&&a.quality>0){a.quality--;a.slow=a.fast=0;}else if(a.fast>9&&a.quality<2){a.quality++;a.fast=a.slow=0;}return a.quality;
+ if(a.slow>2.5&&a.quality>0){a.quality--;a.slow=a.fast=0;}else if(a.fast>9&&a.quality<2){a.quality++;a.fast=a.slow=0;}if(before!==a.quality)a.scaleStep=a.scaleSlow=a.scaleFast=0;return a.quality;
 }
 export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets}){
- let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>m.material?.name==="vice-city-solid")||[];
+ let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",lastScale=-1,quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>m.material?.name==="vice-city-solid")||[];
  const color=v=>new B.Color3(...v);
  let sea=null,seaTex=null,seaMat=null,rainMesh=null,rainCount=0,rainAt=-1,lampAt=-1,near=[],skyDome=null,skyTex=null,skyMat=null,skyAt=-1;
  // Offshore moving ripples beyond the existing harbor/deck art; never cover
@@ -37,9 +43,39 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
  // Bounded reusable point lights near the player. No per-lamp light allocation.
  try{for(let i=0;i<4;i++){const l=new B.PointLight("local-streetlight-"+i,new B.Vector3(0,3,0),scene);l.diffuse=new B.Color3(1,.76,.43);l.range=8;l.intensity=0;l.setEnabled(false);lights.push(l);}}catch(e){for(const l of lights)l.dispose();lights.length=0;}
  const lamps=[...(streets?.lamps||[]),...(cityArt?.props||[]).filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.2,y:3.59,z:p.y*S}))];
+ const puddleSites=(streets?.plan?.patches||[]).filter((a,i)=>a.kind==="road"&&i%11===3).map((a,i)=>{
+  const dx=a.x2-a.x1,dz=a.y2-a.y1,vertical=dx>dz,k=(i%2?1:-1)*.22;
+  return {x:((a.x1+a.x2)*.5+(vertical?dx*k:0))*S,z:((a.y1+a.y2)*.5+(vertical?0:dz*k))*S,angle:vertical?0:Math.PI*.5};
+ });
+ const puddles=[];let puddleMaterials=[],wetAt=-1,wetTier=-1;
+ function releasePuddles(){for(const m of puddles)m.dispose();puddles.length=0;for(const m of puddleMaterials)m.dispose();puddleMaterials=[];}
+ // Reuse six small ground patches. Tinted highlights are deliberately not render-to-texture mirrors.
+ try{
+  if(puddleSites.length&&B.MeshBuilder.CreateDisc){
+   for(let i=0;i<2;i++){const m=new B.StandardMaterial("wet-road-shine-"+i,scene);m.disableLighting=true;m.disableDepthWrite=true;m.emissiveColor=color([.2,.3,.4]);puddleMaterials.push(m);}
+   for(let i=0;i<6;i++){const m=B.MeshBuilder.CreateDisc("wet-road-puddle-"+i,{radius:1,tessellation:9},scene);m.rotation.x=Math.PI/2;m.scaling.set(.32+i%3*.11,.75+i%2*.31,1);m.material=puddleMaterials[i%2];m.isPickable=false;m.setEnabled(false);puddles.push(m);}
+  }
+ }catch(e){releasePuddles();}
+ function wetHighlights(focus,p){
+  if(!puddles.length)return;
+  const tier=p.wet>.12?quality:-1;
+  if(tier!==wetTier||wetAt<0||clock-wetAt>.38){
+   const budget=tier===2?6:tier===1?3:0;
+   const near=budget?puddleSites.map(site=>({site,d:(site.x-focus.x)**2+(site.z-focus.z)**2})).filter(s=>s.d<280).sort((a,b)=>a.d-b.d).slice(0,budget):[];
+   for(let i=0;i<puddles.length;i++){
+    const s=near[i]?.site,m=puddles[i];m.setEnabled(!!s);
+    if(s){m.position.set(s.x,.024,s.z);m.rotation.z=s.angle;}
+   }
+   wetAt=clock;wetTier=tier;
+  }
+  for(let i=0;i<puddleMaterials.length;i++){
+   const m=puddleMaterials[i];m.alpha=p.wet*(i?.21:.16);
+   m.emissiveColor=color(p.sky.map((v,c)=>clamp(v*.64+p.lamp*(i?[.60,.35,.17]:[.13,.29,.40])[c],0,1)));
+  }
+ }
  function disableShadow(){shadow?.dispose();shadow=null;staticShadowList=[];ground.receiveShadows=false;for(const m of staticCasters)m.receiveShadows=false;for(const m of streets?.meshes||[])m.receiveShadows=false;}
  function setTier(q){
-  if(lastTier===q)return;lastTier=q;engine.setHardwareScalingLevel([1.85,1.35,1.0][q]);disableShadow();for(const m of new Set([ground.material,...(cityArt?.meshes||[]).map(x=>x.material),...(streets?.meshes||[]).map(x=>x.material)]))if(m)m.maxSimultaneousLights=q===2?6:4;
+  if(lastTier===q)return;lastTier=q;disableShadow();for(const m of new Set([ground.material,...(cityArt?.meshes||[]).map(x=>x.material),...(streets?.meshes||[]).map(x=>x.material)]))if(m)m.maxSimultaneousLights=q===2?6:4;
   if(q===0||shadowDisabled||!B.ShadowGenerator)return;
   try{sun.shadowMinZ=1;sun.shadowMaxZ=100;sun.shadowFrustumSize=q===2?76:55;shadow=new B.ShadowGenerator(q===2?1024:512,sun);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=q===2?1:0;shadow.bias=.0015;shadow.normalBias=.035;shadow.darkness=.30;const sm=shadow.getShadowMap();if(sm)sm.refreshRate=q===2?1:2;ground.receiveShadows=true;for(const m of staticCasters)m.receiveShadows=true;for(const m of streets?.meshes||[])m.receiveShadows=true;refresh=1;}
   catch(e){disableShadow();shadowDisabled=true;console.warn("Dynamic shadows unavailable",e);}
@@ -63,14 +99,15 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
  function update(dt,requested,focus,roots=[]){
   const now=typeof performance!=="undefined"?performance.now():0,ms=lastTime?now-lastTime:16.7;lastTime=now;clock+=dt;refresh+=dt;
   const settings=getSettings(state),mode=settings.quality;
-  if(lastMode!==mode){adaptive.slow=adaptive.fast=0;adaptive.samples=0;lastMode=mode;}
-  quality=adaptiveStep(adaptive,ms,dt,mode);setTier(quality);
+  if(lastMode!==mode){adaptive.slow=adaptive.fast=0;adaptive.samples=0;adaptive.average=16.7;adaptive.scaleStep=adaptive.scaleSlow=adaptive.scaleFast=0;lastMode=mode;}
+  quality=adaptiveStep(adaptive,ms,dt,mode);const scale=[1.85,1.35,1][quality]+adaptive.scaleStep*.13;if(scale!==lastScale){engine.setHardwareScalingLevel(scale);lastScale=scale;}setTier(quality);
   const c=sampleClimate(state,canvas),p=lightingProfile(c,quality);scene.clearColor=new B.Color4(...p.sky,1);scene.fogColor=color(p.fogColor);scene.fogStart=p.fogStart;scene.fogEnd=p.fogEnd;scene.ambientColor=color(p.ambient);
   sun.intensity=p.sun+p.lightning;sun.diffuse=color(p.sunColor);hemi.intensity=p.hemi;hemi.groundColor=color(p.ambient.map(v=>v*.60));sun.direction.set(...p.sunDirection);
   if(skyDome&&(skyAt<0||clock-skyAt>1)){try{const ctx=skyTex.getContext(),css=v=>"rgb("+v.map(x=>Math.round(clamp(x,0,1)*255)).join(",")+")",g=ctx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(p.sky.map(v=>v*.54)));g.addColorStop(.47,css(p.sky));g.addColorStop(.64,css(p.fogColor.map((v,i)=>v+c.twilight*[.28,.11,.025][i]+c.day*.12)));g.addColorStop(1,css(p.fogColor.map(v=>v*.82)));ctx.fillStyle=g;ctx.fillRect(0,0,256,128);skyTex.update();skyAt=clock;}catch(e){skyDome.dispose();skyMat.dispose();skyTex.dispose();skyDome=skyMat=skyTex=null;}}
   if(sea){seaMat.diffuseColor=color(p.water);seaTex.uOffset=clock*.018%1;seaTex.vOffset=clock*.011%1;}
   if(streets?.surfaceMaterial){streets.surfaceMaterial.specularColor=color([.04+p.wet*.22,.04+p.wet*.22,.04+p.wet*.24]);streets.surfaceMaterial.specularPower=32+48*p.wet;}
   if(streets?.lampMaterial)streets.lampMaterial.emissiveColor=color([p.lamp,p.lamp*.74,p.lamp*.42]);
+  wetHighlights(focus,p);
   const count=[0,2,4][quality];if(clock-lampAt>.25||lampAt<0){near=count?lamps.map(l=>({...l,d:Math.hypot(l.x-focus.x,l.z-focus.z)})).filter(l=>l.d<23).sort((a,b)=>a.d-b.d).slice(0,4):[];lampAt=clock;}
   for(let i=0;i<lights.length;i++){const l=lights[i],v=near[i];if(i<count&&v&&p.lamp>.04){l.position.set(v.x,v.y,v.z);l.intensity=p.lamp*1.1;l.setEnabled(true);}else{l.intensity=0;l.setEnabled(false);}}
   if(shadow){
@@ -79,10 +116,10 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
    if(roots!==null)syncCasters(focus,roots);
   }
   // Light rain uses a single camera-local line mesh, updated at 12 Hz.
-  if(c.rain>.10&&quality>0&&(!rainMesh||clock-rainAt>.083)){
-   try{const n=quality===2?60:26,lines=[];if(rainMesh&&rainCount!==n){rainMesh.dispose();rainMesh=null;}for(let i=0;i<n;i++){const x=focus.x+Math.sin(i*7.13+clock*.71)*9,z=focus.z+Math.cos(i*3.27+clock*.57)*9,y=.4+((i*.73-clock*7)%6+6)%6;lines.push([new B.Vector3(x,y,z),new B.Vector3(x-.08,y-.44,z-.04)]);}rainMesh=B.MeshBuilder.CreateLineSystem("weather-rain",{lines,updatable:true,...(rainMesh?{instance:rainMesh}:{})},scene);rainCount=n;rainAt=clock;rainMesh.color=new B.Color3(.62,.79,.88);rainMesh.alpha=c.rain*.36;rainMesh.isPickable=false;}catch(e){rainMesh?.dispose();rainMesh=null;}
-  }else if((c.rain<=.10||quality===0)&&rainMesh){rainMesh.dispose();rainMesh=null;}
+  if(p.wet>.10&&quality>0&&(!rainMesh||clock-rainAt>.083)){
+   try{const n=quality===2?60:26,lines=[];if(rainMesh&&rainCount!==n){rainMesh.dispose();rainMesh=null;}for(let i=0;i<n;i++){const x=focus.x+Math.sin(i*7.13+clock*.71)*9,z=focus.z+Math.cos(i*3.27+clock*.57)*9,y=.4+((i*.73-clock*7)%6+6)%6;lines.push([new B.Vector3(x,y,z),new B.Vector3(x-.08,y-.44,z-.04)]);}rainMesh=B.MeshBuilder.CreateLineSystem("weather-rain",{lines,updatable:true,...(rainMesh?{instance:rainMesh}:{})},scene);rainCount=n;rainAt=clock;rainMesh.color=new B.Color3(.62,.79,.88);rainMesh.alpha=p.wet*.36;rainMesh.isPickable=false;}catch(e){rainMesh?.dispose();rainMesh=null;}
+  }else if((p.wet<=.10||quality===0)&&rainMesh){rainMesh.dispose();rainMesh=null;}
   return quality;
  }
- return {update,syncCasters,disableDynamicShadows(){disableShadow();shadowDisabled=true;},setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){disableShadow();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
+ return {update,syncCasters,disableDynamicShadows(){disableShadow();shadowDisabled=true;},setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){disableShadow();releasePuddles();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
 }

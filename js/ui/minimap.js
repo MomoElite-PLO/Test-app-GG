@@ -5,6 +5,36 @@ import { makeRouter } from "./routing.js";
 import { WATER_REGIONS,CROSSINGS,COAST_DECKS,TERRAIN_LANDMARKS,terrainEnabled } from "../map/terrain.js";
 import { OCEAN_DRIVE } from "../render3d/environment/showcase.js";
 import { roadCenterlines } from "../map/roads-v3.js";
+// Canvas Y grows toward south, so a positive cross product is a right turn.
+export function nextManeuver(player,route){
+ if(!Array.isArray(route)||!route.length)return null;
+ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ // The router starts at a snapped point. Project onto the closest early leg
+ // so a stale path never sends a driver back to a node they just passed.
+ const points=distance(player,route[0])===0?route:[player,...route];
+ let first=0,fraction=0,nearest=Infinity;
+ if(points.length>2&&points[0]===player){
+  for(let i=1;i<Math.min(points.length-1,4);i++){
+   const a=points[i],b=points[i+1],dx=b.x-a.x,dy=b.y-a.y,len2=dx*dx+dy*dy;
+   if(!len2)continue;
+   const f=clamp(((player.x-a.x)*dx+(player.y-a.y)*dy)/len2,0,1);
+   const d=Math.hypot(player.x-a.x-f*dx,player.y-a.y-f*dy);
+   if(d+2<nearest&&d+2<distance(player,route[0])){nearest=d;first=i;fraction=f;}
+  }
+ }
+ let travel=0,turn=null;
+ for(let i=first;i+1<points.length;i++){
+  const a=points[i],b=points[i+1],c=points[i+2];
+  const bin=distance(a,b),bout=c?distance(b,c):0;
+  const leg=bin*(i===first?1-fraction:1);
+  travel+=leg;
+  if(turn||bin<16||bout<16||leg<3)continue;
+  const ux=b.x-a.x,uy=b.y-a.y,vx=c.x-b.x,vy=c.y-b.y;
+  const angle=Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy);
+  if(Math.abs(angle)>.57)turn={turn:angle>0?"right":"left",distance:Math.round(travel)};
+ }
+ return {...(turn??{turn:"straight",distance:Math.round(travel)}),remaining:Math.round(travel)};
+}
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function button(label,title,fn){const b=document.createElement("button");b.type="button";b.textContent=label;b.title=title;b.setAttribute("aria-label",title);b.addEventListener("click",e=>{e.stopPropagation();fn();});return b;}
 export function createMinimap(){
@@ -13,6 +43,8 @@ export function createMinimap(){
  const cache=document.createElement("canvas");cache.width=cache.height=1024;const c=cache.getContext("2d");
  let miniDrawAt=-Infinity,miniDrawSize=0,lastMiniZoom=0;let state,worldRef,router,routeMode="foot",destination=null,landmarks=[],waypoint=null,route=[],last=-Infinity,lastPos=null,miniZoom=3,zoom=1,center={x:WORLD_SIZE/2,y:WORLD_SIZE/2},arrivalUntil=0;
  const tools=document.createElement("div");tools.className="vg-map-tools";tools.append(button("−","Zoom radar out",()=>miniZoom=clamp(miniZoom-1,1,5)),button("+","Zoom radar in",()=>miniZoom=clamp(miniZoom+1,1,5)));wrap.append(tools);
+ mini.setAttribute("tabindex","0");mini.setAttribute("role","button");mini.setAttribute("aria-label","Open city map and GPS");
+ mini.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();event.stopPropagation();wrap.click();}});
  const status=document.createElement("div");status.className="vg-gps-status";wrap.append(status);
  const toolbar=document.createElement("div");toolbar.className="vg-map-toolbar";const detail=document.createElement("p");detail.className="vg-map-detail";
  function clear(){destination=null;waypoint=null;route=[];lastPos=null;}
@@ -57,7 +89,19 @@ export function createMinimap(){
  return {render(next){state=next;if(worldRef!==state.world.buildings)rebuild();const p=state.player;const mode=p.inVehicleId===null?"foot":"vehicle";if(mode!==routeMode){routeMode=mode;router=makeRouter(state.world,WORLD_SIZE,CELL_SIZE,undefined,mode);waypoint=destination?router.snap(destination):null;route=[];last=-Infinity;lastPos=null;}setText(district,getDistrictAt(p.x,p.y).name);setText(grid,getGridLabelAt(p.x,p.y));
   if(waypoint&&state.time-last>.45&&(!lastPos||Math.hypot(p.x-lastPos.x,p.y-lastPos.y)>24||state.time-last>2)){route=router.route(p,waypoint);lastPos={x:p.x,y:p.y};last=state.time;}
   if(waypoint&&Math.hypot(p.x-waypoint.x,p.y-waypoint.y)<32){clear();arrivalUntil=state.time+3;}
-  if(waypoint){const dist=route.reduce((a,q,i)=>a+(i?Math.hypot(q.x-route[i-1].x,q.y-route[i-1].y):Math.hypot(q.x-p.x,q.y-p.y)),0),q=route.find(q=>Math.hypot(q.x-p.x,q.y-p.y)>35)||waypoint,dir=["E","SE","S","SW","W","NW","N","NE"][(Math.round(Math.atan2(q.y-p.y,q.x-p.x)/(Math.PI/4))+8)%8];setText(status,route.length?"GPS "+dir+" · "+Math.round(dist)+" u":"NO ROUTE");setText(detail,getDistrictAt(waypoint.x,waypoint.y).name+" · "+status.textContent+" · Tap to replace");}else{setText(status,state.time<arrivalUntil?"DESTINATION REACHED":"N ↑ · TAP FOR MAP");setText(detail,"Tap to set waypoint · Drag / pinch to explore");}
+  const guidance=waypoint?nextManeuver(p,route):null;
+  const arriving=!waypoint&&state.time<arrivalUntil;
+  wrap.dataset.navigation=waypoint?(guidance?guidance.turn:"unavailable"):arriving?"arrived":"idle";
+  if(waypoint){
+   const cue=guidance?({right:"↱ RIGHT",left:"↰ LEFT",straight:"↑ STRAIGHT"}[guidance.turn]+" · "+guidance.distance+" u"):"NO ROUTE";
+   setText(status,cue);setText(detail,getDistrictAt(waypoint.x,waypoint.y).name+" · "+cue+" · Tap to replace");
+  }else{
+   setText(status,arriving?"DESTINATION REACHED":"MAP / GPS");
+   setText(detail,"Tap to set waypoint · Drag / pinch to explore");
+  }
   const now=performance.now(),size=mini.getBoundingClientRect().width;if(now-miniDrawAt>=66||size!==miniDrawSize||miniZoom!==lastMiniZoom){draw(mc,mini,miniZoom,p,false);miniDrawAt=now;miniDrawSize=size;lastMiniZoom=miniZoom;}if(!modal.classList.contains("hidden"))draw(fc,full,zoom,center,true);
- },toggleFullMap(){modal.classList.toggle("hidden");if(modal.classList.contains("hidden"))pointers.clear();},closeFullMap(){modal.classList.add("hidden");pointers.clear();}};
+ },toggleFullMap(){modal.classList.toggle("hidden");if(modal.classList.contains("hidden"))pointers.clear();},closeFullMap(){modal.classList.add("hidden");pointers.clear();},
+ setActivityTarget(point){if(!point)return;destination={...point,activityTarget:true};waypoint=router?router.snap(destination):destination;last=-Infinity;lastPos=null;route=[];},
+ clearActivityTarget(){if(destination?.activityTarget)clear();}
+ };
 }
