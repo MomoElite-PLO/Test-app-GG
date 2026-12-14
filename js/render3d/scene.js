@@ -52,8 +52,8 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
  const districtEnabled=state.realismAssets===true && state.districtAssets!==false && !compatibility;
- const shorelineDeck=createShorelineDeck(B,scene,districtEnabled,state.world);
- let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[]});}catch(error){console.warn("HD city renderer fallback",error);}
+ const shorelineDeck=createShorelineDeck(B,scene,districtEnabled,state.world,{enhanced:!compatibility});
+ let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[],enhanced:!compatibility});}catch(error){console.warn("HD city renderer fallback",error);}
  if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
   state.world.buildings.forEach((b,i)=>{
@@ -82,7 +82,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  for(const pad of state.world.pads){const m=cylinder("location-marker",.10,pad.r*S*2,pad.r*S*2,pad.color,pad.x*S,.065,pad.y*S);m.material=material(pad.color,true);batch(m,pad.x,pad.y);}
  for(const group of staticMeshes.values()){const mesh=group.length>1?B.Mesh.MergeMeshes(group,true,true,undefined,false,false):group[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();}}
  staticMeshes.clear();setEnvironmentColliders(state.world,"base-palms",palmBoxes);
- let streets=null;try{streets=createStreets(B,scene,state.world);}catch(e){console.warn("Street art fallback",e);}
+ let streets=null;try{streets=createStreets(B,scene,state.world,{enhanced:!compatibility});}catch(e){console.warn("Street art fallback",e);}
  const walkablePatches=(streets?.plan?.patches||[]).filter(p=>["road","walk","golden-slab","golden-passage","golden-lookout","golden-ramp","golden-asphalt-patch"].includes(p.kind));
  setVisualGround(state.world,[...walkablePatches,...(cityArt?.groundPatches||[]),...(districtEnabled?[{...ENTERTAINMENT_DECK,height:.025}]:[])]);
  const walkingLife=createWalkingLife(B,scene,state);

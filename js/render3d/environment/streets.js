@@ -157,25 +157,44 @@ export function planRealismGround(world, plan) {
    color:"#ffffff",height:.014,realism:"worn_asphalt"};
  return [...concrete,asphalt];
 }
+// Reuse the canonical pavement patches, never add physical geometry.
+export function surfaceMaterialKind(kind){
+ if(["road","golden-asphalt-patch","comparison-road"].includes(kind))return "worn_asphalt";
+ if(["walk","golden-slab","golden-passage","golden-lookout","golden-ramp","comparison-sidewalk","curb"].includes(kind))return "concrete_pavement";
+ return null;
+}
+export function planGraphicsGround(world,plan,enabled=true){
+ const real=planRealismGround(world,plan);
+ if(!enabled||world.realismAssets!==true)return {patches:plan.patches,overlays:[]};
+ const second=real.map(a=>({...a,y1:a.y1+C,y2:a.y2+C}));
+ // Both Ocean Drive showcase blocks use the same maps, including promenade.
+ const promenade=[3,4].map(row=>({kind:"comparison-sidewalk",x1:9*C+74-.58/S,x2:9*C+74+.58/S,y1:row*C+H+.4,y2:(row+1)*C-H-.4,color:"#ffffff",height:.075,realism:"concrete_pavement"}));
+ return {patches:plan.patches.map(a=>{const realism=surfaceMaterialKind(a.kind);return realism?{...a,realism}:a;}),overlays:[...real,...second,...promenade]};
+}
+export function wetSurfaceProfile(kind,wet){
+ const r=Math.max(0,Math.min(1,Number(wet)||0)),asphalt=kind==="worn_asphalt";
+ return {roughness:asphalt?.92-.48*r:.92-.24*r,tint:1-(asphalt?.30:.13)*r,specular:asphalt?.30+.40*r:.30+.20*r};
+}
 function makeComparisonGroundMaterial(B,scene,kind,materials,textures){
  const m=new B.PBRMaterial("realism-ground-"+kind,scene);materials.push(m);
- const map=(suffix,linear)=>{
-  const t=new B.Texture(new URL("../../../assets/realism/ground/"+kind+"-"+suffix+".jpg",import.meta.url).href,scene);
-  textures.push(t);t.gammaSpace=!linear;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;
-  t.anisotropicFilteringLevel=4;return t;
+ const map=(suffix,linear,slot)=>{
+  let t,failed=false;
+  const onError=()=>{failed=true;if(m[slot]===t)m[slot]=null;if(slot==="albedoTexture")m.albedoColor=B.Color3.FromHexString(kind==="concrete_pavement"?"#c0b6a6":"#62676a");};
+  t=new B.Texture(new URL("../../../assets/realism/ground/"+kind+"-"+suffix+".jpg",import.meta.url).href,scene,false,true,B.Texture.TRILINEAR_SAMPLINGMODE,undefined,onError);
+  textures.push(t);t.gammaSpace=!linear;t.wrapU=t.wrapV=B.Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=4;return failed?null:t;
  };
- m.albedoTexture=map("albedo",false);
- m.bumpTexture=map("normal",true);m.bumpTexture.level=kind==="concrete_pavement"?.46:.37;
- m.metallicTexture=map("roughness",true);
+ m.albedoTexture=map("albedo",false,"albedoTexture");
+ m.bumpTexture=map("normal",true,"bumpTexture");if(m.bumpTexture)m.bumpTexture.level=kind==="concrete_pavement"?.56:.48;
+ m.metallicTexture=map("roughness",true,"metallicTexture");
  m.useRoughnessFromMetallicTextureAlpha=false;
  m.useRoughnessFromMetallicTextureGreen=true;
  m.useMetallnessFromMetallicTextureBlue=false;
  m.metallic=0;m.roughness=.91;m.backFaceCulling=false;
- m.albedoColor=B.Color3.FromHexString(kind==="concrete_pavement"?"#f0e3d6":"#e8e7e5");
+ m.albedoColor=B.Color3.FromHexString(m.albedoTexture?(kind==="concrete_pavement"?"#f0e3d6":"#e8e7e5"):(kind==="concrete_pavement"?"#c0b6a6":"#62676a"));
  m.specularIntensity=.32;
  return m;
 }
-export function createStreets(B,scene,world){
+export function createStreets(B,scene,world,{enhanced=true}={}){
  const plan=planStreets(world),groups=new Map(),meshes=[],materials=[],tex=[];
  let lampMaterial,updateAmbient;const loose=[];
  const group=(x,y,kind)=>{const key=Math.floor(x/(2*C))+","+Math.floor(y/(2*C))+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
@@ -191,10 +210,15 @@ export function createStreets(B,scene,world){
  // centerlines only; retain the atlas road surface, use dashed paint ribbons.
  for(const road of plan.customRoads)for(let i=0;i<road.points.length-1;i++){const a=road.points[i],b=road.points[i+1],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1)continue;for(let t=2;t<d-2;t+=22){const l=Math.min(10,d-t),x=a.x+dx*t/d,y=a.y+dy*t/d;if(!canTraverse(x,y,{radius:2}))continue;const g=group(x,y,"detail"),nx=-dy/d*.7,nz=dx/d*.7,ex=x+dx*l/d,ez=y+dy*l/d;face(g,[[ (x+nx)*S,.022,(y+nz)*S],[(ex+nx)*S,.022,(ez+nz)*S],[(ex-nx)*S,.022,(ez-nz)*S],[(x-nx)*S,.022,(y-nz)*S]],[0,1,0],"#E5C782");}}
  try{
- const real=B.PBRMaterial&&B.Texture?planRealismGround(world,plan):[];
- for(const a of plan.patches)tile(a);
- for(const a of real)tile(a);
- const realistic=new Map([...new Set(real.map(a=>a.realism))].map(kind=>[kind,makeComparisonGroundMaterial(B,scene,kind,materials,tex)]));
+ const usePBR=enhanced&&!!B.PBRMaterial&&!!B.Texture&&world.realismAssets===true;
+ const graphics=planGraphicsGround(world,plan,usePBR);
+ for(const a of graphics.patches)tile(a);
+ for(const a of graphics.overlays)tile(a);
+ const realistic=new Map();
+ for(const kind of new Set([...graphics.patches,...graphics.overlays].map(a=>a.realism).filter(Boolean))){
+  try{realistic.set(kind,makeComparisonGroundMaterial(B,scene,kind,materials,tex));}
+  catch(e){const m=new B.StandardMaterial("realism-ground-fallback-"+kind,scene);m.diffuseColor=B.Color3.FromHexString(kind==="concrete_pavement"?"#c0b6a6":"#62676a");materials.push(m);realistic.set(kind,m);}
+ }
  const texture=grain(B,scene);tex.push(texture);
  const surface=new B.StandardMaterial("street-surface",scene),detail=new B.StandardMaterial("street-detail",scene);materials.push(surface,detail);
  for(const m of [surface,detail]){m.diffuseColor=new B.Color3(1,1,1);m.specularColor=new B.Color3(.04,.04,.04);m.backFaceCulling=false;}surface.diffuseTexture=texture;
@@ -217,6 +241,10 @@ export function createStreets(B,scene,world){
  const colliders=plan.props.map(p=>{const dims=p.kind==="golden-rail-run"?[.075,3.07]:p.kind==="golden-passage-cart"?[.52,.50]:p.kind==="golden-rail-post"?[.095,.095]:p.kind==="bin"?[.34,.34]:[.15,.15];return environmentBox(p.x,p.y,dims[0]/S,dims[1]/S,p.kind);});
  setEnvironmentColliders(world,"street-furniture",colliders);
  updateAmbient=addDistrictLife(B,scene,world,materials);
- return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>["lamp","golden-lane-lamp","golden-lookout-lamp"].includes(p.kind)).map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){setEnvironmentColliders(world,"street-furniture",[]);updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
+ let lastWet=-1;
+ function updateMaterials(wet){if(Math.abs(wet-lastWet)<.025)return;lastWet=wet;
+  for(const [kind,m] of realistic){if(!("roughness" in m))continue;const p=wetSurfaceProfile(kind,wet);m.roughness=p.roughness;m.specularIntensity=p.specular;const c=B.Color3.FromHexString(m.albedoTexture?(kind==="concrete_pavement"?"#f0e3d6":"#e8e7e5"):(kind==="concrete_pavement"?"#c0b6a6":"#62676a"));m.albedoColor=c.scale?.(p.tint)||c;}
+ }
+ return {plan,meshes,updateAmbient,updateMaterials,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>["lamp","golden-lane-lamp","golden-lookout-lamp"].includes(p.kind)).map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){setEnvironmentColliders(world,"street-furniture",[]);updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
  }catch(e){setEnvironmentColliders(world,"street-furniture",[]);for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }

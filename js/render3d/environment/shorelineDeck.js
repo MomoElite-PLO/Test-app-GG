@@ -14,13 +14,15 @@ export function dryCoastActor(x,y,enabled=true){
 }
 export function dryCoastPlant(x,y){return surfaceAt(x,y)==="land" && x<OCEAN.x1-8 && !sunPierGround(x,y);}
 
-export function createShorelineDeck(B,scene,enabled,world){
+export function createShorelineDeck(B,scene,enabled,world,{enhanced=true}={}){
  if(!enabled)return {dispose(){}};
  const b=ENTERTAINMENT_DECK, meshes=[], mats=[];
  const color=hex=>B.Color3.FromHexString(hex);
- const wood=new B.StandardMaterial("sunset-pier-wood",scene),under=new B.StandardMaterial("sunset-pier-understructure",scene),rail=new B.StandardMaterial("sunset-pier-rail",scene);
- mats.push(wood,under,rail);wood.diffuseColor=color("#a28b70");wood.specularColor=color("#222824");under.diffuseColor=color("#5e5145");rail.diffuseColor=color("#59645e");
- let tex=null;
+ let wood,pbr=false;const under=new B.StandardMaterial("sunset-pier-understructure",scene),rail=new B.StandardMaterial("sunset-pier-rail",scene);
+ if(enhanced&&world?.realismAssets&&B.PBRMaterial)try{wood=new B.PBRMaterial("sunset-pier-wood",scene);wood.albedoColor=color("#d2c0a8");wood.metallic=0;wood.roughness=.86;wood.specularIntensity=.35;pbr=true;}catch{wood?.dispose();wood=null;}
+ if(!wood){wood=new B.StandardMaterial("sunset-pier-wood",scene);wood.diffuseColor=color("#a28b70");wood.specularColor=color("#222824");}
+ mats.push(wood,under,rail);under.diffuseColor=color("#5e5145");rail.diffuseColor=color("#59645e");
+ let tex=null,normal=null;
  if(B.DynamicTexture && typeof document!=="undefined"){
   tex=new B.DynamicTexture("sunset-pier-planks",{width:512,height:512},scene,true);
   const ctx=tex.getContext();ctx.fillStyle="#b49a77";ctx.fillRect(0,0,512,512);
@@ -31,7 +33,11 @@ export function createShorelineDeck(B,scene,enabled,world){
    ctx.strokeStyle="#69584436";
    for(let j=0;j<4;j++){const x=(n*53+j*119)%512;ctx.beginPath();ctx.moveTo(x,y+6+j*5);ctx.lineTo(x+78,y+7+j*5);ctx.stroke();}
   }
-  tex.update();tex.uScale=3;tex.vScale=1;wood.diffuseTexture=tex;
+  tex.update();tex.uScale=3;tex.vScale=1;if(pbr){wood.albedoTexture=tex;
+   // Original shallow board seam and grain tangent normals.
+   try{normal=new B.DynamicTexture("sunset-pier-normal",{width:128,height:128},scene,true);const n=normal.getContext();n.fillStyle="rgb(128,128,255)";n.fillRect(0,0,128,128);
+    for(let y=0;y<128;y++){const v=y%8===0?105:y%8===7?151:128+Math.round(4*Math.sin(y*2.3));n.fillStyle="rgb(128,"+v+",252)";n.fillRect(0,y,128,1);}normal.update();normal.gammaSpace=false;normal.uScale=3;normal.vScale=1;normal.level=.42;wood.bumpTexture=normal;}catch{normal?.dispose();normal=null;}
+  }else wood.diffuseTexture=tex;
  }
  function box(name,x,y,z,w,h,d,m){
   const a=B.MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
@@ -51,5 +57,5 @@ export function createShorelineDeck(B,scene,enabled,world){
  }
  for(const h of [.48,.88])box("sunset-pier-far-side-rail",waterSide,h,z,.085,.066,d-.40,rail);
  if(world)setEnvironmentColliders(world,"pier-rail",[environmentBox(waterSide/S,z/S,.095/S,(d-.40)/S,"pier-rail")]);
- return {dispose(){if(world)setEnvironmentColliders(world,"pier-rail",[]);for(const m of meshes)m.dispose();for(const m of mats)m.dispose();tex?.dispose();}};
+ return {dispose(){if(world)setEnvironmentColliders(world,"pier-rail",[]);for(const m of meshes)m.dispose();for(const m of mats)m.dispose();tex?.dispose();normal?.dispose();}};
 }
