@@ -68,11 +68,11 @@ export function groundedMeshColliders(meshes,kind,{union=false,maxSpan=260}={}){
   const box=m.getBoundingInfo?.()?.boundingBox,a=box?.minimumWorld,b=box?.maximumWorld;
   if(!a||!b||![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite)||a.y>.85||b.y<.18||b.y-a.y<.12)continue;
   const x=a.x/ENV_SCALE,y=a.z/ENV_SCALE,w=(b.x-a.x)/ENV_SCALE,h=(b.z-a.z)/ENV_SCALE;
-  if(w>=.35&&h>=.35&&w<=maxSpan&&h<=maxSpan)out.push({x,y,w,h,kind});
+  if(w>=.35&&h>=.35&&w<=maxSpan&&h<=maxSpan)out.push({x,y,w,h,kind,minHeight:a.y,maxHeight:b.y});
  }
  if(!out.length||!union)return out;
  const x=Math.min(...out.map(b=>b.x)),y=Math.min(...out.map(b=>b.y)),w=Math.max(...out.map(b=>b.x+b.w))-x,h=Math.max(...out.map(b=>b.y+b.h))-y;
- return w<=maxSpan&&h<=maxSpan?[{x,y,w,h,kind}]:out;
+ return w<=maxSpan&&h<=maxSpan?[{x,y,w,h,kind,minHeight:Math.min(...out.map(b=>b.minHeight)),maxHeight:Math.max(...out.map(b=>b.maxHeight))}]:out;
 }
 export function canActivateEnvironment(state,boxes){
  return !(state.vehicles||[]).some(v=>pointInAnyBuilding(v.x,v.y,boxes,Math.hypot(v.w||52,v.h||26)/2));

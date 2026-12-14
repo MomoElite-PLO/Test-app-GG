@@ -40,7 +40,7 @@ export function shotFromPose(state,pose,yaw,range=1600){
  const convert=v=>({x:v.x*unit,y:v.z*unit,z:v.y*unit});
  const camera=convert(pose.position),target=convert(pose.target),ray=unitVector(target.x-camera.x,target.y-camera.y,target.z-camera.z);
  // Muzzle close to the model's held item, not the old circular sprite edge.
- const origin={x:p.x+(c*.60+s*.30)*unit,y:p.y+(s*.60-c*.30)*unit,z:1.32*unit};
+ const origin={x:p.x+(c*.60+s*.30)*unit,y:p.y+(s*.60-c*.30)*unit,z:(1.32+(Number.isFinite(pose.groundHeight)?pose.groundHeight:0))*unit};
  const cross=traceSpatial(state,camera,ray,Math.max(64,range)+Math.hypot(camera.x-p.x,camera.y-p.y));
  let direction=unitVector(cross.x-origin.x,cross.y-origin.y,cross.z-origin.z);
  // When the camera is against a nearby wall, don't shoot backwards.
