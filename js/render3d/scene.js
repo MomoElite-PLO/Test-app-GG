@@ -109,7 +109,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   return {status:districtErrors.length?"degraded":"enabled",scenery:districtScenery?.status?.()??null,
    cameos:districtCameos?.status?.()??null,errors:districtErrors.slice()};
  }
- const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets});
+ const lighting=premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets,camera,compatibility});
  // Keep the previous rig as a renderer-only compatibility fallback.
  const hd=characterFactory(B,scene,{realismAssets:()=>{
   const a=state.world.walkingSpeed?.anchors.cafe;
@@ -170,6 +170,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  function sync(map,list,create,update){const active=new Set(list);for(const [key,m] of map)if(!active.has(key)){disposeRig(m);map.delete(key);}for(const e of list){let m=map.get(e);if(!m){m=create(e);map.set(e,m);}update(m,e);}}
  function object(e,kind){const root=new B.TransformNode(kind,scene);if(kind==="barrel")cylinder(kind,.85,.65,.65,"#c5414d",0,.43,0,root);else if(kind==="pickup")box(kind,.37,.32,.37,e.type==="cash"?"#79efac":e.type==="hp"?"#fd6580":"#73c8ff",0,.23,0,root,true);else{const m=sphere(kind,kind==="flame"?.25:.12,e.color||"#ffb057",0,1.27,0,root);m.material=material(e.color||"#ffb057",true);}return {root};}
  function drawFrame(){const car=state.vehicles.find(v=>v.id===state.player.inVehicleId&&!v.wrecked);return renderWithRecovery(()=>scene.render(),[
+  ()=>lighting.dropCinematic(),
   ()=>lighting.dropShadows(),
   ()=>{if(driverDisabled||!car&&!transition)return false;driverDisabled=true;transition=null;playerModel.root.scaling.set(1,1,1);playerModel.root.setEnabled(!car&&!state.gameOver);return true;},
   ()=>{if(!automotive.disablePBR())return false;for(const m of cars.values())m.refreshMaterials?.();return true;},
@@ -249,7 +250,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   const failed=props.some(x=>x.state==="error")||performance.now()-pilotStarted>23500;
   return {status:ready?"ready":failed?"degraded":"loading",ground,cafe,props,playerHead:playerModel?.realismHead?.()===true};
  }
- return {render,pick,aimPoint,realismReport,districtReport,
+ return {render,pick,aimPoint,realismReport,districtReport,graphicsReport:lighting.graphicsReport,
   districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],
   prepareEnvironment,districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){clearEnvironmentColliders(state.world);clearVisualGround(state.world);shorelineDeck.dispose();districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){clearEnvironmentColliders(state.world);clearVisualGround(state.world);scene?.dispose();engine.dispose();throw e;}
