@@ -22,3 +22,5 @@
   background: #6b3c32;
   box-shadow: inset 0 0 0 2px #ffb284;
 }
+
+#game-shell.vg-touch-driving .vg-brake {font-size:11px;letter-spacing:0;line-height:1.15;white-space:normal;}

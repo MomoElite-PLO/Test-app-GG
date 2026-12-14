@@ -10,8 +10,8 @@ export function installMobileInput(canvas,input,callbacks,modalOpen){
  const settings=input.touchSettings={...TOUCH_DEFAULTS};
  const owners=new Map();let state=null,router=null,worldRef=null,path=[],destination=null,arrival=null,stalled=0,lastDistance=Infinity,wasBlocked=false,wasDriving=false,lastAim=null;
  const make=(label,cls)=>{const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;root.append(b);return b;};
- const fire=make("FIRE","vg-touch-fire"),gas=make("GAS","vg-touch-pedal vg-gas"),brake=make("BRAKE","vg-touch-pedal vg-brake"),hand=make("H-BRAKE","vg-touch-pedal vg-hand"),horn=make("HORN","vg-touch-pedal vg-horn");
- fire.setAttribute("aria-label","Hold to fire; drag to aim");gas.setAttribute("aria-label","Hold to accelerate; drag to look");brake.setAttribute("aria-label","Hold to brake; drag to look");
+ const fire=make("FIRE","vg-touch-fire"),gas=make("GAS","vg-touch-pedal vg-gas"),brake=make("BRAKE / REV","vg-touch-pedal vg-brake"),hand=make("H-BRAKE","vg-touch-pedal vg-hand"),horn=make("HORN","vg-touch-pedal vg-horn");
+ fire.setAttribute("aria-label","Hold to fire; drag to aim");gas.setAttribute("aria-label","Hold to accelerate; drag to look");brake.setAttribute("aria-label","Hold to brake, then reverse; drag to look");
  const tapMode=make("TAP MOVE","vg-touch-mode");
  const sticks={move:{data:input.stickMove,zone:move},aim:{data:input.stickAim,zone:aim}};
  for(const s of Object.values(sticks)){s.base=s.zone.querySelector(".stick-base");s.knob=s.zone.querySelector(".stick-knob");}

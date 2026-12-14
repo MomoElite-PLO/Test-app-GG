@@ -5,7 +5,7 @@ import { WORLD_SIZE } from "../core/config.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
 import { getDistrictAt } from "../map/districts.js";
-import { pointInAnyBuilding, resolveCircleBuildings, isMovementClear, resolveFootTerrain } from "../physics/collision.js";
+import { pointInAnyBuilding, resolveFootMovement, isMovementClear } from "../physics/collision.js";
 import { addWantedHeat, updateWanted } from "../police/wanted.js";
 export { addWantedHeat } from "../police/wanted.js";
 import { spawnFloatingText, spawnParticles } from "../effects/effects.js";
@@ -189,8 +189,7 @@ export function updateEnemies(state, dt) {
       }
     }
 
-    resolveCircleBuildings(e, state.world.buildings);
-    resolveFootTerrain(e,state.world,previous);
+    resolveFootMovement(e,state.world,previous,state.vehicles||[]);
     animateMotion(e,previous,dt,state.time,{panic:e.type==="civilian"&&(e.aggro||(p.wanted>=2&&dist<240)),aiming:e.type!=="civilian"&&(e.aggro||(e.type==="gang"&&dist<320))});
   }
 }

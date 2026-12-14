@@ -4,9 +4,10 @@ import { animateMotion, renderPlayerArt } from "./characterVisuals.js";
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
 import { saveProfile } from "../persistence/profile.js";
-import { resolveCircleBuildings, resolveFootTerrain } from "../physics/collision.js";
+import { resolveFootMovement } from "../physics/collision.js";
 import { getActiveWeapon } from "../weapons/selection.js";
 import { spawnFloatingText } from "../effects/effects.js";
+import { nearestBoardableVehicle } from "../vehicles/interaction.js";
 import { tryToggleVehicle, getActiveVehicle } from "../vehicles/vehicles.js";
 import { collectPickups } from "../economy/pickups.js";
 import { clearWanted } from "../police/wanted.js";
@@ -49,8 +50,7 @@ export function updatePlayer(state, input, dt, canvas) {
     const previous={x:p.x,y:p.y};
     p.x += p.vx * dt;
     p.y += p.vy * dt;
-    resolveCircleBuildings(p, state.world.buildings);
-    resolveFootTerrain(p,state.world,previous);
+    resolveFootMovement(p,state.world,previous,state.vehicles||[]);
 
     // Aiming (mobile right stick or desktop mouse)
     if (Math.hypot(input.aimX, input.aimY) > 0.14) {
@@ -65,12 +65,7 @@ export function updatePlayer(state, input, dt, canvas) {
 
     animateMotion(p,previous,dt,state.time,{aiming:Math.hypot(input.aimX,input.aimY)>.14,exit:wasDriving});
     // Check nearby car prompt
-    for (const v of state.vehicles) {
-      if (!v.wrecked && Math.hypot(v.x - p.x, v.y - p.y) < 58) {
-        state.interactText = `PRESS E / TAP CAR TO DRIVE ${v.name}`;
-        break;
-      }
-    }
+    const v=nearestBoardableVehicle(state);if(v)state.interactText=`PRESS E / TAP CAR TO DRIVE ${v.name}`;
   }
 
   // Downtown interactive pads

@@ -3,7 +3,7 @@
 import { CELL_SIZE, GRID_COLS, GRID_ROWS, WORLD_SIZE } from "../core/config.js";
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
+import { isMovementClear, isTerrainSegmentClear, findVehicleExit, vehiclesOverlap } from "../physics/collision.js";
 import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
@@ -83,17 +83,21 @@ export function updateVehicles(state, input, dt) {
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const previous={x:v.x,y:v.y,angle:v.angle};
+    const carsClear=(x,y,a)=>!state.vehicles.some(other=>other!==v&&vehiclesOverlap(v,other,x,y,a));
     if((state.time||0)<Math.max(v.entryUntil||0,v.exitUntil||0)){v.speed=0;continue;}
 
     if (state.player.inVehicleId === v.id && !state.gameOver && !state.paused) {
       const hasInput = Math.hypot(input.moveX, input.moveY) > 0.14;
       if (input.mobileDriving) {
         const steering = input.steer || 0;
-        v.angle += steering * dt * 2.7 * (0.35 + 0.65*Math.min(1,Math.abs(v.speed)/120));
-        if(input.handbrake) v.speed *= Math.max(0,1-dt*8);
-        else if(input.serviceBrake) v.speed *= Math.max(0,1-dt*5.5);
-        else if(input.throttle) v.speed = Math.min(v.maxSpeed,v.speed+v.accel*dt);
-        else v.speed *= Math.max(0,1-dt*1.8);
+        // BRAKE / REV: stop first, then deliberately hold to reverse. Gas
+        // first cancels reverse momentum. Steering uses signed travel speed.
+        if(input.handbrake){v.speed*=Math.max(0,1-dt*8);v.reverseHold=0;}
+        else if(input.throttle){v.reverseHold=0;v.speed=Math.min(v.maxSpeed,v.speed+v.accel*dt);}
+        else if(input.serviceBrake){if(v.speed>4){v.speed=Math.max(0,v.speed-v.accel*2.1*dt);v.reverseHold=0;}else{v.reverseHold=(v.reverseHold||0)+dt;if(v.reverseHold>=.30)v.speed=Math.max(-v.maxSpeed*.28,Math.min(0,v.speed)-v.accel*.65*dt);else v.speed=0;}}
+        else{v.reverseHold=0;v.speed*=Math.max(0,1-dt*1.8);}
+        if(Math.abs(v.speed)<4)v.speed=0;
+        v.angle+=steering*dt*2.7*Math.min(1,Math.abs(v.speed)/120)*Math.sign(v.speed);
       } else if (input.handbrake || input.keys?.has("shift")) {
         v.speed *= Math.max(0, 1 - dt * 8);
       } else if (hasInput) {
@@ -101,8 +105,8 @@ export function updateVehicles(state, input, dt) {
         let diff = targetAngle - v.angle;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        v.angle += diff * Math.min(1, dt * 6.5);
         v.speed = Math.min(v.maxSpeed, v.speed + v.accel * dt);
+        v.angle += diff * Math.min(1, dt * 6.5)*Math.min(1,Math.abs(v.speed)/80);
       } else {
         v.speed *= Math.max(0, 1 - dt * 3.2);
       }
@@ -110,14 +114,15 @@ export function updateVehicles(state, input, dt) {
       v.speed *= Math.max(0, 1 - dt * 4.0);
     }
 
-    if(v.angle!==previous.angle&&!footprintClear(state.world,v,v.x,v.y,v.angle,previous))v.angle=previous.angle;
+    if(v.angle!==previous.angle&&(!footprintClear(state.world,v,v.x,v.y,v.angle,previous)||!carsClear(v.x,v.y,v.angle)))v.angle=previous.angle;
     if (Math.abs(v.speed) > 4) {
       const nx = v.x + Math.cos(v.angle) * v.speed * dt;
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;
 
-      if (!footprintClear(state.world,v,nx,ny,v.angle,previous)
-      ) {
-        v.speed *= -0.25;
+      const steps=Math.max(1,Math.ceil(Math.hypot(nx-v.x,ny-v.y)/4));let clear=true;
+      for(let i=1;i<=steps;i++){const x=v.x+(nx-v.x)*i/steps,y=v.y+(ny-v.y)*i/steps;if(!footprintClear(state.world,v,x,y,v.angle,previous)||!carsClear(x,y,v.angle)){clear=false;break;}}
+      if (!clear) {
+        v.speed = 0;v.reverseHold=0;
         if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
         state.camera.shake = Math.min(10, state.camera.shake + 4);
       } else {
