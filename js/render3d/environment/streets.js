@@ -56,10 +56,90 @@ export function planStreets(world){
  return {patches,props,customRoads:roadCenterlines()};
 }
 // Original high-frequency asphalt/paving texture; no image asset dependencies.
+// Ambient life is render-only: no additions to the save, traffic or actor pools.
+const DISTRICT_SCENES=[
+ ["cafe",9*C+71,3*C+101,9*C+71,3*C+153],
+ ["cruiser",9*C-22,3*C+82,9*C-22,3*C+318],
+ ["cafe",9*C+71,4*C+158,9*C+71,4*C+214],
+ ["delivery",2*C-18,7*C+96,2*C-18,7*C+257],
+ ["crew",2*C+61,7*C+102,2*C+61,7*C+147],
+ ["delivery",3*C-19,8*C+86,3*C-19,8*C+290],
+ ["crossing",4*C-57,4*C+51,4*C+57,4*C+51],
+ ["crossing",5*C-57,5*C-51,5*C+57,5*C-51],
+ ["crossing",6*C+51,5*C-57,6*C+51,5*C+57],
+];
+const van=k=>k==="delivery"||k==="cruiser";
+export function planDistrictLife(world){
+ return DISTRICT_SCENES.flatMap(([kind,x,y,X,Y],id)=>{
+  const radius=van(kind)?16:5,len=Math.hypot(X-x,Y-y),segments=Math.ceil(len/4);
+  for(let i=0;i<=segments;i++){
+   const px=x+(X-x)*i/segments,py=y+(Y-y)*i/segments;
+   if(!canTraverse(px,py,{mode:van(kind)?"vehicle":"foot",radius:radius+2})||
+    world.buildings.some(b=>px>b.x-radius-2&&px<b.x+b.w+radius+2&&py>b.y-radius-2&&py<b.y+b.h+radius+2))return [];
+  }
+  return [{id,kind,x,y,X,Y,len}];
+ });
+}
+export function ambientPosition(route,seconds){
+ const move=route.len/({crossing:29,cafe:13,crew:17,delivery:34,cruiser:39}[route.kind]||22);
+ const rest=({crossing:4,cafe:5,crew:3,delivery:4,cruiser:1}[route.kind]||2);
+ const phase=(Math.max(seconds,0)+route.id*2.39)%(2*(move+rest));
+ const leg=phase%(move+rest),out=phase<move+rest,progress=Math.max(0,(leg-rest)/move),p=out?progress:1-progress;
+ return {x:route.x+(route.X-route.x)*p,y:route.y+(route.Y-route.y)*p,
+ yaw:Math.atan2(route.X-route.x,route.Y-route.y)+(out?0:Math.PI),moving:leg>=rest};
+}
+function addDistrictLife(B,scene,world,materials){
+ const routes=planDistrictLife(world),rigs=[];let elapsed=0,refresh=1,near=[];
+ if(!routes.length||!B.TransformNode||!B.MeshBuilder.CreateSphere)return ()=>{};
+ const palette={cafe:"#D48470",cruiser:"#72AAA1",crew:"#E7A74F",delivery:"#D6D4C3",crossing:"#586B91",rubber:"#283742",skin:"#BD916F",glass:"#68818D",lamp:"#FFE2AF",red:"#BD625D"};
+ const mats={};
+ for(const [key,hex] of Object.entries(palette)){
+  const m=new B.StandardMaterial("ambient-"+key,scene);m.diffuseColor=B.Color3.FromHexString(hex);m.specularColor=new B.Color3(.08,.08,.08);materials.push(m);mats[key]=m;
+ }
+ for(const route of routes){
+  const {kind}=route,root=new B.TransformNode("vice-district-"+kind+"-"+route.id,scene);
+  const box=(key,x,y,z,w,h,d)=>{
+   const mesh=B.MeshBuilder.CreateBox("ambient-"+key,{width:w,height:h,depth:d},scene);mesh.parent=root;mesh.position.set(x,y,z);mesh.material=mats[key];mesh.isPickable=false;return mesh;
+  };
+  const parts=[];
+  if(van(kind)){
+   const truck=kind==="delivery",d=truck?3.6:2.85;
+   box(kind,0,.39,0,1.35,.42,d);
+   box(kind,0,truck?1.02:.69,truck?-.40:0,1.24,truck?.90:.26,truck?2.45:1.64);
+   if(truck)box("glass",0,.81,1.03,1.10,.39,.82);
+   else box("glass",0,.84,0,1.06,.24,1.45);
+   for(const x of [-.63,.63])for(const z of [-d*.31,d*.31])box("rubber",x,.23,z,.25,.44,.57);
+   for(const x of [-.48,.48]){box("lamp",x,.41,d/2,.23,.13,.035);box("red",x,.43,-d/2,.21,.13,.035);}
+  }else{
+   box(kind,0,1.03,0,.40,.56,.25);box(kind,-.25,.96,0,.11,.48,.12);box(kind,.25,.96,0,.11,.48,.12);
+   const head=B.MeshBuilder.CreateSphere("ambient-head",{diameter:.26,segments:6},scene);head.position.set(0,1.47,0);head.parent=root;head.material=mats.skin;head.isPickable=false;
+   parts.push(box("rubber",-.12,.36,0,.16,.73,.16),box("rubber",.12,.36,0,.16,.73,.16));
+  }
+  // Rigs are pooled; only the nearest four routes are enabled.
+  root.setEnabled(false);rigs.push({root,route,parts});
+ }
+ // Anchors update four times a second. Movement interpolates from a common clock;
+ // reentering a district does not respawn or reset its routines.
+ const update=(dt,p)=>{
+  const delta=Number.isFinite(dt)?Math.min(.08,Math.max(0,dt)):0; elapsed+=delta;refresh+=delta;
+  if(refresh>=.25){refresh=0;near=rigs.map(r=>({r,d:Math.hypot((r.route.x+r.route.X)/2-p.x,(r.route.y+r.route.Y)/2-p.y)}))
+  .filter(z=>z.d<375).sort((a,b)=>a.d-b.d).slice(0,4).map(z=>z.r);}
+  for(const r of rigs){
+   if(!near.includes(r)){r.root.setEnabled(false);continue;}
+   const pt=ambientPosition(r.route,elapsed),distance=Math.hypot(pt.x-p.x,pt.y-p.y);
+   if(distance<52||distance>385){r.root.setEnabled(false);continue;}
+   const size=Math.min(1,(distance-52)/15,(385-distance)/22);
+   r.root.scaling.setAll(Math.max(.01,size));r.root.setEnabled(true);r.root.position.set(pt.x*S,.025,pt.y*S);r.root.rotation.y=pt.yaw;
+   for(let i=0;i<r.parts.length;i++)r.parts[i].rotation.x=pt.moving?Math.sin(elapsed*7.8+i*Math.PI)*.34:0;
+  }
+ };
+ update.dispose=()=>{for(const r of rigs)r.root.dispose();};
+ return update;
+}
 function grain(B,scene){const t=new B.DynamicTexture("street-grain",{width:128,height:128},scene,true),ctx=t.getContext();ctx.fillStyle="#FFFFFF";ctx.fillRect(0,0,128,128);for(let i=0;i<1700;i++){const n=hash(i*53+7),v=220+n%36;ctx.fillStyle="rgb("+v+","+v+","+v+")";ctx.fillRect(n%128,(n>>>8)%128,1+(n%2),1);}t.update();return t;}
 export function createStreets(B,scene,world){
  const plan=planStreets(world),groups=new Map(),meshes=[],materials=[],tex=[];
- let lampMaterial;const loose=[];
+ let lampMaterial,updateAmbient;const loose=[];
  const group=(x,y,kind)=>{const key=Math.floor(x/(2*C))+","+Math.floor(y/(2*C))+":"+kind;if(!groups.has(key))groups.set(key,{kind,p:[],n:[],c:[],uv:[],i:[]});return groups.get(key);};
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
  function face(g,p,n,color){const i=g.p.length/3;for(const a of p){g.p.push(...a);g.n.push(...n);g.c.push(...rgb(color),1);g.uv.push(a[0]*.85,a[2]*.85);}g.i.push(i,i+1,i+2,i,i+2,i+3);}
@@ -84,6 +164,7 @@ export function createStreets(B,scene,world){
  for(const p of plan.props){const x=p.x*S,z=p.y*S;if(p.kind==="lamp"){part(p,B.MeshBuilder.CreateCylinder("lamp-pole",{height:3.8,diameterTop:.075,diameterBottom:.14,tessellation:8},scene),metal,x,1.9,z);part(p,B.MeshBuilder.CreateBox("lamp-arm",{width:.52,height:.10,depth:.12},scene),metal,x+.18,3.74,z);part(p,B.MeshBuilder.CreateBox("lamp-lens",{width:.27,height:.075,depth:.18},scene),lampMaterial,x+.39,3.66,z);}
  else{const h=p.kind==="bin"?.65:.55;part(p,B.MeshBuilder.CreateCylinder(p.kind,{height:h,diameterTop:p.kind==="bin"?.30:.12,diameterBottom:p.kind==="bin"?.34:.15,tessellation:10},scene),metal,x,h/2,z);}}
  for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}else for(const m of list){m.freezeWorldMatrix();meshes.push(m);}}
- return {plan,meshes,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
+ updateAmbient=addDistrictLife(B,scene,world,materials);
+ return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>p.kind==="lamp").map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
  }catch(e){for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }

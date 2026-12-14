@@ -1,14 +1,15 @@
 import {buildVehicleGeometry,damagedPanel} from "./geometry.js";
 import {createAutomotiveMaterials} from "./materials.js";
 import {createVehicleMotion,updateVehicleMotion,selectVehicleLOD,damageStage} from "./motion.js";
+import {buildSignature} from "../../vehicles/garage.js";
 import {vehicleSpec} from "../../vehicles/vehicleCatalog.js";
 import {worldTo3D,modelYaw} from "../coordinates.js";
 export function vehicleFactory(B,scene){
  const mats=createAutomotiveMaterials(B,scene),cache=new Map();let serial=0;
  const shadowMat=new B.StandardMaterial("vehicle-contact-shadow",scene);shadowMat.diffuseColor=new B.Color3(.025,.035,.045);shadowMat.alpha=.27;shadowMat.disableLighting=true;shadowMat.backFaceCulling=false;
- function data(v,l){const m=vehicleSpec(v),key=[m.id,v.w,v.h,l].join(":");if(!cache.has(key))cache.set(key,buildVehicleGeometry(v,l));return cache.get(key);}
+ function data(v,l){const m=vehicleSpec(v),key=[m.id,v.w,v.h,l,v.garageBuild?.wheel||""].join(":");if(!cache.has(key))cache.set(key,buildVehicleGeometry(v,l));return cache.get(key);}
  function create(v,lod=0){
-  const spec=vehicleSpec(v),root=new B.TransformNode("hd-car-"+(++serial),scene),body=new B.TransformNode("coachwork",scene);body.parent=root;let rig=null;
+  const spec=vehicleSpec(v),root=new B.TransformNode("hd-car-"+(++serial),scene),body=new B.TransformNode("coachwork",scene);body.parent=root;let rig=null,lastBuild=buildSignature(v.garageBuild),lastWheel=v.garageBuild?.wheel||"";
   const motion=createVehicleMotion(v),a={root,body,vehicleHD:true,lod,motion,spec,stage:-1,rig:null,dimensions:null};
   function makeRig(level){
    const d=data(v,level),nodes={},meshes=[],holder=new B.TransformNode("car-lod-"+level,scene);holder.parent=body;
@@ -37,7 +38,11 @@ export function vehicleFactory(B,scene){
    }
   }
   a.update=(e,dt,{active=false,quality=1,distance=0,door=null,hood=0,trunk=0,preview=false,minimumLOD=0}={})=>{
-   const level=preview?0:Math.max(minimumLOD,selectVehicleLOD(distance,quality,a.lod,active));if(level!==a.lod)setLod(level);
+   const level=preview?0:Math.max(minimumLOD,selectVehicleLOD(distance,quality,a.lod,active));const build=buildSignature(e.garageBuild),wheel=e.garageBuild?.wheel||"";
+   v.garageBuild=e.garageBuild;
+   if(level!==a.lod||wheel!==lastWheel)setLod(level);
+   if(build!==lastBuild)a.stage=-1;
+   lastBuild=build;lastWheel=wheel;
    updateVehicleMotion(motion,e,dt,a.dimensions.wheel,active);setDamage(motion.stage);
    const pos=worldTo3D(e.x,e.y);root.position.set(pos.x,pos.y,pos.z);root.rotation.y=modelYaw(e.angle||0);body.rotation.x=motion.pitch;body.rotation.z=motion.roll;body.position.y=motion.bob;
    for(const [k,n] of Object.entries(rig.nodes))if(k.startsWith("wheel")&&!k.endsWith("Spin")){n.rotation.y=k.endsWith("F")?motion.steer:0;n.position.y=rig.d.pivots[k][1]-motion.bob;n.rotation.z=-motion.roll;rig.nodes[k+"Spin"].rotation.x=motion.spin;}

@@ -137,7 +137,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   ()=>{if(!car||!cars.get(car)?.vehicleHD)return false;const old=cars.get(car);disposeRig(old);const fallback=legacyVehicle(car);cars.set(car,fallback);place(fallback.root,car);return true;}
  ],e=>recordRecovery("frame",e));}
  function render(dt,yaw,quality,{pitch=.28,zoom=1,shake=0,precision=false,playerAiming=false,locked=false,lockedPose=null,aim3d=null}={}){
-  const p=state.player;quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
+  const p=state.player;streets?.updateAmbient?.(dt,p);quality=lighting.update(dt,quality,worldTo3D(p.x,p.y),null);const app=JSON.stringify(p.appearance);if(playerModel.appearance!==app){disposeRig(playerModel);playerModel=actor(p,true);}
   const car=state.vehicles.find(v=>v.id===p.inVehicleId&&!v.wrecked);
   if(transition&&(state.gameOver||transition.v.wrecked||(transition.kind==="enter"&&car!==transition.v)||(transition.kind==="exit"&&(car||Math.hypot(p.x-transition.from.x,p.y-transition.from.y)>14))))transition=null;
   const tp=transition?transitionPose(transition.kind,state.time-transition.start):null;if(tp?.done)transition=null;
@@ -147,14 +147,14 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   if(playerModel.hd&&!(car&&driverDisabled)){try{playerModel.animate(p,dt,{armed:!car&&!transition,aiming:!car&&!transition&&(playerAiming||precision),locked,elevation,direction:dir,shot:shotQueued,dead:state.gameOver,driving:!!car,weapon:gun,quality});}catch(err){console.warn("HD pose fallback",err);disposeRig(playerModel);hdUnavailable=true;playerModel=legacyActor(p,true);playerModel.root.setEnabled(!car&&!state.gameOver);}}
   if(!playerModel.hd){animate(playerModel,p,dt,playerAiming||precision,locked);playerModel.gun.scaling.z=gun?.role==="SIDEARM"?.6:gun?.energy?1.35:1;playerModel.gun.rotation.x=-elevation;playerModel.gun.rotation.y=dir?modelYaw(Math.atan2(dir.y,dir.x))-modelYaw(p.angle):0;if(dir&&(playerAiming||precision))for(const arm of playerModel.arms)arm.rotation.x=-1.12-elevation*.7;}
   shotQueued=false;
-  const maxDist=quality===0?900:1350,near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
+  const maxDist=[790,1050,1350][quality],near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   // Existing NPC AI owns movement and life state; renderer owns short collapse poses.
   const living=state.enemies.filter(e=>e.alive&&near(e)),visible=new Set(living);
   for(const [e,m] of actors)if(!visible.has(e)){
    if(m.hd&&!e.alive&&near(e)){m.deadSince??=state.time;if(state.time-m.deadSince<1.0){m.animate(e,dt,{dead:true,quality,distance:Math.hypot(e.x-p.x,e.y-p.y)*S});continue;}}
    disposeRig(m);actors.delete(e);
   }
-  for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<20?0:distance<44?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
+  for(const e of living){const distance=Math.hypot(e.x-p.x,e.y-p.y)*S;let m=actors.get(e);if(!m){m=actor(e,false,distance<(quality===0?12:20)?0:distance<(quality===0?28:quality===1?36:44)?1:2);actors.set(e,m);}if(m.hd){try{m.animate(e,dt,{armed:e.hostile,aiming:e.hostile&&e.aggro,quality,distance});}catch(err){console.warn("NPC HD pose fallback",err);disposeRig(m);m=legacyActor(e);actors.set(e,m);}}if(!m.hd)animate(m,e,dt,e.hostile);}
   for(const e of state.vehicles)if(e.wrecked&&!wreckTimes.has(e))wreckTimes.set(e,state.time);
   const visibleCars=state.vehicles.filter(e=>near(e)&&(!e.wrecked||state.time-wreckTimes.get(e)<12));
   sync(cars,visibleCars,vehicle,(m,e)=>{if(m.vehicleHD){try{m.update(e,dt,{active:e===car||e===transition?.v,quality,minimumLOD:vehicleLimited?1:0,distance:Math.hypot(e.x-p.x,e.y-p.y)*S,door:e===transition?.v?{part:"door"+transition.side,angle:tp?.door||0}:null});}catch(err){recordRecovery("vehicle-rig",err);disposeRig(m);const fallback=legacyVehicle(e);cars.set(e,fallback);place(fallback.root,e);}}else place(m.root,e);});

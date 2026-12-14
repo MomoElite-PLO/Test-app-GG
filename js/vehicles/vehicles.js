@@ -3,11 +3,12 @@
 import { CELL_SIZE, GRID_COLS, GRID_ROWS, WORLD_SIZE } from "../core/config.js";
 import { audio } from "../audio/audio.js";
 import { events } from "../core/events.js";
-import { pointInAnyBuilding, isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
+import { isMovementClear, isTerrainSegmentClear, findVehicleExit } from "../physics/collision.js";
 import { spawnParticles } from "../effects/effects.js";
 import { damageEnemy } from "../npcs/enemies.js";
 export { damageVehicle } from "../core/combat.js";
 
+import { nearestBoardableVehicle, exitClearOfOtherCars } from "./interaction.js";
 import { VEHICLE_CATALOG, vehicleClearance, ENTRY_SECONDS, EXIT_SECONDS } from "./vehicleCatalog.js";
 const CAR_MODELS = VEHICLE_CATALOG;
 
@@ -16,7 +17,7 @@ let nextVehicleId = 1;
 // preserving the original terrain and wall query contracts.
 export function vehicleFootprint(v,x=v.x,y=v.y,angle=v.angle||0){const radius=vehicleClearance(v),offset=Math.max(0,(v.w||52)/2-radius);return [-offset,0,offset].map(t=>({x:x+Math.cos(angle)*t,y:y+Math.sin(angle)*t,radius}));}
 function footprintClear(world,v,x,y,angle,previous=null){const now=vehicleFootprint(v,x,y,angle),old=previous&&vehicleFootprint(v,previous.x,previous.y,previous.angle);return now.every((p,i)=>p.x>=24&&p.x<=WORLD_SIZE-180&&p.y>=24&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"vehicle",p.radius)&&(!old||isTerrainSegmentClear(world,old[i],p,"vehicle",p.radius)));}
-function boardingClear(world,p,v){if(!isTerrainSegmentClear(world,p,v,"foot",p.radius))return false;const d=Math.hypot(v.x-p.x,v.y-p.y),n=Math.max(1,Math.ceil(d/5));for(let i=1;i<=n;i++)if(pointInAnyBuilding(p.x+(v.x-p.x)*i/n,p.y+(v.y-p.y)*i/n,world.buildings,p.radius))return false;return true;}
+
 
 export function spawnInitialVehicles(state) {
   state.vehicles = [];
@@ -54,32 +55,23 @@ export function tryToggleVehicle(state) {
   if (p.inVehicleId !== null) {
     const car = getActiveVehicle(state);
     if (car) {
-      const exit=findVehicleExit(state.world,car,p.radius);
+      const exit=findVehicleExit(state.world,car,p.radius,point=>exitClearOfOtherCars(car,point,state.vehicles,p.radius??15));
       if(!exit){events.emit("hud:toast","NO SAFE EXIT — MOVE VEHICLE");return;}
       p.x=exit.x;p.y=exit.y;
       car.speed=0;car.entryUntil=0;car.exitUntil=(state.time||0)+EXIT_SECONDS;
     }
     p.inVehicleId = null;
-    audio.playUiClick();
+    if (typeof window !== "undefined") audio.playUiClick();
     events.emit("vehicle:toggle", { inVehicle: false, vehicle:car, exit:{x:p.x,y:p.y} });
     return;
   }
 
-  let closest = null;
-  let bestDist = 64;
-  for (const v of state.vehicles) {
-    if (v.wrecked) continue;
-    const d = Math.hypot(v.x - p.x, v.y - p.y);
-    if (d < bestDist && boardingClear(state.world,p,v)) {
-      bestDist = d;
-      closest = v;
-    }
-  }
+  const closest = nearestBoardableVehicle(state);
   if (closest) {
     const from={x:p.x,y:p.y,angle:p.angle};
     p.inVehicleId = closest.id;
     closest.speed=0;closest.exitUntil=0;closest.entryUntil=(state.time||0)+ENTRY_SECONDS;
-    audio.playUiClick();
+    if (typeof window !== "undefined") audio.playUiClick();
     events.emit("hud:toast", `ENTERED ${closest.name}`);
     events.emit("vehicle:toggle", { inVehicle: true, vehicle: closest, from });
   }
@@ -126,6 +118,7 @@ export function updateVehicles(state, input, dt) {
       if (!footprintClear(state.world,v,nx,ny,v.angle,previous)
       ) {
         v.speed *= -0.25;
+        if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
         state.camera.shake = Math.min(10, state.camera.shake + 4);
       } else {
         v.x = nx;

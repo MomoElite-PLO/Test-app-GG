@@ -16,7 +16,7 @@ export function createAutomotiveMaterials(B,scene){
   }catch(e){t?.dispose();grainMaps.set(kind,null);return null;}
  }
  function get(kind,v,spec,stage=0,lod=0){
-  const damaged=stage>=4,body=hex(v.color,spec.color),trim=hex(spec.trim,"#303945"),colors={paint:damaged?"#45454A":body,accent:hex(v.accent,spec.accent),trim,rubber:"#202124",tread:"#111317",chrome:"#BEC6CB",rotor:"#7A8287",caliper:spec.accent,glass:stage>=2?"#83929B":"#38536B",mirror:"#C3D5DC",grille:"#181E24",leather:spec.seat,under:"#292B30",bed:"#444A4C",console:"#29333A",dash:"#629FBA",head:stage>=3?"#61696E":"#F2F4DD",tail:stage>=3?"#583235":"#CB253E",plate:"#FFFFFF",police:"#FFFFFF",badge:"#FFFFFF",stitch:"#B4ABA0",red:"#E62B42",blue:"#3289F1",smoke:"#74777A",ember:"#F19A4C"};
+  const damaged=stage>=4,body=hex(v.garageBuild?.paint,hex(v.color,spec.color)),trim=hex(v.garageBuild?.trim,hex(spec.trim,"#303945")),colors={paint:damaged?"#45454A":body,accent:hex(v.accent,spec.accent),trim,rubber:"#202124",tread:"#111317",chrome:"#BEC6CB",rotor:"#7A8287",caliper:spec.accent,glass:stage>=2?"#83929B":"#38536B",mirror:"#C3D5DC",grille:"#181E24",leather:spec.seat,under:"#292B30",bed:"#444A4C",console:"#29333A",dash:"#629FBA",head:stage>=3?"#61696E":"#F2F4DD",tail:stage>=3?"#583235":"#CB253E",plate:"#FFFFFF",police:"#FFFFFF",badge:"#FFFFFF",stitch:"#B4ABA0",red:"#E62B42",blue:"#3289F1",smoke:"#74777A",ember:"#F19A4C"};
   const h=colors[kind]||trim,key=kind+":"+h+":"+stage+":"+(kind==="badge"?spec.id:"")+":"+lod+":"+pbrEnabled;if(cache.has(key))return cache.get(key);
   const [metal,rough]=params[kind]||params.trim,glow=["head","tail","dash","red","blue"].includes(kind)&&stage<3;
   let m;

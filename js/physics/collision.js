@@ -70,7 +70,7 @@ export function findDryPosition(world,x,y,radius=15){
  const pad=world.pads?.find(p=>p.id==="safehouse");
  return pad&&isMovementClear(world,pad.x,pad.y,"foot",radius)?{x:pad.x,y:pad.y}:null;
 }
-export function findVehicleExit(world,car,radius=15){
+export function findVehicleExit(world,car,radius=15,accept=()=>true){
  for(const d of [34,42,50,62])for(const offset of [Math.PI/2,-Math.PI/2,0,Math.PI,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4]){
   const a=car.angle+offset,p={x:car.x+Math.cos(a)*d,y:car.y+Math.sin(a)*d};
   if(p.x<radius+8||p.y<radius+8||p.y>WORLD_SIZE-radius-8||p.x>WORLD_SIZE-180)continue;
@@ -78,7 +78,7 @@ export function findVehicleExit(world,car,radius=15){
   // Do not exit through a solid wall. Sample the short exit path conservatively.
   const steps=Math.ceil(d/4);let blocked=false;
   for(let i=1;i<=steps;i++){const f=i/steps;if(pointInAnyBuilding(car.x+(p.x-car.x)*f,car.y+(p.y-car.y)*f,world.buildings,radius)){blocked=true;break;}}
-  if(!blocked)return p;
+  if(!blocked&&accept(p))return p;
  }
  return null;
 }
