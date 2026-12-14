@@ -18,6 +18,57 @@ let nextVehicleId = 1;
 export function vehicleFootprint(v,x=v.x,y=v.y,angle=v.angle||0){const radius=vehicleClearance(v),offset=Math.max(0,(v.w||52)/2-radius);return [-offset,0,offset].map(t=>({x:x+Math.cos(angle)*t,y:y+Math.sin(angle)*t,radius}));}
 function footprintClear(world,v,x,y,angle,previous=null){const now=vehicleFootprint(v,x,y,angle),old=previous&&vehicleFootprint(v,previous.x,previous.y,previous.angle);return now.every((p,i)=>p.x>=24&&p.x<=WORLD_SIZE-180&&p.y>=24&&p.y<=WORLD_SIZE-24&&isMovementClear(world,p.x,p.y,"vehicle",p.radius)&&(!old||isTerrainSegmentClear(world,old[i],p,"vehicle",p.radius)));}
 
+ 
+// Oriented chassis rectangles use each model's length, width and heading.
+// Continuous separating-axis intervals prevent a fast car from tunneling
+// through another car between frames. Touching while moving away is allowed.
+function chassisAxes(angle=0){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return [{x:c,y:s},{x:-s,y:c}];
+}
+function dot(a,b){return a.x*b.x+a.y*b.y;}
+function chassisRadius(v,axes,axis){
+ return (v.w||52)*.5*Math.abs(dot(axes[0],axis))+(v.h||26)*.5*Math.abs(dot(axes[1],axis));
+}
+export function sweptVehicleContact(v,other,from,to,angle=from.angle||0){
+ const a=chassisAxes(angle),b=chassisAxes(other.angle||0);
+ const relative={x:from.x-other.x,y:from.y-other.y},delta={x:to.x-from.x,y:to.y-from.y};
+ let enter=0,leave=1;
+ for(const axis of [...a,...b]){
+   const extent=chassisRadius(v,a,axis)+chassisRadius(other,b,axis);
+   const p=dot(relative,axis),d=dot(delta,axis);
+   if(Math.abs(d)<1e-9){
+     if(Math.abs(p)>=extent-1e-8)return null;
+   }else{
+     const t1=(-extent-p)/d,t2=(extent-p)/d;
+     enter=Math.max(enter,Math.min(t1,t2));
+     leave=Math.min(leave,Math.max(t1,t2));
+     if(enter>=leave-1e-9)return null;
+   }
+ }
+ return enter;
+}
+function firstVehicleContact(vehicles,v,from,to,angle){
+ let nearest=null;
+ for(const other of vehicles){
+   if(other===v)continue; // Visible wrecks remain solid too.
+   const t=sweptVehicleContact(v,other,from,to,angle);
+   if(t!==null&&(nearest===null||t<nearest))nearest=t;
+ }
+ return nearest;
+}
+function safeSteeringAngle(state,v,previous){
+ const desired=v.angle,change=desired-previous.angle;
+ const steps=Math.max(1,Math.ceil(Math.abs(change)/.025));
+ let last=previous.angle;
+ for(let i=1;i<=steps;i++){
+   const angle=previous.angle+change*i/steps;
+   if(!footprintClear(state.world,v,v.x,v.y,angle,{x:v.x,y:v.y,angle:last})||
+      firstVehicleContact(state.vehicles,v,v,v,angle)!==null)break;
+   last=angle;
+ }
+ return last;
+}
 
 export function spawnInitialVehicles(state) {
   state.vehicles = [];
@@ -27,7 +78,7 @@ export function spawnInitialVehicles(state) {
     const row = 1 + (Math.floor(i / 2) % (GRID_ROWS - 2));
     let x = col * CELL_SIZE;
     let y = row * CELL_SIZE + (i % 2 === 0 ? -18 : 18);
-    const angle=i%2===0?0:Math.PI/2,valid=(a,b)=>footprintClear(state.world,model,a,b,angle)&&state.vehicles.every(v=>Math.hypot(a-v.x,b-v.y)>(model.w+v.w)*.50+4);
+    const angle=i%2===0?0:Math.PI/2,valid=(a,b)=>footprintClear(state.world,model,a,b,angle)&&state.vehicles.every(v=>Math.hypot(a-v.x,b-v.y)>(model.w+v.w)*.50+4&&sweptVehicleContact(model,v,{x:a,y:b},{x:a,y:b},angle)===null);
     if(!valid(x,y)){let found=false;for(let d=26;d<=260&&!found;d+=26)for(const [dx,dy] of [[d,0],[-d,0],[0,d],[0,-d],[d,d],[-d,d],[d,-d],[-d,-d]]){if(valid(x+dx,y+dy)){x+=dx;y+=dy;found=true;break;}}if(!found)continue;}
     state.vehicles.push({
       ...model,
@@ -78,8 +129,6 @@ export function tryToggleVehicle(state) {
 }
 
 export function updateVehicles(state, input, dt) {
-  const buildings = state.world.buildings;
-
   for (const v of state.vehicles) {
     if (v.wrecked) continue;
     const previous={x:v.x,y:v.y,angle:v.angle};
@@ -110,19 +159,31 @@ export function updateVehicles(state, input, dt) {
       v.speed *= Math.max(0, 1 - dt * 4.0);
     }
 
-    if(v.angle!==previous.angle&&!footprintClear(state.world,v,v.x,v.y,v.angle,previous))v.angle=previous.angle;
+    if(v.angle!==previous.angle)v.angle=safeSteeringAngle(state,v,previous);
     if (Math.abs(v.speed) > 4) {
       const nx = v.x + Math.cos(v.angle) * v.speed * dt;
       const ny = v.y + Math.sin(v.angle) * v.speed * dt;
 
-      if (!footprintClear(state.world,v,nx,ny,v.angle,previous)
-      ) {
-        v.speed *= -0.25;
+      const from={x:v.x,y:v.y,angle:v.angle},to={x:nx,y:ny};
+      const impact=firstVehicleContact(state.vehicles,v,from,to,v.angle);
+      // Advance to just short of first contact, then stop. Do not push the
+      // parked vehicle, reverse the player, or overlap the visible chassis.
+      const fraction=impact===null?1:Math.max(0,impact-.0001);
+      const tx=from.x+(nx-from.x)*fraction,ty=from.y+(ny-from.y)*fraction;
+      if(!footprintClear(state.world,v,tx,ty,v.angle,from)){
+        v.speed *= -0.25; // Preserve established wall/terrain response.
         if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
-        state.camera.shake = Math.min(10, state.camera.shake + 4);
-      } else {
-        v.x = nx;
-        v.y = ny;
+        state.camera.shake = Math.min(10,state.camera.shake+4);
+      }else{
+        v.x=tx;v.y=ty;
+        if(impact!==null){
+          const speed=Math.abs(v.speed);
+          v.speed=0;
+          if(speed>25){
+            if(state.player.inVehicleId===v.id)events.emit("vehicle:collision",{vehicle:v});
+            state.camera.shake=Math.min(10,state.camera.shake+4);
+          }
+        }
       }
 
       // Run over enemies at speed
