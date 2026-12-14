@@ -35,8 +35,11 @@ for (const { module, filename, asset, original, cdn } of sources) {
   const patched = original.replace(JSON.stringify(cdn), 'new URL("vendor/' + filename + '", document.baseURI).href');
   if (patched === original) throw new Error('Could not patch ' + module);
   writeFileSync(join(web, module), patched);
-  const license = ['LICENSE', 'LICENSE.md', 'LICENSE.txt'].map(n => join(dirname(asset), n)).find(existsSync);
-  if (license) copyFileSync(license, join(web, 'vendor', filename + '.LICENSE'));
+  for (const [label, names] of [['LICENSE', ['license.md', 'LICENSE', 'LICENSE.md', 'LICENSE.txt']], ['NOTICE', ['NOTICE.md', 'NOTICE', 'NOTICE.txt']]]) {
+    const legal = names.map(n => join(dirname(asset), n)).find(existsSync);
+    if (legal) copyFileSync(legal, join(web, 'vendor', filename + '.' + label + '.txt'));
+    else if (label === 'LICENSE') throw new Error('Missing license for ' + filename);
+  }
 }
 
 const index = readFileSync(join(web, 'index.html'), 'utf8');
