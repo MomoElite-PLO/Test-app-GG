@@ -39,11 +39,15 @@ export function createShorelineDeck(B,scene,enabled){
  const x=(b.x1+b.x2)/2*S,z=(b.y1+b.y2)/2*S,w=(b.x2-b.x1)*S,d=(b.y2-b.y1)*S;
  // Ground and actors have y=0. Let the shallow deck cover atlas graphics
  // without visibly swallowing shoes or changing motion/collision heights.
- box("sunset-pier-walkable-deck",x,-.069,z,w,.18,d,wood);
+ box("sunset-pier-walkable-deck",x,-.065,z,w,.18,d,wood);
  for(const xx of [x-w/2+.23,x+w/2-.23])for(const zz of [z-d/2+.28,z+d/2-.28])
   box("sunset-pier-pile",xx,-.15,zz,.23,.36,.23,under);
  // Far perimeter only. Leave the true dry approach and game edge clear.
  const waterSide=x+w/2-.26;
- for(const zz of [z-d/2+.20,z+d/2-.20])box("sunset-pier-far-side-rail",waterSide,.82,zz,.32,.095,.095,rail);
+ for(let i=0;i<=6;i++){
+  const zz=z-d/2+.20+(d-.40)*i/6;
+  box("sunset-pier-rail-post",waterSide,.47,zz,.095,.89,.095,rail);
+ }
+ for(const h of [.48,.88])box("sunset-pier-far-side-rail",waterSide,h,z,.085,.066,d-.40,rail);
  return {dispose(){for(const m of meshes)m.dispose();for(const m of mats)m.dispose();tex?.dispose();}};
 }

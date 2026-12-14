@@ -1,3 +1,4 @@
+import { CELL_SIZE, ROAD_WIDTH } from "../../core/config.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 import {pointInAnyBuilding} from "../../physics/collision.js";
@@ -6,11 +7,11 @@ import {canTraverse,canTraverseSegment} from "../../map/terrain.js";
 const own=(id,label,x,y,long,yaw=0)=>Object.freeze({id,label,x,y,long,yaw});
 export const CITY_CAMEOS=Object.freeze([
  own("red-coupe","Red sport coupe",3386,904,4.4,1.57),
- own("dune-truck","Dune Works display truck",1138,2499,5.2,1.57),
+ own("dune-truck","Dune Works display truck",1115,3410,5.2,1.57),
  own("porsche-coupe","Neon Current EV fastback",2515,1453,4.45,1.57),
- own("wedding-palace","Wedding Palace",3250,830,12,.15),
- own("della-carshack","Neighborhood auto repair",1023,2517,10,1.57),
- own("grinwick","Grinwick’s Midnight Theatre",2930,2766,6,.4),
+ own("wedding-palace","Wedding Palace",2840,760,12,.15),
+ own("della-carshack","Neighborhood auto repair",1024,3400,10,1.57),
+ own("grinwick","Grinwick’s Midnight Theatre",2930,2766,2.25,.4),
  own("ratchet-07","Ratchet 07",2468,1397,2.15,2.15),
 ]);
 const AIR={id:"airplane",label:"Harbor overlook / airliner flyby",x:3811,y:1272,yaw:.02};
@@ -18,16 +19,28 @@ const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function clear(world,x,y,r){return canTraverse(x,y,{radius:r})&&!pointInAnyBuilding(x,y,world.buildings||[],r);}
 export function chooseCameoSite(world,item){
  const bound=Math.ceil(item.long*6);
+ const onGrid=n=>Math.abs(n-Math.round(n/CELL_SIZE)*CELL_SIZE);
+ const car=["red-coupe","porsche-coupe","dune-truck"].includes(item.id);
+ function canStage(x,y){
+  const rx=onGrid(x),ry=onGrid(y),margin=ROAD_WIDTH/2;
+  if(car){
+   // If this is curbside parking, keep clear of both the crossing and the
+   // travel lane. Keep spaces in open lots when possible.
+   return (rx>margin+8&&ry>margin+8)||
+    (Math.min(rx,ry)>=margin-13&&Math.max(rx,ry)>margin+bound);
+  }
+  return rx>margin+Math.min(19,bound)&&ry>margin+Math.min(19,bound);
+ }
  let spot=null;
- for(const distance of [0,12,24,36,48,64,80,96,112,132,156]){
+ for(const distance of [0,12,24,36,48,64,80,96,112,132,156,184,216,248,286,332,384]){
   for(let i=0;i<(distance?16:1);i++){
    const a=i*Math.PI/8,x=item.x+Math.cos(a)*distance,y=item.y+Math.sin(a)*distance;
-   if(clear(world,x,y,bound)){spot={...item,x,y};break;}
+   if(canStage(x,y)&&clear(world,x,y,bound)){spot={...item,x,y};break;}
   }
   if(spot)break;
  }
  if(!spot)return null;
- const r=Math.max(62,bound+31);
+ const r=Math.max(56,bound+27);
  for(const angle of [item.yaw+1.15,item.yaw-1.15,item.yaw,item.yaw+Math.PI,...Array.from({length:12},(_,n)=>n*Math.PI/6)]){
   const x=spot.x+Math.cos(angle)*r,y=spot.y+Math.sin(angle)*r;
   if(clear(world,x,y,14)&&canTraverseSegment({x,y},spot,{radius:0})&&[.18,.40,.62,.83].every(t=>!pointInAnyBuilding(x+(spot.x-x)*t,y+(spot.y-y)*t,world.buildings||[],2))){
@@ -190,7 +203,7 @@ function scaleGLB(B,root,model,s){
  const k=s.long/longest;pivot.scaling.setAll(k);
  pivot.position.set(-(a.x+b.x)*k/2,-a.y*k,-(a.z+b.z)*k/2);
  pivot.parent=root;
- root.rotation.y=s.yaw;
+ root.rotation.y=s.yaw+(s.id==="della-carshack"?Math.PI:0);
 }
 export function createCityCameos(B,scene,state){
  const enabled=state?.realismAssets===true&&state?.districtAssets!==false;

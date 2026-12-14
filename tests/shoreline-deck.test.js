@@ -15,3 +15,10 @@ test("the raised pier matches the existing dry walking zone without planting in 
  assert.equal(dryCoastActor(4020,1040),false);
  assert.equal(dryCoastActor(3874,1130),false);
 });
+test("the imported beach water cannot overlap the foreground pier",async()=>{
+ const {DISTRICT_ASSETS}=await import("../js/render3d/environment/cityScenery.js");
+ const {WORLD_SCALE}=await import("../js/render3d/coordinates.js");
+ const beach=DISTRICT_ASSETS.find(row=>row.id==="beach-full");
+ const nearestBeachX=beach.x-120.01*beach.scale[2]/WORLD_SCALE;
+ assert.ok(nearestBeachX>3977+35,"keep open water between the two shorelines");
+});

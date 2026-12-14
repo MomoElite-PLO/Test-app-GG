@@ -13,7 +13,7 @@ const records = [
   // Imported entire scene, placed visually beyond the regular shoreline. The
   // entertainment pier is the closest existing dry route; this never expands
   // traversable terrain or claims collision navigation through source models.
-  { id:"beach-full", x:4310, y:1051, wakeX:3814, wakeY:1040, yaw:-Math.PI/2, scale:[.24,.24,.24], lift:.10, range:515, zone:"shoreline-collection" }
+  { id:"beach-full", x:4488, y:1051, wakeX:3814, wakeY:1040, yaw:-Math.PI/2, scale:[.24,.24,.24], lift:.03, range:515, zone:"shoreline-collection" }
 ];
 const angles=[
   {id:"district-tevy",x:3757,y:1487,yaw:-2.71,label:"Tevy storefront frontage"},

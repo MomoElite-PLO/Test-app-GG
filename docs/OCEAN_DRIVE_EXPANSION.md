@@ -3,9 +3,9 @@ This draft builds on the sourced-asset pilot (7f8546c), not main. It changes onl
 
 ## What's in the world
 - Along Ocean Drive: a recessed Tevy storefront, five separately fitted Miami Street Kit buildings, and new Innerscene road and junction surfaces. The original walkable sidewalks, building footprints, and road logic stay authoritative.
-- At the pier, a shallow 3D deck now follows the existing walkable footprint. Background actors cannot render in adjacent water, and palms are kept off the pier and out of the water.
+- At the pier, a shallow 3D deck now follows the existing walkable footprint. The imported shore has open water between it and the pier. Background actors are kept on allowed surfaces, and palms are kept off the deck and out of the water.
 - Off the entertainment pier: the complete Miami Beach Deco Drive source scene. Its 953 original placements are kept with repeated meshes instanced. It is a shoreline vista, not newly playable terrain.
-- Elsewhere: the red Sports Coupe, DUNEWORKS 827, Wedding Palace, Grinwick and Ratchet 07 as non-interactive scenery; the catalog airplane makes occasional ambient passes. Animated source groups on Ratchet are preserved, with one chosen ambient animation when available.
+- Elsewhere: the red Sports Coupe, DUNEWORKS 827, Wedding Palace, Grinwick and Ratchet 07 as non-interactive scenery staged in open lots or curbside; the catalog airplane makes occasional ambient passes. Animated source groups on Ratchet are preserved, with one chosen ambient animation when available.
 - Two transparent substitutions: the catalog's unbranded Neon Current EV replaces the branded Porsche study (third-party branding clearance not verified), and Mint's Auto Repair Garage fills the requested Carshack role (exact catalog item not located).
 - Companion sources: [Scenery sources](DISTRICT_ASSET_PROVENANCE.md), [cameo sources](../assets/realism/cameos/SOURCES.md). The game credits the adapted Miami Beach scene in **ART CREDITS**.
 
