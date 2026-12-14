@@ -1,3 +1,4 @@
+import {createShorelineDeck,dryCoastActor,dryCoastPlant} from "./environment/shorelineDeck.js";
 import {WORLD_SIZE,CELL_SIZE} from "../core/config.js";
 import {renderWorld} from "../map/map.js";
 import {getDistrictAt} from "../map/districts.js";
@@ -49,6 +50,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  const ground=B.MeshBuilder.CreateGround("city", {width:WORLD_SIZE*S,height:WORLD_SIZE*S},scene);ground.position.set(WORLD_SIZE*S/2,0,WORLD_SIZE*S/2);ground.material=groundMat;ground.freezeWorldMatrix();
  // Visual-only HD city art; compatibility fallback.
  const districtEnabled=state.realismAssets===true && state.districtAssets!==false && !compatibility;
+ const shorelineDeck=createShorelineDeck(B,scene,districtEnabled);
  let cityArt=null;try{cityArt=createCityArt(B,scene,state.world,{isolatedBuildings:districtEnabled?[36,37,48]:[]});}catch(error){console.warn("HD city renderer fallback",error);}
  if(!cityArt){
  // Procedural buildings on exact existing footprints; facade windows use a few shared materials.
@@ -70,7 +72,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  });
 
  }
- for(const p of state.world.palms){if(cityArt&&p.y>=3*CELL_SIZE&&p.y<=5*CELL_SIZE&&p.x>9*CELL_SIZE-90)continue;if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
+ for(const p of state.world.palms){if(districtEnabled&&!dryCoastPlant(p.x,p.y))continue;if(cityArt&&p.y>=3*CELL_SIZE&&p.y<=5*CELL_SIZE&&p.x>9*CELL_SIZE-90)continue;if(!canTraverse(p.x,p.y,{radius:5}))continue;const x=p.x*S,z=p.y*S,h=2.7+(p.r||18)*.06;
   batch(cylinder("palm-trunk",h,.23,.34,"#99734b",x,h/2,z),p.x,p.y);
   for(let j=0;j<6;j++){const a=j*Math.PI/3,leaf=box("palm-leaf",.43,.12,1.8,j%2?"#3b8664":"#56a66c",x+Math.sin(a)*.72,h+.05,z+Math.cos(a)*.72);leaf.rotation.y=a;leaf.rotation.x=.28;batch(leaf,p.x,p.y);}
  }
@@ -183,7 +185,7 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
   shotQueued=false;
   const maxDist=[790,1050,1350][quality],near=e=>Math.hypot(e.x-p.x,e.y-p.y)<maxDist;
   // Existing NPC AI owns movement and life state; renderer owns short collapse poses.
-  const living=state.enemies.filter(e=>e.alive&&near(e)),visible=new Set(living);
+  const living=state.enemies.filter(e=>e.alive&&near(e)&&dryCoastActor(e.x,e.y,districtEnabled)),visible=new Set(living);
   for(const [e,m] of actors)if(!visible.has(e)){
    if(m.hd&&!e.alive&&near(e)){m.deadSince??=state.time;if(state.time-m.deadSince<1.0){m.animate(e,dt,{dead:true,quality,distance:Math.hypot(e.x-p.x,e.y-p.y)*S});continue;}}
    disposeRig(m);actors.delete(e);
@@ -238,6 +240,6 @@ export function build3DScene(B,canvas,state,{compatibility=false}={}){
  }
  return {render,pick,aimPoint,realismReport,districtReport,
   districtAnchors:()=>[...(districtScenery?.reviewAnchors?.()??[]),...(districtCameos?.reviewAnchors?.()??[])],
-  districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
+  districtFlyby:()=>districtCameos?.reviewFlyby?.()===true,diagnostics:()=>recovery.slice(),resize:()=>engine.resize(),setQuality:q=>lighting.setQuality(q),dispose(){shorelineDeck.dispose();districtScenery?.dispose?.();districtCameos?.dispose?.();lighting.dispose();realismProps.dispose();walkingLife.dispose();streets?.dispose();offShot();offVehicle();disposeRig(playerModel);for(const m of cars.values())disposeRig(m);automotive.dispose();for(const m of actors.values())disposeRig(m);hd.dispose();cityArt?.dispose();scene.dispose();engine.dispose();}};
  }catch(e){scene?.dispose();engine.dispose();throw e;}
 }

@@ -19,7 +19,7 @@ const angles=[
   {id:"district-tevy",x:3757,y:1487,yaw:-2.71,label:"Tevy storefront frontage"},
   {id:"district-deco",x:3763,y:1174,yaw:-2.43,label:"Miami Deco frontages"},
   {id:"district-road",x:3701,y:1585,yaw:1.11,label:"Marked road and four-way intersection"},
-  {id:"district-beach",x:3814,y:1040,yaw:0,label:"Full Miami Beach scene, viewed from the pier"}
+  {id:"district-beach",x:3890,y:1040,yaw:0,label:"Full Miami Beach scene, viewed from the pier"}
 ];
 export const DISTRICT_ASSETS=Object.freeze(records.map(x=>Object.freeze(x)));
 export const DISTRICT_REVIEW_ANCHORS=Object.freeze(angles.map(x=>Object.freeze(x)));

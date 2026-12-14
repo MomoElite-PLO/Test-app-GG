@@ -1,3 +1,4 @@
+import {dryCoastPlant} from "./shorelineDeck.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 import {replacesPilotPalm} from "./realismProps.js";
 import {CELL_SIZE,ROAD_WIDTH} from "../../core/config.js";
@@ -302,9 +303,9 @@ export function buildCityGeometry(world,{isolatedBuildings=[]}={}){
    }
   }
  }
- for(const p of world.palms||[]){if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
+ for(const p of world.palms||[]){if(!dryCoastPlant(p.x,p.y))continue;if(replacesPilotPalm(p,world))continue;if(p.y>=OCEAN_DRIVE.start&&p.y<=OCEAN_DRIVE.end&&p.x>OCEAN_DRIVE.roadX-90&&canTraverse(p.x,p.y,{radius:5})){select(p.x,p.y);palm(p.x*S,p.y*S,.98);}}
  for(const p of props){select(p.x,p.y);const x=p.x*S,z=p.y*S;
-  if(p.kind==="palm"){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
+  if(p.kind==="palm"&&dryCoastPlant(p.x,p.y)){palm(x,z,.91);cylinder(x,.12,z,.24,.29,.34,"#BFA88D");}
   else if(p.kind==="planter"){cylinder(x,.22,z,.44,.28,.22,"#B98669");for(let j=0;j<5;j++){const a=j*1.256;polygon([[x,.40,z],[x+Math.cos(a)*.28,.66,z+Math.sin(a)*.28],[x+Math.cos(a+.6)*.20,.82,z+Math.sin(a+.6)*.20]],j%2?"#6A9A65":"#3F825E");}}
   else if(p.kind==="lamp"){cylinder(x,1.85,z,3.7,.045,.075,"#526472");cylinder(x,.12,z,.24,.11,.14,"#71838B");box(x,3.66,z,.42,.11,.13,"#526472");box(x+.20,3.59,z,.22,.075,.17,"#F4D9A1");}
   else if(p.kind==="bench"){for(let j=0;j<4;j++)box(x-.10+j*.065,.44,z,.052,.055,.92,"#AF855F");for(let j=0;j<3;j++)box(x-.14,.65+j*.10,z,.055,.075,.92,"#AF855F");for(const t of [-1,1])box(x,.23,z+t*.34,.31,.43,.06,"#50626A");}
