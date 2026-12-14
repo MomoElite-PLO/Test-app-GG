@@ -91,6 +91,13 @@ export function createCinematicPipeline(B,scene,engine,camera,{compatibility=fal
  }
  return {update,report,drop,dispose(){if(disposed)return;drop();disposed=true;hdr?.dispose();hdr=null;}};
 }
+// Fixed Showcase explicitly requests a sharper buffer on high-density
+// screens; cap density to 1.5x CSS to avoid uncapped 3x phone fill cost.
+// Automatic quality keeps its original conservative performance budget.
+export function renderScale(q,scaleStep=0,mode="auto",dpr=1,compatibility=false){
+ const density=Number.isFinite(dpr)?clamp(dpr,1,1.5):1;
+ return (q===2&&mode==="high"&&!compatibility?1/density:[1.85,1.35,1][q])+Math.max(0,scaleStep)*.13;
+}
 export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cityArt,streets,camera,compatibility=false}){
  let shadow=null,shadowDisabled=false,lastTier=-1,lastTime=0,clock=0,refresh=0,lastPosition=null,lastMode="",lastScale=-1,quality=1;let staticShadowList=[];const adaptive=newAdaptive(),lights=[],staticCasters=cityArt?.meshes.filter(m=>/vice-city-(solid|stucco|scanned-plaster|wall|tile|cloth|roof|metal)/.test(m.material?.name||""))||[];
  const cinematic=createCinematicPipeline(B,scene,engine,camera,{compatibility});
@@ -175,7 +182,7 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   const now=typeof performance!=="undefined"?performance.now():0,ms=lastTime?now-lastTime:16.7;lastTime=now;clock+=dt;refresh+=dt;
   const settings=getSettings(state),mode=settings.quality;
   if(lastMode!==mode){adaptive.slow=adaptive.fast=0;adaptive.samples=0;adaptive.average=16.7;adaptive.scaleStep=adaptive.scaleSlow=adaptive.scaleFast=0;lastMode=mode;}
-  quality=adaptiveStep(adaptive,ms,dt,mode);const scale=[1.85,1.35,1][quality]+adaptive.scaleStep*.13;if(scale!==lastScale){engine.setHardwareScalingLevel(scale);lastScale=scale;}setTier(quality);
+  quality=adaptiveStep(adaptive,ms,dt,mode);const scale=renderScale(quality,adaptive.scaleStep,mode,typeof devicePixelRatio==="number"?devicePixelRatio:1,compatibility);if(scale!==lastScale){engine.setHardwareScalingLevel(scale);lastScale=scale;}setTier(quality);
   const c=sampleClimate(state,canvas),p=lightingProfile(c,quality);cinematic.update(quality,c,mode);scene.clearColor=new B.Color4(...p.sky,1);scene.fogColor=color(p.fogColor);scene.fogStart=p.fogStart;scene.fogEnd=p.fogEnd;scene.ambientColor=color(p.ambient);
   sun.intensity=p.sun+p.lightning;sun.diffuse=color(p.sunColor);hemi.intensity=p.hemi*(cinematic.report().hdr?.63:1);hemi.groundColor=color(p.ambient.map(v=>v*.60));sun.direction.set(...p.sunDirection);
   if(skyDome&&(skyAt<0||clock-skyAt>1)){try{const ctx=skyTex.getContext(),css=v=>"rgb("+v.map(x=>Math.round(clamp(x,0,1)*255)).join(",")+")",g=ctx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(p.sky.map(v=>v*.54)));g.addColorStop(.43,css(p.sky));g.addColorStop(.53,css(p.sky.map((v,i)=>v+(c.mood==="blue"?[.29,.18,.20][i]:c.twilight*[.21,.08,.025][i])+c.day*.10)));g.addColorStop(.66,css(p.fogColor.map((v,i)=>v+c.twilight*[.14,.07,.025][i])));g.addColorStop(1,css(p.fogColor.map(v=>v*.82)));ctx.fillStyle=g;ctx.fillRect(0,0,256,128);
@@ -206,5 +213,5 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   }else if((p.wet<=.10||quality===0)&&rainMesh){rainMesh.dispose();rainMesh=null;}
   return quality;
  }
- return {update,syncCasters,graphicsReport:cinematic.report,dropCinematic:cinematic.drop,disableDynamicShadows(){disableShadow();shadowDisabled=true;},setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){cinematic.dispose();disableShadow();releasePuddles();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
+ return {update,syncCasters,graphicsReport:()=>({...cinematic.report(),quality,mode:lastMode,scale:lastScale,width:engine.getRenderWidth?.()??null,height:engine.getRenderHeight?.()??null,compatibility}),dropCinematic:cinematic.drop,disableDynamicShadows(){disableShadow();shadowDisabled=true;},setQuality(q){configureEnvironment(state,{quality:["low","medium","high"][q]||"auto"});},dropShadows(){if(!shadow)return false;disableShadow();shadowDisabled=true;return true;},get quality(){return quality;},dispose(){cinematic.dispose();disableShadow();releasePuddles();for(const l of lights)l.dispose();sea?.dispose();seaMat?.dispose();seaTex?.dispose();skyDome?.dispose();skyMat?.dispose();skyTex?.dispose();rainMesh?.dispose();}};
 }

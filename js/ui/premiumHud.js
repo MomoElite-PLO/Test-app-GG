@@ -52,6 +52,7 @@ export function premiumHud({state,events,hud,input}){
   range("Look sensitivity",.35,2.5,.05,ts.lookSensitivity,v=>{ts.lookSensitivity=v;input.saveTouchPreferences?.();});
   range("Driving look sensitivity",.45,2,.05,ts.drivingLookSensitivity??1,v=>{ts.drivingLookSensitivity=v;input.saveTouchPreferences?.();});
   range("Driving steering sensitivity",.45,2,.05,ts.drivingSteerSensitivity??1,v=>{ts.drivingSteerSensitivity=v;input.saveTouchPreferences?.();});
+  toggle("Invert vehicle steering","invertSteering");
   toggle("Invert vertical look","invertLook");
   toggle("Move joystick base beyond thumb range","followThumb");
   toggle("Automatic firing (twin-stick mode)","autoFire");

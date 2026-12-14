@@ -25,9 +25,11 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
  const swayLabel=()=>reduceSway?"WALK SWAY OFF":"WALK SWAY ON";
  const swayButton=button(swayLabel(),()=>{reduceSway=!reduceSway;swayButton.textContent=swayLabel();try{localStorage.setItem("vice_walk_sway",reduceSway?"off":"on");}catch{}});
  follow.textContent=mode.toUpperCase();follow.title="LOCKED: center aim; SMART: recenter; FREE: manual orbit; FOLLOW: auto turn";
- const modes=["auto","low","medium","high"],qualityLabel=m=>({auto:"AUTO",low:"SMOOTH",medium:"BALANCED",high:"SHOWCASE"})[m];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+qualityLabel(mode);});
+ const modes=["auto","low","medium","high"],qualityLabel=m=>({auto:"AUTO",low:"SMOOTH",medium:"BALANCED",high:"SHOWCASE"})[m];const q=button("QUALITY AUTO",()=>{const mode=modes[(modes.indexOf(getSettings(state).quality)+1)%modes.length];configureEnvironment(state,{quality:mode});q.textContent="QUALITY "+qualityLabel(mode);refreshGraphics();});
+ const report=document.createElement("p");report.style.cssText="width:100%;white-space:normal;text-align:center;font-size:12px;color:#a9dfdf;";panel.append(report);
+ function refreshGraphics(){const r=scene?.graphicsReport?.();if(!r){report.textContent="Renderer diagnostics unavailable";return;}const actual=["SMOOTH","BALANCED","SHOWCASE"][r.quality]||"INITIALIZING",size=r.width&&r.height?r.width+" × "+r.height:"unknown resolution";report.textContent="Active: "+actual+" · "+size+" · HDR "+(r.hdr?"ON":"OFF")+" · "+(compatibility||r.compatibility?"SAFE MODE":r.failed?"EFFECTS FALLBACK":"STANDARD RENDERER");}
  shell.append(panel);
- const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+qualityLabel(getSettings(state).quality);if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
+ const settings=hud.registerHudAction({id:"render3d",label:"CAM",onClick:()=>{if(active){q.textContent="QUALITY "+qualityLabel(getSettings(state).quality);refreshGraphics();if(hud.openPluginModal){panel.style.cssText="display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding:12px;";hud.openPluginModal("CAMERA & GRAPHICS",panel);}else panel.style.display=panel.style.display==="none"?"flex":"none";}else start();}});
  settings.setAttribute("aria-label","Camera controls");
  const status=document.createElement("div");status.style.cssText="position:absolute;inset:0;z-index:31;background:#0c1422;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;";
  const title=document.createElement("strong");title.textContent="VICE GRID VI · OCEAN DRIVE";title.style.cssText="font-size:24px;color:#82e9e4;";
@@ -145,7 +147,7 @@ export function create3DView({state,input,hud,canvas,events},adapters={}){
     walkSway+=( (strolling?Math.sin(walkPhase)*.004:0)-walkSway)*(1-Math.exp(-dt*9));
     const scenePitch=pitch+(v||aiming||manual||reduceSway?0:walkSway);
     const activePose=!!input.precisionAim||input.isFiring?.()||(!locked&&input.stickAim?.id!=null);
-    scene.render(dt,yaw,quality,{pitch:scenePitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v,playerAiming:activePose&&!v,locked,lockedPose,aim3d:input.aim3d});
+    scene.render(dt,yaw,quality,{pitch:scenePitch,zoom:input.cameraScale,shake:input.cameraShake?state.camera.shake:0,precision:!!input.precisionAim&&!v,playerAiming:activePose&&!v,locked,lockedPose,aim3d:input.aim3d});if(report.isConnected&&panel.getClientRects?.().length&&Math.floor(clock*2)!==Math.floor((clock-dt)*2))refreshGraphics();
     if(locked)input.reticlePoint=null;else try{input.reticlePoint=scene.aimPoint(p,canvas.getBoundingClientRect());}catch(e){input.reticlePoint={visible:false};}return true;
    }catch(e){console.warn("3D render failure",e);stop("3D rendering interrupted. Retry to resume with safer graphics.",e);return false;}
   }

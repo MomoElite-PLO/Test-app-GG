@@ -3,7 +3,7 @@ import {WORLD_SIZE,CELL_SIZE} from "./config.js";
 import {isNavigationSegmentClear,environmentRevision} from "../physics/collision.js";
 import {makeRouter} from "../ui/routing.js";
 import {clamp,stickVector,movementVector,mobilePace,thumbPixels,touchRegion,segmentClear,assistedAim,contextAction} from "./touchMath.js";
-export const TOUCH_DEFAULTS=Object.freeze({joystickSize:130,followThumb:true,autoFire:true,fireThreshold:.34,aimAssist:.25,tapMove:false,autoSprint:true,sprintThreshold:.86,fireInset:92,fireBottom:205,swipeLook:true,lookSensitivity:1,drivingLookSensitivity:1,drivingSteerSensitivity:1,invertLook:false,cameraMode:"locked"});
+export const TOUCH_DEFAULTS=Object.freeze({joystickSize:130,followThumb:true,autoFire:true,fireThreshold:.34,aimAssist:.25,tapMove:false,autoSprint:true,sprintThreshold:.86,fireInset:92,fireBottom:205,swipeLook:true,lookSensitivity:1,drivingLookSensitivity:1,drivingSteerSensitivity:1,invertSteering:false,invertLook:false,cameraMode:"locked"});
 export function installMobileInput(canvas,input,callbacks,modalOpen){
  const root=document.getElementById("mobile-controls"),shell=document.getElementById("game-shell");
  const move=document.getElementById("stick-move"),aim=document.getElementById("stick-aim"),action=document.getElementById("btn-mobile-car");

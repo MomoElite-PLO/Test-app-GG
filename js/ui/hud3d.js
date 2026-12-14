@@ -13,7 +13,7 @@ function weaponThumbnail(w){
 export function hud3d({state,input,hud,events}){
  if(typeof document==="undefined"||!input||!hud)return {};
  const shell=$("game-shell"),root=$("mobile-controls"),sheet=el("link");sheet.rel="stylesheet";sheet.href=new URL("./thirdPerson.css?v=3d-4.1.1",import.meta.url).href;document.head.append(sheet);shell.classList.add("vg-third-person");
- let cfg;try{cfg=loadHud(localStorage);}catch{cfg=defaultHud();}input.touchSettings.joystickSize=cfg.joystickSize;for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];
+ let cfg;try{cfg=loadHud(localStorage);}catch{cfg=defaultHud();}input.touchSettings.joystickSize=cfg.joystickSize;for(const k of ["swipeLook","lookSensitivity","drivingLookSensitivity","drivingSteerSensitivity","invertSteering","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];
  input.precisionAim=false;
  const aim=button("AIM",()=>{if(state.player.inVehicleId!==null)return;input.precisionAim=!input.precisionAim;aim.setAttribute("aria-pressed",String(input.precisionAim));});aim.className="vg3-precision";aim.setAttribute("aria-pressed","false");root.append(aim);
  const compass=el("div","vg3-compass"),build=el("div","vg3-build","3D · V4.1.1"),reticle=el("div","vg3-reticle");reticle.setAttribute("aria-hidden","true");
@@ -24,7 +24,7 @@ export function hud3d({state,input,hud,events}){
  const hint=button("",()=>input.performContext?.());hint.className="vg3-context-detail";shell.append(hint);
  const modal=()=>[...document.querySelectorAll(".modal-backdrop")].some(x=>!x.classList.contains("hidden"));
  const mode=()=>innerWidth>innerHeight?"landscape":"portrait";
- function persist(){cfg.joystickSize=input.touchSettings.joystickSize;for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])cfg[k]=input.touchSettings[k];try{saveHud(localStorage,cfg);}catch{}}
+ function persist(){cfg.joystickSize=input.touchSettings.joystickSize;for(const k of ["swipeLook","lookSensitivity","drivingLookSensitivity","drivingSteerSensitivity","invertSteering","invertLook","cameraMode"])cfg[k]=input.touchSettings[k];try{saveHud(localStorage,cfg);}catch{}}
  input.saveHudLayout=()=>{persist();apply();};input.saveTouchPreferences=persist;
  function apply(){
   shell.style.setProperty("--vg3-opacity",cfg.opacity);shell.style.setProperty("--vg3-scale",cfg.scale);shell.classList.toggle("vg3-left",cfg.leftHand);input.leftHand=cfg.leftHand;
@@ -51,7 +51,7 @@ export function hud3d({state,input,hud,events}){
   function range(label,key,min,max,step){const l=el("label"),s=el("span","",label),i=el("input");i.type="range";i.min=min;i.max=max;i.step=step;i.value=cfg[key];i.addEventListener("input",()=>{cfg[key]=+i.value;apply();persist();refresh();});l.append(s,i);panel.append(l);}
   range("Control opacity","opacity",.2,1,.05);range("Action button size","scale",.7,1.5,.05);range("Joystick size","joystickSize",90,170,5);
   const left=el("label"),check=el("input");check.type="checkbox";check.checked=cfg.leftHand;check.addEventListener("change",()=>{cfg.leftHand=check.checked;input.mobileReset?.();apply();persist();refresh();});left.append(check,el("span","","Left-handed layout (default controls mirrored)"));panel.append(left);
-  panel.append(button("RESET LAYOUT",()=>{cfg=defaultHud();for(const k of ["swipeLook","lookSensitivity","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];input.mobileReset?.();apply();persist();hud.closePluginModal();}),button("DONE",()=>hud.closePluginModal()));refresh();hud.openPluginModal("3D CONTROL LAYOUT",panel);
+  panel.append(button("RESET LAYOUT",()=>{cfg=defaultHud();for(const k of ["swipeLook","lookSensitivity","drivingLookSensitivity","drivingSteerSensitivity","invertSteering","invertLook","cameraMode"])input.touchSettings[k]=cfg[k];input.mobileReset?.();apply();persist();hud.closePluginModal();}),button("DONE",()=>hud.closePluginModal()));refresh();hud.openPluginModal("3D CONTROL LAYOUT",panel);
  }});
  let shotUntil=0;const offShot=events.on("player:shoot",()=>{shotUntil=state.time+.12;});
  const off=events.on("vehicle:toggle",()=>{input.precisionAim=false;aim.setAttribute("aria-pressed","false");});
