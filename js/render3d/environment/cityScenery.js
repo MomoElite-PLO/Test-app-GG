@@ -93,6 +93,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     m.isPickable=false;
     m.checkCollisions=false;
     m.receiveShadows=s.zone==="ocean-drive";
+    if(s.zone==="ocean-drive"&&!s.laneOnly&&m.getTotalVertices?.()>0)m.metadata={...(m.metadata||{}),viceGraphicsCaster:true};
     // Keep the authored roadway and lines; our walkable sidewalk is already
     // there. Do not stack a second raised curb on top of the authored curb.
     if(s.laneOnly&&/Concrete curbs and sidewalks/i.test(m.name))m.setEnabled(false);

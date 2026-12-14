@@ -41,9 +41,9 @@ export function createCinematicPipeline(B,scene,engine,camera,{compatibility=fal
  function releaseAO(){if(ao){try{ao.dispose();}catch{}ao=null;}}
  function releasePipeline(){releaseAO();if(pipeline){try{pipeline.dispose();}catch{}pipeline=null;}if(cfg&&old)Object.assign(cfg,old);}
  function drop(){
-  if(disabled)return false;disabled=true;releasePipeline();
-  if(scene.environmentTexture===hdr){scene.environmentTexture=oldEnv;scene.environmentIntensity=oldIntensity;}
-  return true;
+  const changed=!disabled||!!pipeline||!!ao||(hdr&&scene.environmentTexture===hdr);disabled=true;releasePipeline();
+  if(hdr&&scene.environmentTexture===hdr){scene.environmentTexture=oldEnv;scene.environmentIntensity=oldIntensity;}
+  return !!changed;
  }
  // Generate diffuse harmonics and specular mip chain once from the bundled
  // 256x128 RGBE panorama, on capable GPUs only. Keep old lighting while loading.
@@ -66,7 +66,7 @@ export function createCinematicPipeline(B,scene,engine,camera,{compatibility=fal
    pipeline.samples=1;pipeline.imageProcessingEnabled=true;
    if(cfg){cfg.toneMappingEnabled=true;cfg.toneMappingType=B.ImageProcessingConfiguration?.TONEMAPPING_ACES??1;}
    pipeline.prepare?.();
-  }catch(e){releasePipeline();failed=true;disabled=true;console.warn("Cinematic pipeline fallback",e);return;}
+  }catch(e){failed=true;drop();console.warn("Cinematic pipeline fallback",e);return;}
   // SSAO is opt-in only on fixed High, not automatically promoted on phones.
   // Attach before the final color pipeline when possible; keep it cheap.
  }
@@ -148,7 +148,7 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
  function setTier(q){
   if(lastTier===q)return;lastTier=q;disableShadow();for(const m of new Set([ground.material,...(cityArt?.meshes||[]).map(x=>x.material),...(streets?.meshes||[]).map(x=>x.material)]))if(m)m.maxSimultaneousLights=q===2?6:4;
   if(q===0||shadowDisabled||!B.ShadowGenerator)return;
-  try{sun.shadowMinZ=1;sun.shadowMaxZ=100;sun.shadowFrustumSize=q===2?76:55;shadow=new B.ShadowGenerator(q===2?1536:768,sun);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=q===2?1:0;shadow.bias=.0015;shadow.normalBias=.035;shadow.darkness=.30;const sm=shadow.getShadowMap();if(sm)sm.refreshRate=q===2?1:2;ground.receiveShadows=true;for(const m of staticCasters)m.receiveShadows=true;for(const m of streets?.meshes||[])m.receiveShadows=true;refresh=1;}
+  try{sun.shadowMinZ=1;sun.shadowMaxZ=100;sun.shadowFrustumSize=q===2?76:55;shadow=new B.ShadowGenerator(q===2?1536:768,sun);shadow.usePercentageCloserFiltering=true;shadow.filteringQuality=q===2?(B.ShadowGenerator.QUALITY_HIGH??0):(B.ShadowGenerator.QUALITY_MEDIUM??1);shadow.bias=.0015;shadow.normalBias=.035;shadow.darkness=.30;const sm=shadow.getShadowMap();if(sm)sm.refreshRate=q===2?1:2;ground.receiveShadows=true;for(const m of staticCasters)m.receiveShadows=true;for(const m of streets?.meshes||[])m.receiveShadows=true;refresh=1;}
   catch(e){disableShadow();shadowDisabled=true;console.warn("Dynamic shadows unavailable",e);}
  }
  // Always collect live dynamic casters immediately before rendering. Only the
@@ -158,9 +158,13 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   if(!shadow)return;
   try{
    if(refresh>.32||!lastPosition||Math.hypot(focus.x-lastPosition.x,focus.z-lastPosition.z)>5){
-    refresh=0;lastPosition={...focus};staticShadowList=staticCasters.filter(m=>{if(m.isDisposed?.())return false;const q=m.getBoundingInfo().boundingBox.centerWorld;return Math.hypot(q.x-focus.x,q.z-focus.z)<(quality===2?72:53);});
+    refresh=0;lastPosition={...focus};
+    const distance=m=>{if(m.isDisposed?.()||m.isEnabled?.()===false)return Infinity;const q=m.getBoundingInfo?.()?.boundingBox?.centerWorld;return q?Math.hypot(q.x-focus.x,q.z-focus.z):Infinity;};
+    staticShadowList=staticCasters.filter(m=>distance(m)<(quality===2?72:53));
+    const imported=(scene.meshes||[]).filter(m=>m.metadata?.viceGraphicsCaster&&distance(m)<(quality===2?50:33)).map(m=>({m,d:distance(m)})).sort((a,b)=>a.d-b.d).slice(0,quality===2?64:24);
+    for(const {m} of imported){m.receiveShadows=true;staticShadowList.push(m);}
    }
-   const map=shadow.getShadowMap(),cas=staticShadowList.filter(m=>!m.isDisposed?.());
+   const map=shadow.getShadowMap(),cas=staticShadowList.filter(m=>!m.isDisposed?.()&&m.isEnabled?.()!==false);
    for(const root of roots)if(root&&!root.isDisposed?.()&&root.isEnabled?.()!==false&&Math.hypot(root.position.x-focus.x,root.position.z-focus.z)<30){
     for(const m of root.getChildMeshes?.()||[])if(!m.name.includes("shadow")&&!m.name.includes("contact")&&!m.isDisposed?.()&&m.isEnabled?.()!==false)cas.push(m);
    }
@@ -173,7 +177,7 @@ export function premiumLighting(B,scene,engine,{state,canvas,sun,hemi,ground,cit
   if(lastMode!==mode){adaptive.slow=adaptive.fast=0;adaptive.samples=0;adaptive.average=16.7;adaptive.scaleStep=adaptive.scaleSlow=adaptive.scaleFast=0;lastMode=mode;}
   quality=adaptiveStep(adaptive,ms,dt,mode);const scale=[1.85,1.35,1][quality]+adaptive.scaleStep*.13;if(scale!==lastScale){engine.setHardwareScalingLevel(scale);lastScale=scale;}setTier(quality);
   const c=sampleClimate(state,canvas),p=lightingProfile(c,quality);cinematic.update(quality,c,mode);scene.clearColor=new B.Color4(...p.sky,1);scene.fogColor=color(p.fogColor);scene.fogStart=p.fogStart;scene.fogEnd=p.fogEnd;scene.ambientColor=color(p.ambient);
-  sun.intensity=p.sun+p.lightning;sun.diffuse=color(p.sunColor);hemi.intensity=p.hemi;hemi.groundColor=color(p.ambient.map(v=>v*.60));sun.direction.set(...p.sunDirection);
+  sun.intensity=p.sun+p.lightning;sun.diffuse=color(p.sunColor);hemi.intensity=p.hemi*(cinematic.report().hdr?.63:1);hemi.groundColor=color(p.ambient.map(v=>v*.60));sun.direction.set(...p.sunDirection);
   if(skyDome&&(skyAt<0||clock-skyAt>1)){try{const ctx=skyTex.getContext(),css=v=>"rgb("+v.map(x=>Math.round(clamp(x,0,1)*255)).join(",")+")",g=ctx.createLinearGradient(0,0,0,128);g.addColorStop(0,css(p.sky.map(v=>v*.54)));g.addColorStop(.43,css(p.sky));g.addColorStop(.53,css(p.sky.map((v,i)=>v+(c.mood==="blue"?[.29,.18,.20][i]:c.twilight*[.21,.08,.025][i])+c.day*.10)));g.addColorStop(.66,css(p.fogColor.map((v,i)=>v+c.twilight*[.14,.07,.025][i])));g.addColorStop(1,css(p.fogColor.map(v=>v*.82)));ctx.fillStyle=g;ctx.fillRect(0,0,256,128);
     // Subtle static wisps give a coast horizon room to breathe, one canvas upload per second at most.
     const cloudAlpha=(c.mood==="blue"?.049:c.mood==="afternoon"?.04:.02)*(1-c.fog*.5);

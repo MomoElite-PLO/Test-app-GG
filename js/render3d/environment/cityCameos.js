@@ -220,7 +220,7 @@ export function createCityCameos(B,scene,state){
  function buildOriginal(row){
   if(!row.site||dead)return;
   M??=materials(B,scene);row.root?.dispose();row.root=root(row.site);
-  row.release=art(B,scene,M,row.root,row.item.id);row.boxes=groundedMeshColliders(row.root.getChildMeshes(),row.item.id,{union:true});row.state=row.info?"fallback-original":"original";
+  row.release=art(B,scene,M,row.root,row.item.id);for(const m of row.root.getChildMeshes())if(m.getTotalVertices?.()>0)m.metadata={...(m.metadata||{}),viceGraphicsCaster:true};row.boxes=groundedMeshColliders(row.root.getChildMeshes(),row.item.id,{union:true});row.state=row.info?"fallback-original":"original";
  }
  function load(row){
   if(!row.site||row.state!=="pending")return;
@@ -232,6 +232,7 @@ export function createCityCameos(B,scene,state){
    if(dead||scene.isDisposed===true){model.dispose();return;}
    row.container=model;row.root=root(row.site);model.addAllToScene();scaleGLB(B,row.root,model,row.site);
    if(row.item.id==="ratchet-07"){row.idle=model.animationGroups?.[0]??null;row.idle?.stop();}
+   for(const m of model.meshes)if(m.getTotalVertices?.()>0)m.metadata={...(m.metadata||{}),viceGraphicsCaster:true};
    row.boxes=groundedMeshColliders(model.meshes,row.item.id,{union:true});row.state="loaded";
   }).catch(e=>{
    if(dead)return;

@@ -40,7 +40,7 @@ export function createRealismProps(B,scene,state){
    const root=new B.TransformNode("pilot-asset-"+s.id,scene);
    root.scaling.setAll(s.scale);root.rotation.y=s.yaw;root.position.set(s.x*WORLD_SCALE,s.lift,s.y*WORLD_SCALE);
    for(const n of container.rootNodes){n.parent=root;}
-   for(const m of container.meshes){m.isPickable=false;}
+   for(const m of container.meshes){m.isPickable=false;if(s.id!=="drain"&&m.getTotalVertices?.()>0)m.metadata={...(m.metadata||{}),viceGraphicsCaster:true};}
    container.addAllToScene();root.setEnabled(false);rec.root=root;rec.boxes=s.id==="drain"?[]:s.id==="coconut-palm"?[environmentBox(s.x,s.y,.28/WORLD_SCALE,.28/WORLD_SCALE,"palm-trunk")]:groundedMeshColliders(container.meshes,s.id,{union:true,maxSpan:80});rec.state="loaded";
    
   }).catch(error=>{
