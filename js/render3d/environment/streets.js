@@ -1,3 +1,4 @@
+import {environmentBox,setEnvironmentColliders,isMovementClear} from "../../physics/collision.js";
 import {CELL_SIZE as C,ROAD_WIDTH as R,WORLD_SIZE as W,GRID_COLS,GRID_ROWS} from "../../core/config.js";
 import {getDistrictForCell} from "../../map/districts.js";
 import {blockedRects,canTraverse,PROPOSED_CLEAR_CELLS,CROSSINGS} from "../../map/terrain.js";
@@ -129,7 +130,7 @@ function addDistrictLife(B,scene,world,materials){
   for(const r of rigs){
    if(!near.includes(r)){r.root.setEnabled(false);continue;}
    const pt=ambientPosition(r.route,elapsed),distance=Math.hypot(pt.x-p.x,pt.y-p.y);
-   if(distance<52||distance>385){r.root.setEnabled(false);continue;}
+   if(distance<52||distance>385||!isMovementClear(world,pt.x,pt.y,van(r.route.kind)?"vehicle":"foot",van(r.route.kind)?16:5)){r.root.setEnabled(false);continue;}
    const size=Math.min(1,(distance-52)/15,(385-distance)/22);
    r.root.scaling.setAll(Math.max(.01,size));r.root.setEnabled(true);r.root.position.set(pt.x*S,.025,pt.y*S);r.root.rotation.y=pt.yaw;
    for(let i=0;i<r.parts.length;i++)r.parts[i].rotation.x=pt.moving?Math.sin(elapsed*7.8+i*Math.PI)*.34:0;
@@ -213,7 +214,9 @@ export function createStreets(B,scene,world){
  }
  else{const h=p.kind==="bin"?.65:.55;part(p,B.MeshBuilder.CreateCylinder(p.kind,{height:h,diameterTop:p.kind==="bin"?.30:.12,diameterBottom:p.kind==="bin"?.34:.15,tessellation:10},scene),metal,x,h/2,z);}}
  for(const list of pieces.values()){const mesh=list.length>1?B.Mesh.MergeMeshes(list,true,true):list[0];if(mesh){mesh.isPickable=false;mesh.freezeWorldMatrix();meshes.push(mesh);}else for(const m of list){m.freezeWorldMatrix();meshes.push(m);}}
+ const colliders=plan.props.map(p=>{const dims=p.kind==="golden-rail-run"?[.075,3.07]:p.kind==="golden-passage-cart"?[.52,.50]:p.kind==="golden-rail-post"?[.095,.095]:p.kind==="bin"?[.34,.34]:[.15,.15];return environmentBox(p.x,p.y,dims[0]/S,dims[1]/S,p.kind);});
+ setEnvironmentColliders(world,"street-furniture",colliders);
  updateAmbient=addDistrictLife(B,scene,world,materials);
- return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>["lamp","golden-lane-lamp","golden-lookout-lamp"].includes(p.kind)).map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
- }catch(e){for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
+ return {plan,meshes,updateAmbient,surfaceMaterial:surface,lampMaterial,lamps:plan.props.filter(p=>["lamp","golden-lane-lamp","golden-lookout-lamp"].includes(p.kind)).map(p=>({x:p.x*S+.39,y:3.66,z:p.y*S})),dispose(){setEnvironmentColliders(world,"street-furniture",[]);updateAmbient?.dispose?.();for(const m of meshes)m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();}};
+ }catch(e){setEnvironmentColliders(world,"street-furniture",[]);for(const m of new Set([...meshes,...loose]))if(!m.isDisposed?.())m.dispose();for(const m of materials)m.dispose();for(const t of tex)t.dispose();throw e;}
 }

@@ -84,7 +84,7 @@ export function createWalkingLife(B,scene,state){
   for(const r of objects){
    const {b,route,head,torso,legs,arms}=r.metadata;
    const f=routinePhase(t+b.phase,b.period),x=route.x+f.k*route.dx,z=route.y+f.k*route.dy;
-   const d=Math.hypot(x-p.x,z-p.y),visible=d<200&&d>23&&(!closed||!["staff","delivery"].includes(b.id));
+   const d=Math.hypot(x-p.x,z-p.y),visible=d<200&&d>23&&isMovementClear(state.world,x,z,"foot",11)&&(!closed||!["staff","delivery"].includes(b.id));
    r.setEnabled(visible);
    if(!visible)continue;
    r.position.set(x*WORLD_SCALE,0,z*WORLD_SCALE);

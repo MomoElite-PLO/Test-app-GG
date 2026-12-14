@@ -1,3 +1,4 @@
+import {environmentBox,groundedMeshColliders,setEnvironmentColliders,canActivateEnvironment} from "../../physics/collision.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
 
@@ -33,15 +34,15 @@ export function createRealismProps(B,scene,state){
    return B.SceneLoader.LoadAssetContainerAsync(url.href.slice(0,url.href.lastIndexOf("/")+1),url.href.slice(url.href.lastIndexOf("/")+1),scene,undefined,".glb");
   }).then(container=>{
    if(!container)return;
-   if(killed){container.dispose();return;}
+   if(killed||scene.isDisposed===true){container.dispose();return;}
    if(!container.meshes.some(m=>m.getTotalVertices?.()>0)){container.dispose();throw Error("No geometry");}
    rec.container=container;
    const root=new B.TransformNode("pilot-asset-"+s.id,scene);
    root.scaling.setAll(s.scale);root.rotation.y=s.yaw;root.position.set(s.x*WORLD_SCALE,s.lift,s.y*WORLD_SCALE);
    for(const n of container.rootNodes){n.parent=root;}
    for(const m of container.meshes){m.isPickable=false;}
-   container.addAllToScene();rec.root=root;rec.state="loaded";
-   if(s.id==="coconut-palm"){backup?.dispose();backup=null;}
+   container.addAllToScene();root.setEnabled(false);rec.root=root;rec.boxes=s.id==="drain"?[]:s.id==="coconut-palm"?[environmentBox(s.x,s.y,.28/WORLD_SCALE,.28/WORLD_SCALE,"palm-trunk")]:groundedMeshColliders(container.meshes,s.id,{union:true,maxSpan:80});rec.state="loaded";
+   
   }).catch(error=>{
    if(!killed){rec.root?.dispose();rec.container?.dispose();rec.root=null;rec.container=null;rec.state="error";rec.error=String(error?.message||error).slice(0,160);}
   });
@@ -51,13 +52,14 @@ export function createRealismProps(B,scene,state){
   for(const rec of records){
    const near=Math.hypot(rec.s.x-p.x,rec.s.y-p.y)<rec.s.radius;
    if(near&&rec.state==="pending"){
-    if(rec.s.id==="coconut-palm"&&!backup)backup=palmBackup(B,scene,rec.s);
+    if(rec.s.id==="coconut-palm"&&!backup){const box=environmentBox(rec.s.x,rec.s.y,.28/WORLD_SCALE,.28/WORLD_SCALE,"palm-trunk");if(canActivateEnvironment(state,[box])){backup=palmBackup(B,scene,rec.s);setEnvironmentColliders(state.world,"realism:"+rec.s.id,[box]);}}
     load(rec);
    }
-   rec.root?.setEnabled(near);
+   if(near&&rec.state==="loaded"&&!rec.active&&canActivateEnvironment(state,rec.boxes||[])){setEnvironmentColliders(state.world,"realism:"+rec.s.id,rec.boxes||[]);rec.active=true;if(rec.s.id==="coconut-palm"){backup?.dispose();backup=null;}}
+   rec.root?.setEnabled(near&&rec.active===true);
   }
  },status:()=>records.map(({s,path,state,error})=>({id:s.id,x:s.x,y:s.y,state,path,error})),dispose(){
   killed=true;backup?.dispose();backup=null;
-  for(const r of records){r.root?.dispose();r.container?.dispose();r.root=null;r.container=null;}
+  for(const r of records){setEnvironmentColliders(state.world,"realism:"+r.s.id,[]);r.root?.dispose();r.container?.dispose();r.root=null;r.container=null;}
  }};
 }

@@ -1,3 +1,4 @@
+import {groundedMeshColliders,setEnvironmentColliders,canActivateEnvironment} from "../../physics/collision.js";
 import { WORLD_SCALE as S } from "../coordinates.js";
 import { ensureGLTF } from "../characters/assetLoader.js";
 
@@ -38,7 +39,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
    return B.SceneLoader.LoadAssetContainerAsync(new URL(".",url).href,url.pathname.split("/").at(-1),scene,undefined,".glb");
   }).then(asset=>{
    if(!asset)return;
-   if(disposed){asset.dispose();return;}
+   if(disposed||scene.isDisposed===true){asset.dispose();return;}
    rec.container=asset;
    const visible=asset.meshes.filter(m=>m.getTotalVertices?.()>0);
    rec.meshes=visible.length;
@@ -48,7 +49,7 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
    heading.position.set(s.x*S,s.lift??.015,s.y*S);
    heading.rotation.y=s.yaw;
    heading.scaling.set(...s.scale);
-   heading.setEnabled(rec.near);
+   heading.setEnabled(false);
    const inner=new B.TransformNode("city-scenery-fit-"+s.id,scene);
    inner.parent=heading;
    if(s.offset)inner.position.set(...s.offset);
@@ -62,8 +63,8 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     if(s.laneOnly&&/Concrete curbs and sidewalks/i.test(m.name))m.setEnabled(false);
    }
    asset.addAllToScene();
+   rec.boxes=s.laneOnly||s.zone==="shoreline-collection"?[]:groundedMeshColliders(visible,s.id,{maxSpan:260});
    rec.state="loaded";
-   if(s.replaceBase&&rec.near)cityArt?.showBaseBuilding?.(s.frontageOf,false);
   }).catch(err=>{
    if(disposed)return;
    rec.container?.dispose();rec.root?.dispose();
@@ -77,9 +78,11 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
    for(const r of list){
     const d=Math.hypot((r.spec.wakeX??r.spec.x)-p.x,(r.spec.wakeY??r.spec.y)-p.y);
     const near=d<r.spec.range+(r.near?75:0);
-    if(r.near!==near&&r.state==="loaded"&&r.spec.replaceBase)cityArt?.showBaseBuilding?.(r.spec.frontageOf,!near);
     r.near=near;
-    r.root?.setEnabled(r.near);
+    if(near&&r.state==="loaded"&&!r.active&&canActivateEnvironment(state,r.boxes||[])){setEnvironmentColliders(state.world,"district:"+r.spec.id,r.boxes||[]);r.active=true;}
+    const visible=near&&r.active===true;
+    if(r.spec.replaceBase&&r.state==="loaded"&&visible!==r.visible)cityArt?.showBaseBuilding?.(r.spec.frontageOf,!visible);
+    r.visible=visible;r.root?.setEnabled(visible);
     if(r.near&&r.state==="pending")candidate.push({r,d});
    }
    // The coastline detail is concentrated near review points, avoiding all
@@ -89,12 +92,13 @@ export function createCityScenery(B,scene,state,{cityArt,streets}={}){
     start(r);
    }
   },
-  status:()=>list.map(r=>({id:r.spec.id,x:r.spec.x,y:r.spec.y,zone:r.spec.zone,path:r.path,state:r.state,error:r.error,meshes:r.meshes,visible:r.state==="loaded"&&r.near,frontageOf:r.spec.frontageOf??null})),
+  status:()=>list.map(r=>({id:r.spec.id,x:r.spec.x,y:r.spec.y,zone:r.spec.zone,path:r.path,state:r.state,error:r.error,meshes:r.meshes,visible:r.state==="loaded"&&r.near&&r.active===true,frontageOf:r.spec.frontageOf??null})),
   reviewAnchors:()=>permitted?angles.map(a=>({...a})):[],
   dispose(){
    if(disposed)return;
    disposed=true;
    for(const r of list){
+    setEnvironmentColliders(state.world,"district:"+r.spec.id,[]);
     if(r.spec.replaceBase)cityArt?.showBaseBuilding?.(r.spec.frontageOf,true);
     r.container?.dispose();r.root?.dispose();r.container=r.root=null;
    }

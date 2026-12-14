@@ -1,7 +1,7 @@
 import { CELL_SIZE, ROAD_WIDTH } from "../../core/config.js";
 import {WORLD_SCALE} from "../coordinates.js";
 import {ensureGLTF} from "../characters/assetLoader.js";
-import {pointInAnyBuilding} from "../../physics/collision.js";
+import {groundedMeshColliders,setEnvironmentColliders,canActivateEnvironment,pointInAnyBuilding} from "../../physics/collision.js";
 import {canTraverse,canTraverseSegment} from "../../map/terrain.js";
 
 const own=(id,label,x,y,long,yaw=0)=>Object.freeze({id,label,x,y,long,yaw});
@@ -220,7 +220,7 @@ export function createCityCameos(B,scene,state){
  function buildOriginal(row){
   if(!row.site||dead)return;
   M??=materials(B,scene);row.root?.dispose();row.root=root(row.site);
-  row.release=art(B,scene,M,row.root,row.item.id);row.state=row.info?"fallback-original":"original";
+  row.release=art(B,scene,M,row.root,row.item.id);row.boxes=groundedMeshColliders(row.root.getChildMeshes(),row.item.id,{union:true});row.state=row.info?"fallback-original":"original";
  }
  function load(row){
   if(!row.site||row.state!=="pending")return;
@@ -229,10 +229,10 @@ export function createCityCameos(B,scene,state){
   const url=new URL("../../../assets/realism/cameos/"+row.info.file,import.meta.url);
   ensureGLTF(B).then(()=>dead?null:B.SceneLoader.LoadAssetContainerAsync(url.href.slice(0,url.href.lastIndexOf("/")+1),url.href.slice(url.href.lastIndexOf("/")+1),scene,undefined,".glb")).then(model=>{
    if(!model)return;
-   if(dead){model.dispose();return;}
+   if(dead||scene.isDisposed===true){model.dispose();return;}
    row.container=model;row.root=root(row.site);model.addAllToScene();scaleGLB(B,row.root,model,row.site);
    if(row.item.id==="ratchet-07"){row.idle=model.animationGroups?.[0]??null;row.idle?.stop();}
-   row.state="loaded";
+   row.boxes=groundedMeshColliders(model.meshes,row.item.id,{union:true});row.state="loaded";
   }).catch(e=>{
    if(dead)return;
    row.error=String(e?.message||e).slice(0,160);row.container?.dispose();row.container=null;buildOriginal(row);
@@ -262,14 +262,14 @@ export function createCityCameos(B,scene,state){
  }
  return {
   update(dt,p){if(dead||!p)return;dt=Math.max(0,Math.min(.1,Number(dt)||0));t+=dt;
-   for(const row of rows){if(!row.site)continue;const near=d(p,row.site)<(row.item.long>8?520:305);if(near)load(row);const visible=near&&!!row.root;
+   for(const row of rows){if(!row.site)continue;const near=d(p,row.site)<(row.item.long>8?520:305);if(near)load(row);if(near&&row.root&&!row.active&&row.boxes&&canActivateEnvironment(state,row.boxes)){setEnvironmentColliders(state.world,"cameo:"+row.item.id,row.boxes);row.active=true;}const visible=near&&!!row.root&&row.active===true;
     if(visible!==row.visible){if(visible)row.idle?.start(true);else row.idle?.stop();}
-    row.visible=visible;row.root?.setEnabled(near);}
+    row.visible=visible;row.root?.setEnabled(visible);}
    tickAir(dt);
   },
   reviewAnchors(){return [...rows.flatMap(r=>r.site?[r.site.review]:[]),{...AIR}];},
   reviewFlyby(){if(dead)return false;forced=4;flyby=.20;tickAir(0);return true;},
   status(){return [...rows.map(r=>({id:r.item.id,label:r.item.label,state:r.state,path:r.info?"assets/realism/cameos/"+r.info.file:null,source:r.info?.source??"original project artwork",visible:r.visible,x:r.site?.x,y:r.site?.y,error:r.error})),{id:AIR.id,label:AIR.label,state:airStatus,path:"assets/realism/cameos/airplane.glb",source:LICENSED.airplane.source,error:airError,visible:!!air?.isEnabled()}];},
-  dispose(){dead=true;for(const r of rows){r.release?.();r.root?.dispose();r.container?.dispose();}releaseAir?.();airContainer?.dispose();air?.dispose();for(const mat of Object.values(M||{}))mat.dispose();}
+  dispose(){dead=true;for(const r of rows){setEnvironmentColliders(state.world,"cameo:"+r.item.id,[]);r.release?.();r.root?.dispose();r.container?.dispose();}releaseAir?.();airContainer?.dispose();air?.dispose();for(const mat of Object.values(M||{}))mat.dispose();}
  };
 }

@@ -1,3 +1,4 @@
+import {environmentBox,setEnvironmentColliders} from "../../physics/collision.js";
 import {COAST_DECKS,OCEAN,surfaceAt} from "../../map/terrain.js";
 import {WORLD_SCALE as S} from "../coordinates.js";
 
@@ -13,7 +14,7 @@ export function dryCoastActor(x,y,enabled=true){
 }
 export function dryCoastPlant(x,y){return surfaceAt(x,y)==="land" && x<OCEAN.x1-8 && !sunPierGround(x,y);}
 
-export function createShorelineDeck(B,scene,enabled){
+export function createShorelineDeck(B,scene,enabled,world){
  if(!enabled)return {dispose(){}};
  const b=ENTERTAINMENT_DECK, meshes=[], mats=[];
  const color=hex=>B.Color3.FromHexString(hex);
@@ -49,5 +50,6 @@ export function createShorelineDeck(B,scene,enabled){
   box("sunset-pier-rail-post",waterSide,.47,zz,.095,.89,.095,rail);
  }
  for(const h of [.48,.88])box("sunset-pier-far-side-rail",waterSide,h,z,.085,.066,d-.40,rail);
- return {dispose(){for(const m of meshes)m.dispose();for(const m of mats)m.dispose();tex?.dispose();}};
+ if(world)setEnvironmentColliders(world,"pier-rail",[environmentBox(waterSide/S,z/S,.095/S,(d-.40)/S,"pier-rail")]);
+ return {dispose(){if(world)setEnvironmentColliders(world,"pier-rail",[]);for(const m of meshes)m.dispose();for(const m of mats)m.dispose();tex?.dispose();}};
 }
